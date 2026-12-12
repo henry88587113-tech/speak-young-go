@@ -71,6 +71,18 @@ export const ENTITY_NAMES = [
 let cache = null;
 let saveTimer = null;
 const listeners = new Set();
+// 서버에서 마지막으로 받은 스냅숏(엔티티별) — 시드 판번호 비교에 쓴다
+let lastServerGroups = null;
+
+export function setServerSnapshot(grouped) {
+  lastServerGroups = grouped || null;
+}
+
+export function getServerRows(entity) {
+  const rows = lastServerGroups?.[entity];
+  return Array.isArray(rows) ? rows : [];
+}
+
 
 function nowIso() {
   return new Date().toISOString();

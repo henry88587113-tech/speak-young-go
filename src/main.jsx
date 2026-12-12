@@ -4,7 +4,7 @@ import App from '@/App.jsx'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import { registerNavigator } from '@/api/localSession'
 import { initCloud } from '@/api/cloudSync'
-import { dumpAll, applyRemote } from '@/api/localDb'
+import { dumpAll, applyRemote, setServerSnapshot } from '@/api/localDb'
 import { syncWebzineSeed } from '@/api/seedSync'
 import '@/index.css'
 
@@ -31,7 +31,14 @@ function renderApp() {
 async function boot() {
   try {
     await Promise.race([
-      initCloud({ localRowsByEntity: dumpAll(), applyRemote }),
+      initCloud({
+        localRowsByEntity: dumpAll(),
+        // 서버 스냅숏을 기억해 두었다가 교재 시드 판번호 비교에 쓴다.
+        applyRemote: (grouped) => {
+          setServerSnapshot(grouped);
+          applyRemote(grouped);
+        },
+      }),
       new Promise((resolve) => setTimeout(resolve, 6000)),
     ])
   } catch (e) {

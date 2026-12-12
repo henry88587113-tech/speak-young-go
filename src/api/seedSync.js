@@ -11,7 +11,7 @@
  */
 import { buildSeed } from './seedData.js';
 import { cloudUpsert, isCloud } from './cloudSync.js';
-import { getDb, applyRemote } from './localDb.js';
+import { getDb, applyRemote, getServerRows } from './localDb.js';
 
 export async function syncWebzineSeed() {
   if (!isCloud()) return { skipped: 'local-mode' };
@@ -25,7 +25,10 @@ export async function syncWebzineSeed() {
   if (!seedRows.length) return { skipped: 'no-seed' };
 
   const db = getDb();
-  const current = Array.isArray(db.Webzine) ? db.Webzine : [];
+  // 서버에 저장된 교재(마지막 스냅숏)를 기준으로 비교한다.
+  // 로컬 캐시로 비교하면 새 시드(seed_rev 높음)가 옛 서버 문서를 가려 버려서 갱신이 영영 일어나지 않는다.
+  const serverRows = getServerRows('Webzine');
+  const current = serverRows.length ? serverRows : Array.isArray(db.Webzine) ? db.Webzine : [];
   const byId = new Map(current.map((r) => [r.id, r]));
   const seedIds = new Set(seedRows.map((r) => r.id));
 
