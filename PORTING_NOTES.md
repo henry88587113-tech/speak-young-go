@@ -140,12 +140,13 @@ service cloud.firestore {
 | 통화 모드 | 버튼 한 번 → Ava 인사 → 자동 듣기 → 말이 끝나면 인식 → 답변 음성 → 다시 듣기. 두 번 조용하면 일시정지·다시 듣기 |
 | 시나리오 8종 | 자기소개·스몰토크 / 여행 / 카페·식당 / 학교 / 비즈니스 / 인터뷰 / 문법 집중 / 자유 토크 |
 | 교정 엔진 | `src/lib/aiTutor.js` 규칙 엔진(불규칙 동사·be동사·3인칭·조동사·시제·관사·철자 등 100여 규칙). 외부 API 0회, 이 기기에서 즉시 교정 |
-| 체험 제한 | `src/lib/tutorTrial.js` — 브라우저당 **5턴**(학생 발화 기준). 배지 `남은 무료 체험 N/5`, 0이 되면 `무료 체험 완료` + 내장 엔진으로 계속 대화(끊기지 않음). 새로고침해도 유지 |
-| Gemini 슬롯 | `src/lib/geminiTutor.js` — `gemini-3.5-flash-lite` generateContent + JSON 스키마 응답. 후보 5턴 이내 & 키가 있을 때만 호출하고, 402·429·400·403·404·네트워크 오류면 내장 엔진으로 자동 폴백 + 안내 문구 |
+| 체험 제한 | `src/lib/tutorTrial.js` — 브라우저당 **5턴**(학생 발화 기준). 배지 `남은 무료 체험 N/5`, 0이 되면 **입력창·마이크·통화 버튼을 잠그고 유료 이용권 안내 카드·모달**을 띄운다(6개 언어). 내장 엔진으로 대화를 이어 주지 않는다. 새로고침해도 유지 |
+| Gemini 슬롯 | `src/lib/geminiTutor.js` — `gemini-3.5-flash-lite` generateContent + JSON 스키마 응답, 최근 대화 10턴을 함께 보내 티키타카(주제 연결·1:1 한국어 해설). 무료 체험 5턴 이내 & 키가 있을 때만 호출하고, 402·429·400·403·404·네트워크 오류면 내장 엔진으로 자동 폴백 + 안내 문구 |
+| 유료 전환 안내 | 무료 5턴 소진 시 `tutor.paywall.*` 문구(한·영·일·중·스·베) 카드+모달. CTA는 `SUPPORT_EMAIL`(`src/pages/AiTutorPage.jsx`)로 보내는 문의 메일(mailto, 제목·본문 자동 채움) |
 | 키 저장 | 소스·번들에 넣지 않음. ① `records/AppSetting:younggo_gemini`(모든 방문자 공용) ② 이 브라우저 localStorage. 키는 화면에 `AIza••••1234` 로 마스킹 |
 | 키 설정 UI | 엔진 카드의 `Gemini 키 설정` → 키 입력·연결 테스트·저장·삭제. 무료 한도(500/일)·노출 주의 안내 포함 |
 
-**현재 상태(정직 고지)**: 성헌님이 확인한 `GEMINI_PLAYON_FREE_KEY` 는 **402 `prepayment credits are depleted`** 라서 연결하지 않았다. 이번 배포본은 키 없이 내장 엔진으로 정상 동작하며, 새 무료 키를 받으면 `#/ai-tutor` → `Gemini 키 설정`에서 붙여넣고 `연결 테스트` → `저장`만 하면 바로 자유 주제 대화가 켜진다.
+**현재 상태(2026-12-13 갱신)**: `GEMINI_FREE_LIVE_KEY`(gemini-3.5-flash-lite 200 OK)를 `records/AppSetting:younggo_gemini`에 저장해 **라이브에서 Gemini 자유 주제 대화가 동작**한다(무료 5턴, 5/5 → 4/5 확인). 5턴을 다 쓰면 내장 엔진으로 이어 가지 않고 입력·통화를 잠그고 유료 이용권 안내를 띄운다(성헌님 지시: "사용 더 하면 요금 내야 한다"). 이전에 확인한 `GEMINI_PLAYON_FREE_KEY`는 402(prepayment credits depleted)로 쓰지 않는다.
 ⚠️ 공용 설정에 저장한 키는 이 프로젝트 Firestore 읽기 규칙(로그인 사용자 공개) 때문에 방문자가 개발자도구로 볼 수 있다. Google Cloud에서 **HTTP 리퍼러 제한**을 걸고 필요하면 정기 교체할 것.
 
 ### 5-2. 영어 미로 방탈출 `#/escape`

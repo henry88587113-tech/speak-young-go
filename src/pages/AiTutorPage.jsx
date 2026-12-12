@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Mic, MicOff, Square, Send, Volume2, VolumeX, RotateCcw, Sparkles,
   Phone, PhoneOff, Loader2, Wand2, AlertCircle, MessageSquare, Gamepad2, ChevronRight,
-  KeyRound, PlugZap, Eye, EyeOff, ShieldCheck, Zap, Trash2, ExternalLink,
+  KeyRound, PlugZap, Eye, EyeOff, ShieldCheck, Zap, Trash2, ExternalLink, Lock, Mail,
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -28,6 +28,8 @@ import { cn } from '@/lib/utils';
 
 const CALL_TIP_KEY = 'younggo_tutor_call_tip_v1';
 const SOUND_KEY = 'younggo_tutor_sound_v1';
+/* 유료 이용 문의 창구 — 유료 이용권(구독) 안내를 요청받는 주소 */
+const SUPPORT_EMAIL = 'henry7113@gmail.com';
 
 function readBool(key, fallback) {
   try {
@@ -71,6 +73,7 @@ export default function AiTutorPage() {
   const [trialUsed, setTrialUsed] = useState(() => getTrialUsed());
   const [engineNotice, setEngineNotice] = useState('');
   const [lastEngine, setLastEngine] = useState('local');
+  const [paywallOpen, setPaywallOpen] = useState(false);
 
   const energyRef = useRef(0);
   const speechRef = useRef(null);
@@ -300,6 +303,11 @@ export default function AiTutorPage() {
   beginListeningRef.current = beginListening;
 
   const startCall = useCallback(() => {
+    if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
+      // 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
+      setPaywallOpen(true);
+      return;
+    }
     primeSpeech();
     const opening = buildOpening(scenarioRef.current);
     const call = callRef.current;
@@ -327,6 +335,11 @@ export default function AiTutorPage() {
   const send = useCallback(async (raw, opts = {}) => {
     const text = String(raw ?? input).trim();
     if (!text || busy) return;
+    // 무료 체험을 모두 썼으면 대화하지 않고 유료 이용 안내만 보여 준다
+    if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
+      setPaywallOpen(true);
+      return;
+    }
     const fromCall = !!opts.fromCall;
     if (fromCall) setCallPhase('thinking');
     setInput('');
@@ -388,7 +401,10 @@ export default function AiTutorPage() {
     const usedNow = addTrialTurn();
     setTrialUsed(usedNow);
     if (usedNow >= GUEST_TRIAL_LIMIT) {
-      setEngineNotice(t('tutor.trial.overNotice'));
+      // 마지막 무료 턴 — 이 답변까지만 보여 주고 대화를 잠근다
+      setEngineNotice('');
+      if (fromCall) endCallRef.current?.();
+      setPaywallOpen(true);
     }
 
     const tutorMsgId = `t-${Date.now()}`;
@@ -547,7 +563,7 @@ export default function AiTutorPage() {
                   : 'bg-secondary/10 text-secondary ring-secondary/20'
             )}
           >
-            {trialOver ? t('tutor.trial.done') : t('tutor.trial.badge', { n: trialRemaining, all: GUEST_TRIAL_LIMIT })}
+            {trialOver ? t('tutor.paywall.badge') : t('tutor.trial.badge', { n: trialRemaining, all: GUEST_TRIAL_LIMIT })}
           </span>
         </div>
         <h1 className="mt-2 text-2xl font-black tracking-tight text-primary sm:text-3xl">{t('tutor.title')}</h1>
@@ -589,7 +605,29 @@ export default function AiTutorPage() {
             data-testid="tutor-call-panel"
           >
             {!callActive ? (
-              <>
+              trialOver ? (
+                <div data-testid="tutor-call-locked">
+                  <button
+                    type="button"
+                    disabled
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-200 px-3 py-3 text-[13px] font-bold text-slate-500"
+                    data-testid="tutor-call-start-locked"
+                  >
+                    <Lock className="h-4 w-4" />
+                    {t('tutor.call.start')}
+                  </button>
+                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-rose-700">{t('tutor.paywall.callLocked')}</p>
+                  <button
+                    type="button"
+                    onClick={() => setPaywallOpen(true)}
+                    className="mt-1.5 w-full rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-[11px] font-bold text-rose-700"
+                    data-testid="tutor-paywall-open-call"
+                  >
+                    {t('tutor.paywall.reopen')}
+                  </button>
+                </div>
+              ) : (
+                <>
                 <button
                   type="button"
                   onClick={startCall}
@@ -607,7 +645,8 @@ export default function AiTutorPage() {
                     <MicOff className="h-3 w-3" /> {t('tutor.call.unsupported')}
                   </p>
                 )}
-              </>
+                </>
+              )
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -798,41 +837,68 @@ export default function AiTutorPage() {
                 <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-secondary" /> {engineNotice}
               </p>
             )}
+            {trialOver && (
+              <div className="mb-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5" data-testid="tutor-paywall-card">
+                <p className="flex items-start gap-1.5 text-[12px] font-bold leading-snug text-rose-700">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {t('tutor.paywall.title')}
+                </p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-rose-700/90">{t('tutor.paywall.body')}</p>
+                <p className="mt-1 text-[10.5px] leading-relaxed text-rose-700/70">{t('tutor.paywall.note')}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('tutor.paywall.mailSubject'))}&body=${encodeURIComponent(t('tutor.paywall.mailBody'))}`}
+                    className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-700"
+                    data-testid="tutor-paywall-mail"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> {t('tutor.paywall.cta')}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setPaywallOpen(true)}
+                    className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
+                    data-testid="tutor-paywall-reopen"
+                  >
+                    {t('tutor.paywall.reopen')}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={toggleListening}
-                disabled={callActive}
-                title={callActive ? t('tutor.call.inCall') : micSupported ? t('tutor.speak') : t('tutor.micUnsupported')}
+                disabled={callActive || trialOver}
+                title={trialOver ? t('tutor.paywall.badge') : callActive ? t('tutor.call.inCall') : micSupported ? t('tutor.speak') : t('tutor.micUnsupported')}
                 className={cn(
                   'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition',
                   listening ? 'border-rose-300 bg-rose-600 text-white' : 'border-border bg-white text-primary hover:border-secondary/50',
-                  callActive && 'cursor-not-allowed opacity-40'
+                  (callActive || trialOver) && 'cursor-not-allowed opacity-40'
                 )}
                 aria-label={t('tutor.speak')}
                 data-testid="tutor-mic"
               >
-                {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                {trialOver ? <Lock className="h-4 w-4" /> : listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
               <input
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
+                disabled={trialOver}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     send();
                   }
                 }}
-                placeholder={listening ? t('tutor.input.listeningPh') : t('tutor.input.ph')}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-white px-3 text-sm text-primary outline-none transition focus:border-secondary/60"
+                placeholder={trialOver ? t('tutor.paywall.inputLocked') : listening ? t('tutor.input.listeningPh') : t('tutor.input.ph')}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-white px-3 text-sm text-primary outline-none transition focus:border-secondary/60 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                 data-testid="tutor-input"
                 aria-label={t('tutor.input.ph')}
               />
               <button
                 type="button"
                 onClick={() => send()}
-                disabled={!input.trim() || busy}
+                disabled={!input.trim() || busy || trialOver}
                 className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-primary px-3 text-[12px] font-bold text-white transition hover:bg-primary/90 disabled:opacity-40"
                 data-testid="tutor-send"
               >
@@ -953,6 +1019,42 @@ export default function AiTutorPage() {
               <li>· {t('tutor.gemini.noteExposure')}</li>
               <li>· {t('tutor.gemini.noteTrial', { n: GUEST_TRIAL_LIMIT })}</li>
             </ul>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 무료 체험 소진 → 유료 이용권 안내 */}
+      <Dialog open={paywallOpen} onOpenChange={setPaywallOpen}>
+        <DialogContent className="sm:max-w-md" data-testid="tutor-paywall-dialog">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base text-rose-700">
+              <Lock className="h-4 w-4" /> {t('tutor.paywall.title')}
+            </DialogTitle>
+            <DialogDescription className="text-[13px] leading-relaxed text-slate-600">
+              {t('tutor.paywall.body')}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="rounded-lg bg-muted px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground">
+              {t('tutor.paywall.note')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('tutor.paywall.mailSubject'))}&body=${encodeURIComponent(t('tutor.paywall.mailBody'))}`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-[12px] font-bold text-white transition hover:bg-rose-700"
+                data-testid="tutor-paywall-dialog-mail"
+              >
+                <Mail className="h-3.5 w-3.5" /> {t('tutor.paywall.cta')}
+              </a>
+              <button
+                type="button"
+                onClick={() => setPaywallOpen(false)}
+                className="rounded-lg border border-border bg-white px-3 py-2 text-[12px] font-bold text-primary"
+                data-testid="tutor-paywall-close"
+              >
+                {t('tutor.paywall.close')}
+              </button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
