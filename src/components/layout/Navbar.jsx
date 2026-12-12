@@ -124,7 +124,7 @@ export default function Navbar({ user }) {
               alt={t("hero.logoAlt")}
               className="h-7 sm:h-12 md:h-12 w-auto max-w-[80px] sm:max-w-none"
             />
-            <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">영고클릭</span>
+            <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">{t("footer.brand")}</span>
           </Link>
 
           {/* 가운데: 메뉴 (데스크톱) — 그룹 드롭다운 */}

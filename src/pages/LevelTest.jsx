@@ -6,9 +6,10 @@ import { Progress } from "@/components/ui/progress";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import confetti from "canvas-confetti";
+import { useI18n } from "@/lib/i18n";
 
 const PARTS = ["part1", "part2", "part3", "part4", "part5"];
-const PART_NAMES = ["기초단어", "단어뜻", "빈칸채우기", "문장나열", "패턴변환"];
+const PART_NAMES = ["lvt.part1", "lvt.part2", "lvt.part3", "lvt.part4", "lvt.part5"];
 const TOTAL = 50;
 
 function calculateTestLevel(correctByPart) {
@@ -26,6 +27,7 @@ function calculateTestLevel(correctByPart) {
 }
 
 export default function LevelTest() {
+  const { t, tCategory } = useI18n();
   const { user, setUser } = useOutletContext();
   const navigate = useNavigate();
   const [partIdx, setPartIdx] = useState(0);
@@ -105,29 +107,29 @@ export default function LevelTest() {
     return (
       <div className="max-w-lg mx-auto px-4 py-16 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl p-10 shadow-lg border border-border">
-          <h2 className="text-2xl font-black text-primary mb-6">레벨테스트 결과</h2>
+          <h2 className="text-2xl font-black text-primary mb-6">{t("lvt.resultTitle")}</h2>
           <div className="w-32 h-32 mx-auto rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center mb-6">
             <span className="text-4xl font-black text-white">Lv.{resultLevel}</span>
           </div>
-          <p className="text-lg text-muted-foreground mb-2">{totalCorrect}/50 정답</p>
+          <p className="text-lg text-muted-foreground mb-2">{t("lvt.correct", { a: totalCorrect, b: 50 })}</p>
           <div className="bg-muted rounded-2xl p-5 mb-6 text-left">
-            <p className="text-sm font-bold text-primary mb-1">토익 예상점수</p>
-            <p className="text-3xl font-black text-secondary">{Math.min(990, resultLevel * 99)}점</p>
+            <p className="text-sm font-bold text-primary mb-1">{t("lvt.toeic")}</p>
+            <p className="text-3xl font-black text-secondary">{t("lvt.points", { n: Math.min(990, resultLevel * 99) })}</p>
           </div>
           {strengths.length > 0 && (
             <div className="bg-green-50 rounded-xl p-4 mb-3 text-left">
-              <p className="text-sm font-bold text-green-700 mb-1">💪 강점</p>
+              <p className="text-sm font-bold text-green-700 mb-1">{t("lvt.strengths")}</p>
               <p className="text-sm text-green-600">{strengths.join(", ")}</p>
             </div>
           )}
           {weaknesses.length > 0 && (
             <div className="bg-red-50 rounded-xl p-4 mb-6 text-left">
-              <p className="text-sm font-bold text-red-600 mb-1">📌 약점</p>
+              <p className="text-sm font-bold text-red-600 mb-1">{t("lvt.weaknesses")}</p>
               <p className="text-sm text-red-500">{weaknesses.join(", ")}</p>
             </div>
           )}
           <Button onClick={() => navigate("/games")} size="lg" className="w-full rounded-2xl bg-secondary hover:bg-secondary/90 text-white text-lg py-6 font-bold">
-            학습 시작하기 🚀
+            {t("lvt.start")}
           </Button>
         </motion.div>
       </div>
@@ -138,7 +140,7 @@ export default function LevelTest() {
     <div className="max-w-lg mx-auto px-4 py-10">
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-bold text-primary">파트 {partIdx + 1}: {PART_NAMES[partIdx]}</span>
+          <span className="text-sm font-bold text-primary">{t("lvt.partLabel", { n: partIdx + 1, name: t(PART_NAMES[partIdx]) })}</span>
           <span className="text-sm text-muted-foreground">{globalIdx}/{TOTAL}</span>
         </div>
         <Progress value={(globalIdx / TOTAL) * 100} className="h-3" />
@@ -147,7 +149,7 @@ export default function LevelTest() {
       <AnimatePresence mode="wait">
         <motion.div key={globalIdx} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }}>
           <div className="bg-white rounded-2xl p-8 border border-border shadow-sm mb-6">
-            <p className="text-sm text-muted-foreground mb-3">문제 {qIdx + 1}/10</p>
+            <p className="text-sm text-muted-foreground mb-3">{t("lvt.question", { a: qIdx + 1, b: 10 })}</p>
             <p className="text-xl font-bold text-primary">{q?.question}</p>
           </div>
           <div className="grid grid-cols-1 gap-3">

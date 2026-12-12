@@ -7,35 +7,36 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GraduationCap, BookOpen, Heart, ChevronRight, CheckCircle2, Loader2, Globe, Lock } from "lucide-react";
 import { motion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 const ROLES = [
   {
-    id: "learner", icon: GraduationCap, label: "학생",
-    desc: "영고 게임으로 영어를 배우고 싶어요!",
-    sub: "가입 즉시 이용 가능",
+    id: "learner", icon: GraduationCap, key: "role.learner",
     color: "border-blue-300 bg-blue-50 hover:border-blue-500",
     iconColor: "text-blue-500", iconBg: "bg-blue-100",
-    badge: "즉시 승인", badgeColor: "bg-green-100 text-green-700",
+    badgeKey: "role.badgeNow", badgeColor: "bg-green-100 text-green-700",
   },
   {
-    id: "instructor", icon: BookOpen, label: "강사",
-    desc: "학생들을 가르치고 관리하고 싶어요!",
-    sub: "최고관리자 승인 후 이용 가능",
+    id: "instructor", icon: BookOpen, key: "role.instructor",
     color: "border-purple-300 bg-purple-50 hover:border-purple-500",
     iconColor: "text-purple-500", iconBg: "bg-purple-100",
-    badge: "승인 필요", badgeColor: "bg-amber-100 text-amber-700",
+    badgeKey: "role.badgeNeed", badgeColor: "bg-amber-100 text-amber-700",
   },
   {
-    id: "parent", icon: Heart, label: "학부모",
-    desc: "자녀의 학습 현황을 모니터링하고 싶어요!",
-    sub: "강사 또는 관리자 승인 후 이용 가능",
+    id: "parent", icon: Heart, key: "role.parent",
     color: "border-rose-300 bg-rose-50 hover:border-rose-500",
     iconColor: "text-rose-500", iconBg: "bg-rose-100",
-    badge: "승인 필요", badgeColor: "bg-amber-100 text-amber-700",
+    badgeKey: "role.badgeNeed", badgeColor: "bg-amber-100 text-amber-700",
   },
 ];
 
-const SCHOOL_TYPES = ["초등", "중학", "고등", "대학", "성인"];
+const SCHOOL_TYPES = [
+  { v: "초등", k: "set.grade.elementary" },
+  { v: "중학", k: "set.grade.middle" },
+  { v: "고등", k: "set.grade.high" },
+  { v: "대학", k: "set.grade.university" },
+  { v: "성인", k: "set.grade.adult" },
+];
 const ADMIN_EMAILS = ["henry7113@gmail.com"];
 
 function getRedirectPath(role, approvalStatus) {
@@ -47,6 +48,7 @@ function getRedirectPath(role, approvalStatus) {
 }
 
 export default function RoleSelect() {
+  const { t, tCategory } = useI18n();
   const { user } = useOutletContext();
   const navigate  = useNavigate();
   const [selected, setSelected]       = useState(null);
@@ -126,7 +128,7 @@ export default function RoleSelect() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#f0f9ff] to-[#e0f2fe]">
       <div className="text-center">
         <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto mb-4" />
-        <p className="text-muted-foreground text-sm">사용자 정보 확인 중...</p>
+        <p className="text-muted-foreground text-sm">{t("role.checking")}</p>
       </div>
     </div>
   );
@@ -138,12 +140,12 @@ export default function RoleSelect() {
           <CheckCircle2 className="w-10 h-10 text-green-500" />
         </div>
         <h2 className="text-xl font-black text-primary mb-2">
-          {selected === "learner" ? "환영합니다! 🎉" : "신청 완료! 📋"}
+          {selected === "learner" ? t("role.welcomeToast") : t("role.appliedToast")}
         </h2>
         <p className="text-muted-foreground text-sm">
-          {selected === "learner" ? "대시보드로 이동합니다..."
-          : selected === "instructor" ? "강사 프로필 작성 페이지로 이동합니다..."
-          : "학부모 대시보드로 이동합니다..."}
+          {selected === "learner" ? t("role.toDashboard")
+          : selected === "instructor" ? t("role.toProfile")
+          : t("role.toParent")}
         </p>
       </div>
     </div>
@@ -168,13 +170,13 @@ export default function RoleSelect() {
           </div>
           {step === 1 ? (
             <>
-              <h1 className="text-2xl font-black text-primary mb-2">어떤 역할로 이용하시나요?</h1>
-              <p className="text-muted-foreground text-sm">역할에 따라 다른 기능을 제공합니다. 나중에 변경할 수 없으니 신중하게 선택해 주세요.</p>
+              <h1 className="text-2xl font-black text-primary mb-2">{t("role.welcome")}</h1>
+              <p className="text-muted-foreground text-sm">{t("role.welcomeDesc")}</p>
             </>
           ) : (
             <>
-              <h1 className="text-2xl font-black text-primary mb-2">학생 정보를 입력해 주세요</h1>
-              <p className="text-muted-foreground text-sm">랭킹과 프로필에 사용됩니다. 나중에 수정할 수 있어요.</p>
+              <h1 className="text-2xl font-black text-primary mb-2">{t("role.studentTitle")}</h1>
+              <p className="text-muted-foreground text-sm">{t("role.studentDesc")}</p>
             </>
           )}
         </div>
@@ -190,17 +192,17 @@ export default function RoleSelect() {
                   <div className={`w-12 h-12 rounded-xl ${role.iconBg} flex items-center justify-center mb-4`}>
                     <role.icon className={`w-6 h-6 ${role.iconColor}`} />
                   </div>
-                  <h3 className="text-lg font-black text-primary mb-1">{role.label}</h3>
-                  <p className="text-xs text-foreground/70 mb-3 leading-relaxed">{role.desc}</p>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${role.badgeColor}`}>{role.badge}</span>
-                  <p className="text-xs text-muted-foreground mt-2">{role.sub}</p>
+                  <h3 className="text-lg font-black text-primary mb-1">{t(role.key)}</h3>
+                  <p className="text-xs text-foreground/70 mb-3 leading-relaxed">{t(`${role.key}Desc`)}</p>
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${role.badgeColor}`}>{t(role.badgeKey)}</span>
+                  <p className="text-xs text-muted-foreground mt-2">{t(`${role.key}Sub`)}</p>
                 </button>
               ))}
             </div>
             <Button onClick={handleRoleNext} disabled={!selected || saveRole.isPending}
               className="w-full rounded-2xl h-12 text-base font-bold bg-primary hover:bg-primary/90 text-white gap-2">
-              {saveRole.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> 처리 중...</> : (
-                <>{selected ? `${ROLES.find(r => r.id === selected)?.label}으로 시작하기` : "역할을 선택해 주세요"}{selected && <ChevronRight className="w-5 h-5" />}</>
+              {saveRole.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("role.processing")}</> : (
+                <>{selected ? t("role.startAs", { role: t(ROLES.find(r => r.id === selected)?.key) }) : t("role.chooseRole")}{selected && <ChevronRight className="w-5 h-5" />}</>
               )}
             </Button>
           </>
@@ -212,24 +214,24 @@ export default function RoleSelect() {
 
             {/* 닉네임 */}
             <div>
-              <label className="block text-sm font-bold text-primary mb-1">랭킹 닉네임 <span className="text-muted-foreground font-normal">(선택)</span></label>
+              <label className="block text-sm font-bold text-primary mb-1">{t("role.nickname")} <span className="text-muted-foreground font-normal">{t("role.nicknameOpt")}</span></label>
               <Input
                 value={nickname}
                 onChange={e => setNickname(e.target.value)}
-                placeholder="예: 영어왕고고"
+                placeholder={t("role.nicknamePh")}
                 className="rounded-xl"
                 maxLength={20}
               />
-              <p className="text-xs text-muted-foreground mt-1">입력하지 않으면 이름의 첫글자·끝글자만 표시됩니다.</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("role.nicknameHint")}</p>
             </div>
 
             {/* 학교명 */}
             <div>
-              <label className="block text-sm font-bold text-primary mb-1">학교명 <span className="text-muted-foreground font-normal">(선택)</span></label>
+              <label className="block text-sm font-bold text-primary mb-1">{t("role.school")} <span className="text-muted-foreground font-normal">{t("role.nicknameOpt")}</span></label>
               <Input
                 value={schoolName}
                 onChange={e => setSchoolName(e.target.value)}
-                placeholder="예: 홍길동중학교"
+                placeholder={t("role.schoolPh")}
                 className="rounded-xl"
                 maxLength={30}
               />
@@ -237,12 +239,12 @@ export default function RoleSelect() {
 
             {/* 학교 종류 */}
             <div>
-              <label className="block text-sm font-bold text-primary mb-2">학교 종류</label>
+              <label className="block text-sm font-bold text-primary mb-2">{t("role.schoolType")}</label>
               <div className="flex flex-wrap gap-2">
-                {SCHOOL_TYPES.map(type => (
-                  <button key={type} onClick={() => setSchoolType(type)}
-                    className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${schoolType === type ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}>
-                    {type}
+                {SCHOOL_TYPES.map((type) => (
+                  <button key={type.v} onClick={() => setSchoolType(type.v)}
+                    className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${schoolType === type.v ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}>
+                    {t(type.k)}
                   </button>
                 ))}
               </div>
@@ -250,33 +252,33 @@ export default function RoleSelect() {
 
             {/* 랭킹 공개 여부 */}
             <div>
-              <label className="block text-sm font-bold text-primary mb-2">랭킹 공개 여부</label>
+              <label className="block text-sm font-bold text-primary mb-2">{t("role.rankOpen")}</label>
               <div className="flex gap-3">
                 <button onClick={() => setRankingPublic(true)}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-semibold transition-all ${rankingPublic ? "bg-green-50 border-green-400 text-green-700" : "border-border text-muted-foreground hover:border-green-300"}`}>
-                  <Globe className="w-4 h-4" /> 공개
+                  <Globe className="w-4 h-4" /> {t("role.open")}
                 </button>
                 <button onClick={() => setRankingPublic(false)}
                   className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border-2 text-sm font-semibold transition-all ${!rankingPublic ? "bg-gray-100 border-gray-400 text-gray-700" : "border-border text-muted-foreground hover:border-gray-300"}`}>
-                  <Lock className="w-4 h-4" /> 비공개
+                  <Lock className="w-4 h-4" /> {t("role.private")}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">공개 시 실시간 랭킹에 표시됩니다.</p>
+              <p className="text-xs text-muted-foreground mt-1">{t("role.openHint")}</p>
             </div>
 
             <div className="flex gap-3 pt-2">
               <Button variant="outline" onClick={() => setStep(1)} className="rounded-xl flex-1">
-                이전
+                {t("role.prev")}
               </Button>
               <Button onClick={() => saveRole.mutate("learner")} disabled={saveRole.isPending}
                 className="flex-1 rounded-xl bg-primary hover:bg-primary/90 text-white gap-2">
-                {saveRole.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> 처리 중...</> : "완료하고 시작하기 🎉"}
+                {saveRole.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("role.processing")}</> : t("role.doneStart")}
               </Button>
             </div>
           </div>
         )}
 
-        <p className="text-center text-xs text-muted-foreground mt-4">영고 · 코리언클릭 국제교육원 · malmoonclick.com</p>
+        <p className="text-center text-xs text-muted-foreground mt-4">{t("role.footer")}</p>
       </div>
     </div>
   );

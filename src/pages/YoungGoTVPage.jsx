@@ -3,8 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Tv, AlertCircle } from "lucide-react";
 import TVVideoCard from "@/components/tv/TVVideoCard";
+import { useI18n } from "@/lib/i18n";
 
 export default function YoungGoTVPage() {
+  const { t, tCategory } = useI18n();
   // 공개 영상만 조회 (RLS가 is_public=true만 반환, 클라이언트에서도 이중 필터)
   const { data: allVideos = [], isLoading, isError } = useQuery({
     queryKey: ["younggo-tv-public"],
@@ -25,9 +27,9 @@ export default function YoungGoTVPage() {
             <Tv className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-primary">영고클릭 TV</h1>
+            <h1 className="text-2xl sm:text-3xl font-black text-primary">{t("tv.title")}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              영고클릭의 다양한 영상을 만나보세요
+              {t("tv.subtitle")}
             </p>
           </div>
         </div>
@@ -59,10 +61,10 @@ export default function YoungGoTVPage() {
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <AlertCircle className="w-10 h-10 text-muted-foreground mb-3" />
             <p className="text-base font-semibold text-foreground/70">
-              영상을 불러오지 못했습니다
+              {t("tv.loadFail")}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              잠시 후 페이지를 새로고침 해주세요
+              {t("tv.retryHint")}
             </p>
           </div>
         ) : publicVideos.length === 0 ? (
@@ -72,10 +74,10 @@ export default function YoungGoTVPage() {
               <Tv className="w-8 h-8 text-muted-foreground" />
             </div>
             <p className="text-base font-semibold text-foreground/70">
-              등록된 영상이 아직 없습니다
+              {t("tv.empty")}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              곧 영고클릭의 다양한 영상이 추가될 예정입니다
+              {t("tv.emptyBody")}
             </p>
           </div>
         ) : (

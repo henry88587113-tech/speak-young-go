@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Trophy, School, Calendar, Gamepad2, Users, Lock, ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { maskName, getSchoolLabel, SAMPLE_DATA, ADULT_TYPES, GAME_LABELS, MEDAL } from "@/lib/rankingUtils";
+import { useI18n } from "@/lib/i18n";
 
 const TABS = [
-  { id: "total",  label: "전체 랭킹",    icon: Trophy    },
-  { id: "school", label: "학교별",      icon: School    },
-  { id: "weekly", label: "주간 학습왕", icon: Calendar  },
-  { id: "game",   label: "게임별",      icon: Gamepad2  },
-  { id: "adult",  label: "일반인",      icon: Users     },
+  { id: "total",  labelKey: "rankb.total",  icon: Trophy    },
+  { id: "school", labelKey: "rankb.school", icon: School    },
+  { id: "weekly", labelKey: "rankb.weekly", icon: Calendar  },
+  { id: "game",   labelKey: "rankb.game",   icon: Gamepad2  },
+  { id: "adult",  labelKey: "rankb.adult",  icon: Users     },
 ];
 
 const PAGE_SIZE = 20;
@@ -51,12 +52,13 @@ function getCountryFlag(profile) {
 }
 
 function getDisplayName(profile) {
-  if (!profile) return "익명 학습자";
+  if (!profile) return t("rankb.anonymous");
   if (profile.nickname) return profile.nickname;
   return maskName(profile);
 }
 
 export default function Ranking() {
+  const { t, tCategory } = useI18n();
   const [activeTab, setActiveTab]       = useState("total");
   const [selectedGame, setSelectedGame] = useState("typing");
   const [page, setPage]                 = useState(1);
@@ -100,7 +102,7 @@ export default function Ranking() {
     .map(p => ({
       name: getDisplayName(p),
       school: getSchoolLabel(p),
-      value: `${(p.total_score || 0).toLocaleString()}점`,
+      value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }),
       uid: p.user_id,
       profile: p,
     }));
@@ -114,7 +116,7 @@ export default function Ranking() {
     schoolMap[key].count += 1;
   });
   const schoolRank = Object.entries(schoolMap)
-    .map(([school, d]) => ({ name: school, school: null, value: `평균 ${Math.round(d.total / d.count).toLocaleString()}점 · ${d.count}명 참여` }))
+    .map(([school, d]) => ({ name: school, school: null, value: t("rankb.schoolAvg", { avg: Math.round(d.total / d.count).toLocaleString(), n: d.count }) }))
     .sort((a, b) => {
       const aAvg = parseInt(a.value.replace(/[^0-9]/g, "")) || 0;
       const bAvg = parseInt(b.value.replace(/[^0-9]/g, "")) || 0;
@@ -139,7 +141,7 @@ export default function Ranking() {
     .slice(0, 100)
     .map(([uid, count]) => {
       const p = publicLearners.find(l => l.user_id === uid);
-      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: `${count}회`, uid, profile: p };
+      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: t("rankb.plays", { n: count }), uid, profile: p };
     });
 
   // 게임별
@@ -156,7 +158,7 @@ export default function Ranking() {
     .slice(0, 100)
     .map(([uid, score]) => {
       const p = publicLearners.find(l => l.user_id === uid);
-      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: `${score.toLocaleString()}점`, uid, profile: p };
+      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: t("rankb.points", { n: score.toLocaleString() }), uid, profile: p };
     });
 
   // 일반인
@@ -164,7 +166,7 @@ export default function Ranking() {
     .filter(p => ADULT_TYPES.includes(p.school_type))
     .sort((a, b) => (b.total_score || 0) - (a.total_score || 0))
     .slice(0, 100)
-    .map(p => ({ name: getDisplayName(p), school: p.school_type, value: `${(p.total_score || 0).toLocaleString()}점`, uid: p.user_id, profile: p }));
+    .map(p => ({ name: getDisplayName(p), school: p.school_type, value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }), uid: p.user_id, profile: p }));
 
   const realRankMap = { total: totalRank, school: schoolRank, weekly: weeklyRank, game: gameRank, adult: adultRank };
   const realRank = realRankMap[activeTab] || [];
@@ -187,10 +189,10 @@ export default function Ranking() {
       {/* 헤더 */}
       <div className="text-center mb-8">
         <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 text-amber-700 text-sm font-bold mb-3">
-          <Trophy className="w-4 h-4" /> 전체 랭킹
+          <Trophy className="w-4 h-4" /> {t("rankb.total")}
         </span>
-        <h1 className="text-3xl font-black text-primary">영고클릭 랭킹 보드</h1>
-        <p className="text-muted-foreground mt-1 text-sm">국적과 관계없이 모든 학습자가 같은 기준으로 순위를 매깁니다</p>
+        <h1 className="text-3xl font-black text-primary">{t("rankb.title")}</h1>
+        <p className="text-muted-foreground mt-1 text-sm">{t("rankb.subtitle")}</p>
       </div>
 
       {/* 내 순위 배너 */}
@@ -202,8 +204,8 @@ export default function Ranking() {
             <div className="text-xs opacity-80">{getSchoolLabel(myProfile)}</div>
           </div>
           <div className="text-right">
-            <div className="text-2xl font-black text-amber-300">{myRankNum}위</div>
-            <div className="text-xs opacity-80">내 현재 순위</div>
+            <div className="text-2xl font-black text-amber-300">{t("rankb.myRank", { n: myRankNum })}</div>
+            <div className="text-xs opacity-80">{t("rankb.myRankLabel")}</div>
           </div>
         </div>
       )}
@@ -216,7 +218,7 @@ export default function Ranking() {
               activeTab === tab.id ? "bg-primary text-white border-primary shadow-md" : "bg-white border-border text-muted-foreground hover:border-primary/40"
             }`}>
             <tab.icon className="w-4 h-4" />
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
@@ -229,7 +231,7 @@ export default function Ranking() {
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
                 selectedGame === key ? "bg-secondary text-white border-secondary" : "border-border text-muted-foreground hover:border-secondary/40"
               }`}>
-              {label}
+              {t(`game.${key.replace(/-/g, "_")}.name`) || label}
             </button>
           ))}
         </div>
@@ -262,7 +264,7 @@ export default function Ranking() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-primary truncate">{item.name}</span>
-                    {isMe && <span className="text-xs font-semibold text-secondary">(나)</span>}
+                    {isMe && <span className="text-xs font-semibold text-secondary">{t("rankb.me")}</span>}
                     {flag && <span className="text-base leading-none">{flag}</span>}
                     <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">Lv.{level}</span>
                   </div>
@@ -280,9 +282,9 @@ export default function Ranking() {
 
         {isSample && (
           <div className="px-5 py-3 bg-muted/50 border-t border-border space-y-1">
-            <p className="text-xs text-muted-foreground text-center">* 샘플 데이터입니다. 실제 랭킹은 게임 플레이 후 표시됩니다</p>
+            <p className="text-xs text-muted-foreground text-center">{t("rankb.sample")}</p>
             <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1">
-              <Lock className="w-3 h-3" /> 닉네임과 학교명만 공개됩니다. 대시보드에서 설정 가능
+              <Lock className="w-3 h-3" /> {t("rankb.privacy1")}
             </p>
           </div>
         )}
@@ -313,7 +315,7 @@ export default function Ranking() {
       {/* 개인정보 안내 */}
       {!isSample && (
         <p className="text-center text-xs text-muted-foreground mt-4 flex items-center justify-center gap-1">
-          <Lock className="w-3 h-3" /> 이메일·전화번호·실제 이름은 표시되지 않습니다. 닉네임과 학교명만 공개됩니다.
+          <Lock className="w-3 h-3" /> {t("rankb.privacy2")}
         </p>
       )}
     </div>

@@ -8,27 +8,28 @@ import { Users, Star, Award, Trophy, Globe, Calendar, PlayCircle, Image as Image
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useI18n } from "@/lib/i18n";
 
 const STATS = [
-  { value: "3,500+", label: "누적 교육생", icon: Users, color: "text-secondary" },
-  { value: "98%", label: "학부모 만족도", icon: Star, color: "text-accent" },
-  { value: "7 개", label: "명문대 입학", icon: Award, color: "text-primary" },
-  { value: "장관상", label: "여성가족부", icon: Trophy, color: "text-purple-600" },
+  { value: "3,500+", key: "kc.s1", icon: Users, color: "text-secondary" },
+  { value: "98%", key: "kc.s2", icon: Star, color: "text-accent" },
+  { value: "7", key: "kc.s3", icon: Award, color: "text-primary" },
+  { value: "🏅", key: "kc.s4", icon: Trophy, color: "text-purple-600" },
 ];
 
 const VALUES = [
-  { title: "기회를 주다", desc: "배움의 의지만 있다면 누구나 성장할 수 있습니다" },
-  { title: "책임을 진다", desc: "단순 수업을 넘어 학습자의 목표를 함께 책임집니다" },
-  { title: "배움으로 성장한다", desc: "교사와 학습자 모두 서로에게 배웁니다" },
+  { key: "kc.v1" },
+  { key: "kc.v2" },
+  { key: "kc.v3" },
 ];
 
 const TIMELINE = [
-  { year: "2001", title: "코리언클릭 국제교육원 설립", icon: "🏫" },
-  { year: "2018", title: "여성가족부 장관상 수상", icon: "🏆", highlight: true },
-  { year: "2021", title: "메타버스 한국어 스터디 시작", icon: "🌐" },
-  { year: "2022", title: "메타 영어 수업 시작", icon: "💻" },
-  { year: "2024", title: "서울시 공모사업 선정", icon: "📋" },
-  { year: "2026", title: "영고 (YoungGo) 런칭", icon: "🚀", highlight: true },
+  { year: "2001", key: "kc.t1", icon: "🏫" },
+  { year: "2018", key: "kc.t2", icon: "🏆", highlight: true },
+  { year: "2021", key: "kc.t3", icon: "🌐" },
+  { year: "2022", key: "kc.t4", icon: "💻" },
+  { year: "2024", key: "kc.t5", icon: "📋" },
+  { year: "2026", key: "kc.t6", icon: "🚀", highlight: true },
 ];
 
 const COUNTRIES = [
@@ -40,6 +41,7 @@ const NEWS_CATEGORIES = ["전체", "수업현장", "수상", "언론보도", "�
 const MEDIA_CATEGORIES = ["전체", "온라인수업", "메타버스한국어", "메타버스영어", "국제교류", "수상언론", "학생성장", "영상"];
 
 export default function KoreanClickStory() {
+  const { t, tCategory } = useI18n();
   const [activeTab, setActiveTab] = useState("story");
   const [selectedNewsCategory, setSelectedNewsCategory] = useState("전체");
   const [selectedMediaCategory, setSelectedMediaCategory] = useState("전체");
@@ -141,7 +143,7 @@ export default function KoreanClickStory() {
 
   const handleAddComment = () => {
     if (!user) {
-      alert("로그인 후 댓글을 작성할 수 있습니다.");
+      alert(t("kc.loginToComment"));
       return;
     }
     if (commentText.trim()) {
@@ -150,7 +152,7 @@ export default function KoreanClickStory() {
   };
 
   const handleDeleteComment = (commentId) => {
-    if (confirm("댓글을 삭제하시겠습니까?")) {
+    if (confirm(t("kc.deleteComment"))) {
       deleteCommentMutation.mutate(commentId);
     }
   };
@@ -164,13 +166,13 @@ export default function KoreanClickStory() {
           <div className="max-w-6xl mx-auto px-4">
             <TabsList className="flex justify-start gap-2 bg-transparent h-auto py-3">
               <TabsTrigger value="story" className="px-6 py-2 rounded-xl text-sm font-semibold data-[state=active]:bg-primary data-[state=active]:text-white">
-                우리 이야기
+                {t("kc.tabStory")}
               </TabsTrigger>
               <TabsTrigger value="news" className="px-6 py-2 rounded-xl text-sm font-semibold data-[state=active]:bg-primary data-[state=active]:text-white">
-                소식/뉴스
+                {t("kc.tabNews")}
               </TabsTrigger>
               <TabsTrigger value="media" className="px-6 py-2 rounded-xl text-sm font-semibold data-[state=active]:bg-primary data-[state=active]:text-white">
-                미디어 갤러리
+                {t("kc.tabMedia")}
               </TabsTrigger>
             </TabsList>
           </div>
@@ -184,21 +186,20 @@ export default function KoreanClickStory() {
             <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
               <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 text-sm font-semibold mb-6">
                 <Globe className="w-4 h-4" />
-                코리언클릭 국제교육원
+                {t("kc.orgName")}
               </div>
               <h1 className="text-4xl sm:text-5xl font-black mb-4 leading-tight">
-                24 년 역사, <span className="text-secondary">진짜 영어 말하기</span> 교육
+                {t("kc.heroTitleA")} <span className="text-secondary">{t("kc.heroTitleB")}</span> {t("kc.heroTitleC")}
               </h1>
               <p className="text-lg text-white/70 max-w-2xl mx-auto mb-10 leading-relaxed">
-                2001 년 설립 이후 3,500 명 이상의 학습자를 배출한<br />
-                영어 말하기 전문 교육 기관
+                {t("kc.heroDesc")}
               </p>
 
               {/* 핵심 수치 */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {STATS.map((stat, i) => (
                   <motion.div
-                    key={stat.label}
+                    key={t(stat.key)}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 + i * 0.1 }}
@@ -206,7 +207,7 @@ export default function KoreanClickStory() {
                   >
                     <stat.icon className={`w-6 h-6 mx-auto mb-2 ${stat.color}`} />
                     <div className="text-2xl font-black text-white mb-1">{stat.value}</div>
-                    <div className="text-xs text-white/60">{stat.label}</div>
+                    <div className="text-xs text-white/60">{t(stat.key)}</div>
                   </motion.div>
                 ))}
               </div>
@@ -218,21 +219,21 @@ export default function KoreanClickStory() {
         <section className="py-16 px-4 bg-white">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-12">
-              <h2 className="text-2xl font-black text-primary mb-2">우리의 교훈</h2>
-              <p className="text-muted-foreground">코리언클릭이 24 년간 지켜온 세 가지 약속</p>
+              <h2 className="text-2xl font-black text-primary mb-2">{t("kc.valuesTitle")}</h2>
+              <p className="text-muted-foreground">{t("kc.valuesSub")}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
               {VALUES.map((item, i) => (
                 <motion.div
-                  key={item.title}
+                  key={item.key}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
                 >
                   <Card className="p-6 rounded-2xl hover:shadow-lg transition-shadow text-center h-full border-t-4 border-t-secondary">
-                    <h3 className="font-black text-primary text-xl mb-3">{item.title}</h3>
-                    <p className="text-sm text-muted-foreground">{item.desc}</p>
+                    <h3 className="font-black text-primary text-xl mb-3">{t(`${item.key}.title`)}</h3>
+                    <p className="text-sm text-muted-foreground">{t(`${item.key}.desc`)}</p>
                   </Card>
                 </motion.div>
               ))}
@@ -244,8 +245,8 @@ export default function KoreanClickStory() {
         <section className="py-16 px-4 bg-background">
           <div className="max-w-3xl mx-auto">
             <div className="text-center mb-12">
-              <h2 className="text-2xl font-black text-primary mb-2">역대 주요 연혁</h2>
-              <p className="text-muted-foreground">2001 년부터 2026 년까지</p>
+              <h2 className="text-2xl font-black text-primary mb-2">{t("kc.timelineTitle")}</h2>
+              <p className="text-muted-foreground">{t("kc.timelineSub")}</p>
             </div>
 
             <div className="relative">
@@ -263,9 +264,9 @@ export default function KoreanClickStory() {
                   >
                     <div className={`flex-1 ${i % 2 === 0 ? "sm:text-right sm:pr-8" : "sm:pl-8"} pl-16 sm:pl-0`}>
                       <Card className={`p-5 rounded-2xl hover:shadow-md transition-all ${item.highlight ? "border-2 border-secondary bg-secondary/5" : ""}`}>
-                        <div className="text-xs font-bold text-muted-foreground mb-1">{item.year}년</div>
+                        <div className="text-xs font-bold text-muted-foreground mb-1">{item.year}</div>
                         <h3 className={`font-black ${item.highlight ? "text-secondary text-base" : "text-primary text-sm"}`}>
-                          {item.icon} {item.title}
+                          {item.icon} {t(item.key)}
                         </h3>
                       </Card>
                     </div>
@@ -284,8 +285,8 @@ export default function KoreanClickStory() {
         <section className="py-16 px-4 bg-white">
           <div className="max-w-4xl mx-auto">
             <div className="text-center mb-10">
-              <h2 className="text-2xl font-black text-primary mb-2">글로벌 활동</h2>
-              <p className="text-muted-foreground">전 세계 다양한 국가에서 함께하고 있습니다</p>
+              <h2 className="text-2xl font-black text-primary mb-2">{t("kc.globalTitle")}</h2>
+              <p className="text-muted-foreground">{t("kc.globalSub")}</p>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {COUNTRIES.map((country, i) => (
@@ -327,7 +328,7 @@ export default function KoreanClickStory() {
 
           {/* 뉴스 그리드 */}
           {filteredNews.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground">소식이 없습니다.</div>
+            <div className="text-center py-20 text-muted-foreground">{t("kc.noNews")}</div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredNews.map((news, i) => (
@@ -362,10 +363,10 @@ export default function KoreanClickStory() {
                       <div className="flex items-center justify-between mt-auto">
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Calendar className="w-3.5 h-3.5" />
-                          {news.published_date?.slice(0, 10) || "미정"}
+                          {news.published_date?.slice(0, 10) || t("news.tbd")}
                         </div>
                         <Button size="sm" variant="outline" className="text-xs">
-                          더보기
+                          {t("news.more")}
                           <ExternalLink className="w-3 h-3 ml-1" />
                         </Button>
                       </div>
@@ -382,8 +383,8 @@ export default function KoreanClickStory() {
       <TabsContent value="media" className="mt-0">
         <div className="max-w-6xl mx-auto px-4 py-8">
           <div className="text-center mb-10">
-            <h1 className="text-3xl font-black text-primary mb-3">미디어 갤러리</h1>
-            <p className="text-muted-foreground">코리언클릭의 활동 영상과 사진을 만나보세요</p>
+            <h1 className="text-3xl font-black text-primary mb-3">{t("kc.mediaTitle")}</h1>
+            <p className="text-muted-foreground">{t("kc.mediaSub")}</p>
           </div>
 
           {/* 카테고리 필터 */}
@@ -405,7 +406,7 @@ export default function KoreanClickStory() {
 
           {/* 미디어 그리드 */}
           {filteredMedia.length === 0 ? (
-            <div className="text-center py-20 text-muted-foreground">미디어가 없습니다.</div>
+            <div className="text-center py-20 text-muted-foreground">{t("kc.noMedia")}</div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredMedia.map((media, i) => (
@@ -489,14 +490,14 @@ export default function KoreanClickStory() {
                   <div className="flex items-center gap-4 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Eye className="w-4 h-4" />
-                      조회수 {selectedMedia.view_count || 0}
+                      {t("kc.views", { n: selectedMedia.view_count || 0 })}
                     </span>
                     <button
                       onClick={(e) => handleLike(e, selectedMedia.id)}
                       className="flex items-center gap-1 hover:text-red-500 transition-colors"
                     >
                       <Heart className={`w-5 h-5 ${selectedMedia.like_count > 0 ? "fill-red-500 text-red-500" : ""}`} />
-                      좋아요 {selectedMedia.like_count || 0}
+                      {t("kc.likes", { n: selectedMedia.like_count || 0 })}
                     </button>
                   </div>
                 </div>
@@ -505,7 +506,7 @@ export default function KoreanClickStory() {
                 <div className="mt-6 pt-4 border-t">
                   <h4 className="font-bold text-primary mb-3 flex items-center gap-2">
                     <MessageSquare className="w-4 h-4" />
-                    댓글
+                    {t("kc.comments")}
                   </h4>
 
                   {/* 댓글 입력 */}
@@ -514,16 +515,16 @@ export default function KoreanClickStory() {
                       <Input
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
-                        placeholder="댓글을 입력하세요..."
+                        placeholder={t("kc.commentPh")}
                         className="flex-1"
                       />
                       <Button onClick={handleAddComment} disabled={!commentText.trim()}>
-                        등록
+                        {t("kc.submit")}
                       </Button>
                     </div>
                   ) : (
                     <div className="text-sm text-muted-foreground mb-4">
-                      로그인 후 댓글을 작성할 수 있습니다.
+                      {t("kc.loginToComment")}
                     </div>
                   )}
 
@@ -552,7 +553,7 @@ export default function KoreanClickStory() {
                     ))}
                     {(!commentsList || commentsList.length === 0) && (
                       <div className="text-center text-sm text-muted-foreground py-4">
-                        댓글이 없습니다.
+                        {t("kc.noComments")}
                       </div>
                     )}
                   </div>

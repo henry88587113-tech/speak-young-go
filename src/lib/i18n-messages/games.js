@@ -40,7 +40,7 @@ export default {
   "hub.tbStart": ["게임 시작", "Start games", "ゲーム開始", "开始游戏", "Empezar juegos", "Bắt đầu game"],
   "hub.tbPlayThis": ["이 교재로 게임하기", "Play games with this book", "この教材でゲームする", "用这本教材玩游戏", "Jugar con este libro", "Chơi game với sách này"],
   "hub.tbPreparing": ["게임 문제 준비 중", "Game questions coming soon", "ゲーム問題を準備中", "游戏题目准备中", "Preguntas en preparación", "Đang chuẩn bị câu hỏi"],
-  "hub.tbNotReady": ["학습 준비 중", "Prepating study", "学習準備中", "学习准备中", "Preparando estudio", "Đang chuẩn bị học"],
+  "hub.tbNotReady": ["학습 준비 중", "Preparing study", "学習準備中", "学习准备中", "Preparando estudio", "Đang chuẩn bị học"],
   "hub.tbEmpty": ["검색 결과가 없습니다", "No results", "検索結果がありません", "没有搜索结果", "Sin resultados", "Không có kết quả"],
   "hub.tbLoading": ["교재를 불러오는 중...", "Loading textbooks...", "教材を読み込み中...", "正在加载教材...", "Cargando libros...", "Đang tải sách..."],
   "cat.all": ["전체", "All", "すべて", "全部", "Todo", "Tất cả"],

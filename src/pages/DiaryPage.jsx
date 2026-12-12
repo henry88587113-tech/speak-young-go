@@ -8,8 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Save, Loader2, Upload, Calendar, Star } from "lucide-react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 export default function DiaryPage() {
+  const { t, tCategory } = useI18n();
   const { user } = useOutletContext();
   const [content, setContent] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -88,14 +90,14 @@ Provide JSON with:
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <h1 className="text-3xl font-black text-primary mb-2">영어 일기</h1>
-      <p className="text-muted-foreground mb-8">매일 영어로 일기를 쓰고 AI 검수를 받아보세요!</p>
+      <h1 className="text-3xl font-black text-primary mb-2">{t("diary.title")}</h1>
+      <p className="text-muted-foreground mb-8">{t("diary.subtitle")}</p>
 
       <Tabs defaultValue="write">
         <TabsList className="mb-6">
-          <TabsTrigger value="write">✍️ 일기 쓰기</TabsTrigger>
-          <TabsTrigger value="history">📅 이력 보기</TabsTrigger>
-          <TabsTrigger value="photo">📷 사진 업로드</TabsTrigger>
+          <TabsTrigger value="write">{t("diary.tabWrite")}</TabsTrigger>
+          <TabsTrigger value="history">{t("diary.tabHistory")}</TabsTrigger>
+          <TabsTrigger value="photo">{t("diary.tabPhoto")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="write">
@@ -121,9 +123,9 @@ Provide JSON with:
                   className="mt-4 w-full rounded-xl bg-secondary hover:bg-secondary/90 text-white"
                 >
                   {reviewing ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> AI 검수중...</>
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> {t("diary.aiReviewing")}</>
                   ) : (
-                    <><Save className="w-4 h-4 mr-2" /> 저장 & AI 검수</>
+                    <><Save className="w-4 h-4 mr-2" /> {t("diary.saveAndReview")}</>
                   )}
                 </Button>
               </div>
@@ -132,28 +134,28 @@ Provide JSON with:
             {reviewResult && (
               <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
                 <div className="bg-white rounded-2xl p-6 border border-border">
-                  <h3 className="font-bold text-primary mb-4">AI 검수 결과</h3>
+                  <h3 className="font-bold text-primary mb-4">{t("diary.aiResult")}</h3>
                   <div className="flex items-center justify-center mb-6">
                     <div className="w-28 h-28 rounded-full border-4 border-secondary flex items-center justify-center">
                       <span className="text-3xl font-black text-secondary">{reviewResult.score}</span>
                     </div>
                   </div>
                   <div className="bg-green-50 rounded-xl p-4 mb-3">
-                    <p className="text-sm font-bold text-green-700 mb-1">✅ 잘한 점</p>
+                    <p className="text-sm font-bold text-green-700 mb-1">{t("diary.goodPoints")}</p>
                     <p className="text-sm text-green-600">{reviewResult.good_points}</p>
                   </div>
                   <div className="bg-red-50 rounded-xl p-4 mb-3">
-                    <p className="text-sm font-bold text-red-600 mb-1">📝 수정 제안</p>
+                    <p className="text-sm font-bold text-red-600 mb-1">{t("diary.suggestions")}</p>
                     <p className="text-sm text-red-500">{reviewResult.suggestions}</p>
                   </div>
                   {reviewResult.vocab_level && (
                     <div className="bg-muted rounded-xl p-4">
-                      <p className="text-sm font-bold text-primary mb-2">📊 어휘 수준</p>
+                      <p className="text-sm font-bold text-primary mb-2">{t("diary.vocabLevel")}</p>
                       <div className="space-y-2">
                         {[
-                          { label: "초급", value: reviewResult.vocab_level.beginner, color: "bg-blue-400" },
-                          { label: "중급", value: reviewResult.vocab_level.intermediate, color: "bg-green-400" },
-                          { label: "고급", value: reviewResult.vocab_level.advanced, color: "bg-purple-400" },
+                          { label: t("levels.b.title"), value: reviewResult.vocab_level.beginner, color: "bg-blue-400" },
+                          { label: t("levels.i.title"), value: reviewResult.vocab_level.intermediate, color: "bg-green-400" },
+                          { label: t("levels.a.title"), value: reviewResult.vocab_level.advanced, color: "bg-purple-400" },
                         ].map(v => (
                           <div key={v.label} className="flex items-center gap-2">
                             <span className="text-xs w-8">{v.label}</span>
@@ -175,7 +177,7 @@ Provide JSON with:
         <TabsContent value="history">
           <div className="space-y-4">
             {diaries.length === 0 ? (
-              <div className="text-center py-16 text-muted-foreground">아직 작성한 일기가 없습니다.</div>
+              <div className="text-center py-16 text-muted-foreground">{t("diary.empty")}</div>
             ) : (
               diaries.map(diary => (
                 <div key={diary.id} className="bg-white rounded-2xl p-6 border border-border">
@@ -201,17 +203,17 @@ Provide JSON with:
         <TabsContent value="photo">
           <div className="bg-white rounded-2xl p-8 border border-border text-center">
             <Upload className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-bold text-primary mb-2">손글씨 일기 사진 업로드</h3>
-            <p className="text-sm text-muted-foreground mb-6">볼펜으로 영어일기 → 사진찍기 → 업로드!</p>
+            <h3 className="text-lg font-bold text-primary mb-2">{t("diary.handTitle")}</h3>
+            <p className="text-sm text-muted-foreground mb-6">{t("diary.handDesc")}</p>
             <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" id="photo-upload" />
             <label htmlFor="photo-upload">
               <Button asChild variant="outline" className="rounded-xl cursor-pointer">
-                <span>📷 사진 선택하기</span>
+                <span>{t("diary.choosePhoto")}</span>
               </Button>
             </label>
             {reviewing && (
               <div className="mt-6 flex items-center justify-center gap-2 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" /> AI OCR로 텍스트 인식중...
+                <Loader2 className="w-4 h-4 animate-spin" /> {t("diary.ocr")}
               </div>
             )}
           </div>

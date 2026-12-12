@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toEmbedUrl } from "@/lib/videoEmbed";
+import { useI18n } from "@/lib/i18n";
 
 const CATEGORIES = ["전체", "수업현장", "수상", "언론보도", "학생스토리"];
 
@@ -37,6 +38,7 @@ function getEmbedUrl(news) {
 }
 
 export default function NewsPage() {
+  const { t, tCategory } = useI18n();
   const [selectedCategory, setSelectedCategory] = useState("전체");
   const [detail, setDetail] = useState(null);
 
@@ -61,8 +63,8 @@ export default function NewsPage() {
 
         {/* 헤더 */}
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-black text-primary mb-3">공지사항</h1>
-          <p className="text-muted-foreground">영고클릭의 최신 공지사항을 전해드립니다</p>
+          <h1 className="text-3xl font-black text-primary mb-3">{t("news.title")}</h1>
+          <p className="text-muted-foreground">{t("news.subtitle")}</p>
         </div>
 
         {/* 카테고리 탭 */}
@@ -74,7 +76,7 @@ export default function NewsPage() {
                 value={cat}
                 className="px-4 py-2 rounded-xl text-sm font-semibold data-[state=active]:bg-primary data-[state=active]:text-white"
               >
-                {cat}
+                {cat === "전체" ? t("webzine.all") : tCategory(cat)}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -82,9 +84,9 @@ export default function NewsPage() {
 
         {/* 공지사항 그리드 */}
         {isLoading ? (
-          <div className="text-center py-20 text-muted-foreground">로딩중...</div>
+          <div className="text-center py-20 text-muted-foreground">{t("gc2.loadingShort")}</div>
         ) : filteredNews.length === 0 ? (
-          <div className="text-center py-20 text-muted-foreground">공지사항이 없습니다.</div>
+          <div className="text-center py-20 text-muted-foreground">{t("news.empty")}</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredNews.map((news, i) => {
@@ -122,7 +124,7 @@ export default function NewsPage() {
                         </div>
                       )}
                       <div className="absolute top-3 left-3 px-2 py-1 bg-secondary text-white text-xs font-bold rounded">
-                        {news.category}
+                        {tCategory(news.category)}
                       </div>
                       {isNewNotice(news) && (
                         <div className="absolute top-3 right-3 px-2 py-1 bg-accent text-white text-xs font-bold rounded flex items-center gap-1">
@@ -140,10 +142,10 @@ export default function NewsPage() {
                       <div className="flex items-center justify-between mt-auto">
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Calendar className="w-3.5 h-3.5" />
-                          {news.published_date?.slice(0, 10) || "미정"}
+                          {news.published_date?.slice(0, 10) || t("news.tbd")}
                         </div>
                         <span className="text-xs font-semibold text-primary flex items-center gap-1">
-                          자세히 보기 <ExternalLink className="w-3 h-3" />
+                          {t("news.more")} <ExternalLink className="w-3 h-3" />
                         </span>
                       </div>
                     </div>
@@ -178,10 +180,10 @@ function NewsDetail({ news }) {
       <div className="space-y-4 mt-4">
         {/* 카테고리 + 날짜 */}
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="px-3 py-1 bg-secondary text-white text-xs font-bold rounded-full">{news.category}</span>
+          <span className="px-3 py-1 bg-secondary text-white text-xs font-bold rounded-full">{tCategory(news.category)}</span>
           <span className="text-sm text-muted-foreground flex items-center gap-1.5">
             <Calendar className="w-4 h-4" />
-            {news.published_date?.slice(0, 10) || "미정"}
+            {news.published_date?.slice(0, 10) || t("news.tbd")}
           </span>
         </div>
 
@@ -224,7 +226,7 @@ function NewsDetail({ news }) {
         {imageError && (
           <div className="flex items-center gap-2 p-3 rounded-xl bg-muted text-sm text-muted-foreground">
             <AlertCircle className="w-4 h-4" />
-            이 영상은 외부 사이트에서 재생할 수 없습니다.
+            {t("news.videoError")}
           </div>
         )}
       </div>
