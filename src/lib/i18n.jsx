@@ -133,6 +133,11 @@ const ko = {
     keyHint: "← → 키로도 넘길 수 있어요",
     toastAudio: "이 브라우저에서는 음성 재생을 지원하지 않습니다",
     openFull: "전체 화면으로 보기",
+    plateTitle: "이렇게 공부해요",
+    howTo1: "표지·쪽을 누르거나 ← → 키로 넘겨요",
+    howTo2: "🔊 를 눌러 영어 문장을 들어요",
+    howTo3: "한글 뜻과 예문까지 같이 확인해요",
+    pagesLabel: "{n}쪽",
   },
 };
 
@@ -191,6 +196,11 @@ const en = {
     keyHint: "You can also use the ← → keys",
     toastAudio: "This browser cannot play speech audio",
     openFull: "Open full screen",
+    plateTitle: "How to study",
+    howTo1: "Tap a page or use the ← → keys to turn",
+    howTo2: "Tap 🔊 to hear the English sentence",
+    howTo3: "Check the Korean meaning and the example",
+    pagesLabel: "{n} pages",
   },
 };
 
@@ -249,6 +259,11 @@ const ja = {
     keyHint: "← → キーでもめくれます",
     toastAudio: "このブラウザでは音声再生に対応していません",
     openFull: "全画面で見る",
+    plateTitle: "こんなふうに勉強します",
+    howTo1: "ページをタップ、または ← → キーでめくる",
+    howTo2: "🔊 を押して英文を聞く",
+    howTo3: "意味と例文も一緒に確かめる",
+    pagesLabel: "{n}ページ",
   },
 };
 
@@ -307,6 +322,11 @@ const zh = {
     keyHint: "也可以用 ← → 键翻页",
     toastAudio: "此浏览器不支持语音播放",
     openFull: "全屏查看",
+    plateTitle: "这样学习",
+    howTo1: "点击页面或用 ← → 键翻页",
+    howTo2: "点 🔊 听英文句子",
+    howTo3: "同时查看中文释义和例句",
+    pagesLabel: "{n}页",
   },
 };
 
@@ -365,6 +385,11 @@ const es = {
     keyHint: "También puedes usar las teclas ← →",
     toastAudio: "Este navegador no puede reproducir voz",
     openFull: "Ver en pantalla completa",
+    plateTitle: "Cómo estudiar",
+    howTo1: "Toca una página o usa las teclas ← →",
+    howTo2: "Toca 🔊 para escuchar la frase en inglés",
+    howTo3: "Revisa el significado y el ejemplo",
+    pagesLabel: "{n} páginas",
   },
 };
 
@@ -423,6 +448,11 @@ const vi = {
     keyHint: "Cũng có thể dùng phím ← →",
     toastAudio: "Trình duyệt này không phát được giọng nói",
     openFull: "Xem toàn màn hình",
+    plateTitle: "Cách học",
+    howTo1: "Chạm trang hoặc dùng phím ← → để lật",
+    howTo2: "Chạm 🔊 để nghe câu tiếng Anh",
+    howTo3: "Xem cả nghĩa và câu ví dụ",
+    pagesLabel: "{n} trang",
   },
 };
 

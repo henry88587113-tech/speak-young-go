@@ -55,11 +55,11 @@ export default function FlipbookViewer({ webzine, open, onOpenChange }) {
     return () => mql.removeEventListener("change", onChange);
   }, []);
 
-  // 펼침 구성 — 표지는 단독, 나머지는 두 쪽씩 (좁은 화면은 한 쪽씩)
+  // 펼침 구성 — 넓은 화면: [빈 속표지 | 표지], [2|3], [4|5] …, 좁은 화면: 한 쪽씩
   const spreads = useMemo(() => {
     if (!total) return [];
     if (isNarrow) return pages.map((_, i) => [i]);
-    const out = [[0]];
+    const out = [[null, 0]];
     for (let i = 1; i < total; i += 2) out.push(i + 1 < total ? [i, i + 1] : [i]);
     return out;
   }, [pages, total, isNarrow]);
@@ -147,19 +147,28 @@ export default function FlipbookViewer({ webzine, open, onOpenChange }) {
   const leafFront = flip ? (flip.dir === "next" ? shownSpread[1] : shownSpread[0]) : undefined;
   const leafBack = flip ? (flip.dir === "next" ? targetSpread[0] : targetSpread[1]) : undefined;
 
-  const pageLabel =
-    shownSpread.length > 1
-      ? `${shownSpread[0] + 1}–${shownSpread[1] + 1} / ${total}`
-      : `${(shownSpread[0] ?? 0) + 1} / ${total}`;
+  const pageLabel = (() => {
+    const nums = shownSpread.filter((i) => i !== null && i !== undefined).map((i) => i + 1);
+    if (nums.length > 1) return `${nums[0]}–${nums[nums.length - 1]} / ${total}`;
+    return `${nums[0] ?? 1} / ${total}`;
+  })();
 
   const atStart = spread === 0 && !flip;
   const atEnd = spread === lastIndex && !flip;
 
   const renderPage = (index, side) =>
-    index === undefined ? (
+    index === undefined || index === null ? (
       <BlankPaper side={side} />
     ) : (
       <BookPage page={pages[index]} number={index + 1} total={total} side={side} onListen={play} t={t} />
+    );
+
+  // 첫 펼침의 왼쪽은 책의 속표지(이용 안내) — 빈 종이 대신 안내를 둔다
+  const renderSlot = (index, side) =>
+    index === null ? (
+      <InsideCoverPlate cover={pages[0]} total={total} t={t} />
+    ) : (
+      renderPage(index, side)
     );
 
   const bookClass =
@@ -203,7 +212,7 @@ export default function FlipbookViewer({ webzine, open, onOpenChange }) {
             <div className={bookClass} style={{ backgroundColor: PAPER, perspective: "2200px" }}>
               <div className="relative flex h-full w-full">
                 <div className="relative h-full w-1/2" onClick={() => go("prev")}>
-                  {renderPage(baseSpread[0], "left")}
+                  {renderSlot(baseSpread[0], "left")}
                 </div>
                 <div className="relative h-full w-1/2" onClick={() => go("next")}>
                   {renderPage(baseSpread[1], "right")}
@@ -286,8 +295,7 @@ export default function FlipbookViewer({ webzine, open, onOpenChange }) {
 
 /* ───────────────────────── 한 쪽(종이) ───────────────────────── */
 
-function BlankPaper({ side }) {
-  return (
+function BlankPaper({ side }) {  return (
     <div
       className="h-full w-full"
       style={{
@@ -319,6 +327,29 @@ function BookPage({ page, number, total, side, onListen, t }) {
           {number} / {total}
         </div>
       </div>
+    </div>
+  );
+}
+
+function InsideCoverPlate({ cover, total, t }) {
+  return (
+    <div className="flex h-full w-full flex-col justify-center px-2 text-left" style={{ backgroundColor: "#faf4e6" }}>
+      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-700/70">YoungGo Click</p>
+      <p className="mt-1 text-[13px] font-black leading-snug text-primary sm:text-base">{t("flip.plateTitle")}</p>
+      <ol className="mt-2 space-y-1.5">
+        {[1, 2, 3].map((n) => (
+          <li key={n} className="flex items-start gap-1.5 text-[11px] leading-snug text-foreground/75 sm:text-[12px]">
+            <span className="mt-[1px] flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[9px] font-black text-primary">
+              {n}
+            </span>
+            <span>{t(`flip.howTo${n}`)}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[10px] font-semibold text-muted-foreground">
+        {cover?.title ? `${cover.title} · ` : ""}
+        {t("flip.pagesLabel", { n: total })}
+      </p>
     </div>
   );
 }
