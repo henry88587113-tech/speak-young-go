@@ -153,7 +153,8 @@ function buildSystemInstruction({ scenarioId, scenario }) {
     '',
     'OUTPUT',
     '- reply_en: what you say out loud (English only)',
-    '- reply_ko: one short, natural Korean sentence explaining your English line, spoken to the learner in polite 해요체 (never "여러분")',
+    '- reply_ko: one short, natural Korean sentence explaining your English line, spoken to the learner in polite 해요체',
+    '- reply_ko must read as natural Korean to one learner talking with a friend-teacher: leave the subject out, and never write 여러분 or 당신.',
     '- Write that Korean with correct spelling and particles — when a spelling is unsure, rephrase so it stays right (맵고, not 매기고).',
     '- praise_ko: short Korean praise when the learner did well, else ""',
     '- chips: 2-3 very short English sentences the learner could say next',
@@ -227,6 +228,16 @@ function parseJsonLoose(text) {
   }
 }
 
+/* 한국어 해설이 1:1 대화인데도 '여러분(들)'로 나오는 경우를 바로잡는다.
+   주어를 지우면 한국어는 자연스럽게 읽힌다. (예: "여러분이 가장 좋아하는" → "가장 좋아하는") */
+function naturalizeKorean(text) {
+  return String(text || '')
+    .replace(/여러분(들)?(이|은|의|도|께서|에게|한테)?\s*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.·]+/, '')
+    .trim();
+}
+
 function normalizeReply(data) {
   const correction = data?.correction || {};
   const issues = Array.isArray(correction.issues)
@@ -238,8 +249,8 @@ function normalizeReply(data) {
   const tips = correction.tip_ko && String(correction.tip_ko).trim() ? [String(correction.tip_ko).trim()] : [];
   return {
     english: String(data?.reply_en || '').trim(),
-    korean: String(data?.reply_ko || '').trim(),
-    praise: String(data?.praise_ko || '').trim(),
+    korean: naturalizeKorean(data?.reply_ko),
+    praise: naturalizeKorean(data?.praise_ko),
     chips: Array.isArray(data?.chips) ? data.chips.map((c) => String(c).trim()).filter(Boolean).slice(0, 3) : [],
     correction: {
       original: '',
