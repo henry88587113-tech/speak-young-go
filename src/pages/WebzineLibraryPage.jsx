@@ -11,7 +11,7 @@ import { loadListenableWebzineIds } from "@/lib/webzineListening/access";
 
 export default function WebzineLibraryPage() {
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, tCategory } = useI18n();
   const [webzines, setWebzines] = useState([]);
   const [listeningIds, setListeningIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -171,7 +171,7 @@ export default function WebzineLibraryPage() {
           >
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c === "전체" ? `${t("webzine.category")}: ${t("webzine.all")}` : `${t("webzine.category")}: ${c}`}
+                {c === "전체" ? `${t("webzine.category")}: ${t("webzine.all")}` : `${t("webzine.category")}: ${tCategory(c)}`}
               </option>
             ))}
           </select>

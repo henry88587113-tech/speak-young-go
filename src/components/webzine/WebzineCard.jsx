@@ -29,7 +29,7 @@ const ACCESS_LABELS = {
 
 // hasListening — 이 교재에 공개된 듣기 학습 데이터가 있고 열람 권한이 있을 때만 버튼 표시
 export default function WebzineCard({ webzine, hasListening = false }) {
-  const { t } = useI18n();
+  const { t, tCategory } = useI18n();
   const [imgError, setImgError] = useState(false);
   const [autoThumbError, setAutoThumbError] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -146,7 +146,7 @@ export default function WebzineCard({ webzine, hasListening = false }) {
             <Badge variant="outline" className="text-xs">{webzine.sublevel}</Badge>
           )}
           {webzine.category && (
-            <Badge variant="secondary" className="text-xs">{webzine.category}</Badge>
+            <Badge variant="secondary" className="text-xs">{tCategory(webzine.category)}</Badge>
           )}
         </div>
 

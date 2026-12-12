@@ -117,6 +117,7 @@ const ko = {
     coverAria: "표지를 눌러 책 넘겨보기",
     listenStudy: "듣기 학습",
     flipHint: "표지를 눌러도 책이 열립니다",
+    cat: { 단어: "단어", 독해: "독해", 문법: "문법", 문장: "문장", 회화: "회화" },
   },
   flip: {
     coverBadge: "표지",
@@ -193,6 +194,7 @@ const en = {
     coverAria: "Tap the cover to turn the pages",
     listenStudy: "Listening study",
     flipHint: "Tap the cover to open the book",
+    cat: { 단어: "Words", 독해: "Reading", 문법: "Grammar", 문장: "Sentences", 회화: "Conversation" },
   },
   flip: {
     coverBadge: "Cover", pageOf: "{cur} / {total}",
@@ -262,6 +264,7 @@ const ja = {
     coverAria: "表紙をタップしてページをめくる",
     listenStudy: "聞き取り学習",
     flipHint: "表紙をタップしても本が開きます",
+    cat: { 단어: "単語", 독해: "読解", 문법: "文法", 문장: "文", 회화: "会話" },
   },
   flip: {
     coverBadge: "表紙", pageOf: "{cur} / {total}",
@@ -331,6 +334,7 @@ const zh = {
     coverAria: "点击封面翻书",
     listenStudy: "听力学习",
     flipHint: "点击封面也会打开书本",
+    cat: { 단어: "单词", 독해: "阅读", 문법: "语法", 문장: "句子", 회화: "会话" },
   },
   flip: {
     coverBadge: "封面", pageOf: "{cur} / {total}",
@@ -400,6 +404,7 @@ const es = {
     coverAria: "Toca la portada para pasar las páginas",
     listenStudy: "Estudio de escucha",
     flipHint: "Toca la portada y el libro se abre",
+    cat: { 단어: "Palabras", 독해: "Lectura", 문법: "Gramática", 문장: "Oraciones", 회화: "Conversación" },
   },
   flip: {
     coverBadge: "Portada", pageOf: "{cur} / {total}",
@@ -469,6 +474,7 @@ const vi = {
     coverAria: "Chạm vào bìa để lật trang",
     listenStudy: "Học nghe",
     flipHint: "Chạm vào bìa sách cũng mở được sách",
+    cat: { 단어: "Từ vựng", 독해: "Đọc hiểu", 문법: "Ngữ pháp", 문장: "Câu", 회화: "Hội thoại" },
   },
   flip: {
     coverBadge: "Bìa", pageOf: "{cur} / {total}",
@@ -559,8 +565,13 @@ export function I18nProvider({ children }) {
       }
       return text;
     };
+    // 교재 분류(단어·독해·문법·문장·회화)는 데이터 값이라 표시할 때만 번역한다.
+    const tCategory = (value) => {
+      const map = DICT[lang]?.webzine?.cat;
+      return (map && map[value]) || value;
+    };
     const langMeta = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0];
-    return { lang, langMeta, setLang, t, languages: LANGUAGES, isKo: lang === "ko" };
+    return { lang, langMeta, setLang, t, tCategory, languages: LANGUAGES, isKo: lang === "ko" };
   }, [lang, setLang]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -577,7 +588,7 @@ export function useI18n() {
       }
       return text;
     };
-    return { lang: "ko", langMeta: LANGUAGES[0], setLang: () => {}, t, languages: LANGUAGES, isKo: true };
+    return { lang: "ko", langMeta: LANGUAGES[0], setLang: () => {}, t, tCategory: (v) => v, languages: LANGUAGES, isKo: true };
   }
   return ctx;
 }
