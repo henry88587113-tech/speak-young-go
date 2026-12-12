@@ -110,11 +110,11 @@ export default function StandaloneDock() {
 
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 h-10 px-3 rounded-full bg-primary text-white shadow-lg text-xs font-black hover:opacity-90"
+        className="flex items-center gap-1 h-9 px-2.5 rounded-full bg-primary/90 text-white shadow-lg text-[11px] font-bold hover:bg-primary"
         aria-label="데모 도구 열기"
       >
-        <Smartphone className="w-4 h-4" />
-        앱 설치 · DEMO
+        <Smartphone className="w-3.5 h-3.5" />
+        설치 · DEMO
       </button>
     </div>
   );
