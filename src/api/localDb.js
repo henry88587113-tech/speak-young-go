@@ -14,7 +14,7 @@
  */
 import { buildSeed } from './seedData.js';
 
-const SEED_VERSION = 3;
+const SEED_VERSION = 4;
 export const DB_STORAGE_KEY = `younggo_local_db_v${SEED_VERSION}`;
 
 export const ENTITY_NAMES = [

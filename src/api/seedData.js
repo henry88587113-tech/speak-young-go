@@ -291,13 +291,14 @@ export function buildSeed() {
   ];
 
   // 웹교재 목록 (표지·원문 링크는 관리자 화면에서 등록)
+  const COVER_BASE = 'https://henry88587113-tech.github.io/speak-young-go/covers/';
   const webzines = [
-    { title: '영고 잉글리시 A1-1 · 기초 문장 만들기', level: 'A1', sublevel: 'A1-1', category: '문장', access_type: 'free' },
-    { title: '영고 잉글리시 A1-2 · 일상 단어 300', level: 'A1', sublevel: 'A1-2', category: '단어', access_type: 'free' },
-    { title: '영고 잉글리시 A2-1 · 짧은 대화 익히기', level: 'A2', sublevel: 'A2-1', category: '회화', access_type: 'sample' },
-    { title: '영고 잉글리시 A2-2 · 시제와 문장 패턴', level: 'A2', sublevel: 'A2-2', category: '문법', access_type: 'sample' },
-    { title: '영고 잉글리시 B1-1 · 독해 첫걸음', level: 'B1', sublevel: 'B1-1', category: '독해', access_type: 'paid' },
-    { title: '영고 잉글리시 B2-1 · 긴 문장 읽기', level: 'B2', sublevel: 'B2-1', category: '독해', access_type: 'paid' },
+    { slug: 'a1-1', title: '영고 잉글리시 A1-1 · 기초 문장 만들기', level: 'A1', sublevel: 'A1-1', category: '문장', access_type: 'free' },
+    { slug: 'a1-2', title: '영고 잉글리시 A1-2 · 일상 단어 300', level: 'A1', sublevel: 'A1-2', category: '단어', access_type: 'free' },
+    { slug: 'a2-1', title: '영고 잉글리시 A2-1 · 짧은 대화 익히기', level: 'A2', sublevel: 'A2-1', category: '회화', access_type: 'sample' },
+    { slug: 'a2-2', title: '영고 잉글리시 A2-2 · 시제와 문장 패턴', level: 'A2', sublevel: 'A2-2', category: '문법', access_type: 'sample' },
+    { slug: 'b1-1', title: '영고 잉글리시 B1-1 · 독해 첫걸음', level: 'B1', sublevel: 'B1-1', category: '독해', access_type: 'paid' },
+    { slug: 'b2-1', title: '영고 잉글리시 B2-1 · 긴 문장 읽기', level: 'B2', sublevel: 'B2-1', category: '독해', access_type: 'paid' },
   ].map((w, i) => ({
     id: `wz_${String(i + 1).padStart(3, '0')}`,
     title: w.title,
@@ -307,6 +308,7 @@ export function buildSeed() {
     category: w.category,
     keywords: [w.level, w.sublevel, w.category, '영어', '영고'],
     access_type: w.access_type,
+    cover_image_url: `${COVER_BASE}${w.slug}.png`,
     is_published: true,
     is_deleted: false,
     sort_order: i + 1,
@@ -531,6 +533,7 @@ export function buildSeed() {
       description: '처음 시작하는 학습자를 위한 기본 문장 패턴 교재입니다. 문장을 듣고 그대로 따라 말해 보세요.',
       sort_order: 1,
       is_public: true,
+      thumbnail_url: 'https://henry88587113-tech.github.io/speak-young-go/covers/a1-1.png',
       pages: toPages(listeningPagesA1),
     },
     {
@@ -540,6 +543,7 @@ export function buildSeed() {
       description: '일상 회화에서 자주 쓰는 패턴을 듣고 따라 말하는 교재입니다.',
       sort_order: 2,
       is_public: true,
+      thumbnail_url: 'https://henry88587113-tech.github.io/speak-young-go/covers/a2-1.png',
       pages: toPages(listeningPagesA2),
     },
   ].map((b, i) => {
