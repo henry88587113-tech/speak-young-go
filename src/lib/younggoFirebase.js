@@ -39,14 +39,14 @@ export async function ensureYounggoApp() {
 }
 
 /**
- * 익명 로그인 보장 — 실패(예: TOO_MANY_ATTEMPTS_TRY_LATER)하면 60초 간격으로만 다시 시도한다.
+ * 익명 로그인 보장 — 실패(예: TOO_MANY_ATTEMPTS_TRY_LATER)하면 5분 간격으로만 다시 시도한다.
  * @returns {{db:any, auth:any, uid:string, signInError:string}}
  */
 export async function ensureSignedIn() {
   const base = await ensureYounggoApp();
   const auth = base.auth;
   if (auth.currentUser) return { ...base, uid: auth.currentUser.uid, signInError: '' };
-  if (Date.now() - lastSignInAttempt < 60000) {
+  if (Date.now() - lastSignInAttempt < 300000) {
     return { ...base, uid: '', signInError: 'recent_attempt' };
   }
   lastSignInAttempt = Date.now();

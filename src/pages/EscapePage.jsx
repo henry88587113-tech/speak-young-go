@@ -123,7 +123,7 @@ export default function EscapePage() {
     let alive = true;
     const check = () => isRealtimeAvailable().then((ok) => { if (alive) setRealtime(ok); });
     check();
-    const tm = setInterval(check, 60000);
+    const tm = setInterval(check, 300000);
     return () => { alive = false; clearInterval(tm); };
   }, []);
 
