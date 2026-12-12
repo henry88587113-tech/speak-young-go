@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { useOutletContext, useNavigate } from "react-router-dom";
+import { useOutletContext, useNavigate, Link } from "react-router-dom";
 import { GAME_LIST } from "../lib/gameData";
 import TextbookSection from "../components/games/TextbookSection";
 import { fetchGameStats } from "../lib/gameStats";
@@ -84,6 +84,26 @@ export default function GameHub() {
             <h1 style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>{t("hub.title")}</h1>
           </div>
           <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>{t("hub.desc")}</p>
+        </div>
+
+        {/* 새 기능 — AI 아바타 대화 · 영어 미로 방탈출 */}
+        <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", marginBottom: "24px" }}>
+          <Link to="/ai-tutor" style={{ textDecoration: "none", background: "linear-gradient(135deg, #0f2f4d, #164e5b)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(15,47,77,0.18)" }}>
+            <span style={{ fontSize: "26px" }}>🗣️</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#4ade80", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("aie.tutor.title")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("aie.tutor.b1")}</span>
+            </span>
+          </Link>
+          <Link to="/escape" style={{ textDecoration: "none", background: "linear-gradient(135deg, #0d1b30, #123050)", border: "1px solid rgba(255,183,77,0.35)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(13,27,48,0.2)" }}>
+            <span style={{ fontSize: "26px" }}>🗝️</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#ffb74d", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("aie.escape.title")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("aie.escape.b1")}</span>
+            </span>
+          </Link>
         </div>
 
         {/* 학습 통계 요약 */}

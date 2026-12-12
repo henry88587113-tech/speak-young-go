@@ -54,6 +54,8 @@ import SynonymHuntGame from './pages/games/SynonymHuntGame';
 import ContextVocabGame from './pages/games/ContextVocabGame';
 import MockExamGame from './pages/games/MockExamGame';
 import TeamBattle from './pages/TeamBattle';
+import AiTutorPage from './pages/AiTutorPage';
+import EscapePage from './pages/EscapePage';
 import CurriculumPage from './pages/CurriculumPage';
 import ZoomGuidePage from './pages/ZoomGuidePage';
 import CompanyIntroPage from './pages/CompanyIntroPage';
@@ -177,6 +179,8 @@ const AuthenticatedApp = () => {
         <Route path="/game/context-vocab" element={<ContextVocabGame />} />
         <Route path="/game/mock-exam" element={<MockExamGame />} />
         <Route path="/team-battle" element={<TeamBattle />} />
+        <Route path="/ai-tutor" element={<AiTutorPage />} />
+        <Route path="/escape" element={<EscapePage />} />
         <Route path="/curriculum" element={<CurriculumPage />} />
         <Route path="/zoom-guide" element={<ZoomGuidePage />} />
         <Route path="/company" element={<CompanyIntroPage />} />
