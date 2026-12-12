@@ -154,6 +154,7 @@ function buildSystemInstruction({ scenarioId, scenario }) {
     'OUTPUT',
     '- reply_en: what you say out loud (English only)',
     '- reply_ko: one short, natural Korean sentence explaining your English line, spoken to the learner in polite 해요체 (never "여러분")',
+    '- Write that Korean with correct spelling and particles — when a spelling is unsure, rephrase so it stays right (맵고, not 매기고).',
     '- praise_ko: short Korean praise when the learner did well, else ""',
     '- chips: 2-3 very short English sentences the learner could say next',
     'Return only the JSON object that matches the schema.',
