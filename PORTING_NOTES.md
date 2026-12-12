@@ -57,9 +57,40 @@
 
 ---
 
-## 4. Firebase (진행 중)
+## 4. Firebase (연결 완료)
 
-- 전용 프로젝트 **speak-young-go-live** 생성 (Spark / $0, 카드 미연결, 기존 프로젝트와 분리)
-- Firestore 데이터베이스 생성은 콘솔의 Location 선택 목록이 비어 있어 보류
-  → asia-northeast3(서울)로 DB가 만들어지면 익명 로그인 + 보안 규칙 + 시드 업로드로 연결 예정
-- 그때까지 앱은 브라우저 저장(localStorage)으로 동작하며, 새로고침 후에도 기록이 유지됩니다.
+- 전용 프로젝트: **speak-young-go-live** (Spark / No-cost $0, 카드 미연결, 다른 프로젝트와 분리)
+  - 콘솔: https://console.firebase.google.com/project/speak-young-go-live
+  - 웹 앱: `speak-young-go-web` · appId `1:419309246752:web:5c4363c91a2d22f1cd9f45`
+  - Firestore: Standard 에디션 · 위치 **nam5(미국 멀티리전)** — 생성 시 기본값으로 만들어짐 (위치는 생성 후 변경 불가)
+  - Authentication: **익명 로그인 + 이메일/비밀번호** 사용 설정
+  - 승인된 도메인: `henry88587113-tech.github.io` 추가 (없으면 배포 사이트에서 로그인 거부됨)
+- 보안 규칙 (`firestore/databases/-default-/security/rules` 에 배포)
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /records/{recordId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.resource.data.__entity is string;
+      allow delete: if request.auth != null;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+```
+
+- 데이터 구조: 컬렉션 `records` 한 곳에 `엔티티이름:문서ID` 로 저장 (45개 엔티티 전부)
+- 동작 방식 (`src/api/cloudSync.js`)
+  1. 앱 시작 → 익명 로그인 → Firestore 스냅숏을 받아 로컬 캐시에 반영
+  2. 서버가 비어 있으면 이 브라우저의 시드 데이터 169건을 서버에 업로드 (첫 실행 1회)
+  3. 이후 모든 생성·수정·삭제는 즉시 Firestore에 기록되고, `onSnapshot` 으로 다른 기기 변경도 반영
+  4. 네트워크가 없거나 6초 안에 응답이 없으면 로컬 저장으로 그대로 동작 (앱이 멈추지 않음)
+- 실서버 저장 검증(라이브): 게임 완주 → LearningResult 114→115건 → **로컬 저장이 없는 새 브라우저**에서 115건 확인 (서버 저장·조회 성공)
+
+### 남은 선택지
+- 지역을 서울(asia-northeast3)로 원하면 DB를 삭제 후 재생성해야 합니다(위치 변경 불가). 현재 nam5는 동작에 문제 없고 응답 지연만 약간 큽니다.
+- 이메일/비밀번호 로그인은 사용 설정만 되어 있고, 화면은 기존 구조대로 '데모 역할 전환'을 사용합니다. 실제 회원가입 화면 연결이 필요하면 `AuthPage` 를 Firebase Auth로 바꾸면 됩니다.
+- 현재 규칙은 로그인한 사용자에게 전체 읽기/쓰기를 허용합니다(관리자 화면이 같은 규칙으로 동작). 운영 시 관리자 권한 분리 규칙이 필요합니다.
