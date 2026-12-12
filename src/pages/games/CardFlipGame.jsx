@@ -12,11 +12,13 @@ import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 const PAIRS = 6;
 const EXAM_TIME_LIMIT = 15;
 
 export default function CardFlipGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode') || 'study';
@@ -180,7 +182,7 @@ export default function CardFlipGame() {
             emoji: "🃏",
             userAnswer: `${word.content} + ${matchedWord.content}`,
             correct: `${word.type === "en" ? word.content : matchedWord.content} + ${word.type === "ko" ? word.content : matchedWord.content}`,
-            explanation: "영어와 한국어를 올바르게 매칭해야 해요.",
+            explanation: t("gc2.matchPair"),
             example: `I know this word!`
           }]);
         }
@@ -254,7 +256,7 @@ export default function CardFlipGame() {
     setWrongWords([]);
   };
 
-  if (noContent) return <NoContentMessage gameName="카드 뒤집기" levelInfo={(testLevel || tbLevel) ? `Lv.${testLevel || tbLevel} 레벨에 사용 가능한 카드 뒤집기 문제가 없습니다.` : (isTextbookMode ? "선택한 교재·레벨에 사용 가능한 카드 뒤집기 문제가 없습니다." : undefined)} />;
+  if (noContent) return <NoContentMessage gameName="카드 뒤집기" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.card_flip.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.card_flip.name") }) : undefined)} />;
 
   if (isComplete) return <GameComplete score={score} correct={correct} total={PAIRS} wrongWords={wrongWords} gameType="card_flip" onRestart={restart} onRestartWrongOnly={restartWrongOnly} />;
 
@@ -277,7 +279,7 @@ export default function CardFlipGame() {
           <div className={`text-center font-bold text-lg rounded-xl py-2 mb-4 ${
             feedback === "correct" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
           }`}>
-            {feedback === "correct" ? "✅ 맞았어요!" : "❌ 틀렸어요! 다시 찾아보세요."}
+            {feedback === "correct" ? t("gc2.cardCorrect") : t("gc2.cardWrong")}
           </div>
         )}
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">

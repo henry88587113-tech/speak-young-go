@@ -1,47 +1,43 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Sprout, BookOpen, Award } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const LEVELS = [
   {
     icon: Sprout,
-    title: "초급",
-    desc: "쉬운 단어와 짧은 문장부터 영어와 친해집니다.",
+    key: "b",
     color: "bg-green-50 text-green-600",
     border: "border-green-200",
     bg: "from-green-50/50",
-    tag: "시작하는 학생",
   },
   {
     icon: BookOpen,
-    title: "중급",
-    desc: "다양한 문장과 표현을 이해하고 직접 입력하며 실력을 키웁니다.",
+    key: "i",
     color: "bg-blue-50 text-blue-600",
     border: "border-blue-200",
     bg: "from-blue-50/50",
-    tag: "실력을 쌓는 학생",
   },
   {
     icon: Award,
-    title: "고급",
-    desc: "더 긴 문장과 정확한 표현을 연습하며 영어 활용 능력을 높입니다.",
+    key: "a",
     color: "bg-purple-50 text-purple-600",
     border: "border-purple-200",
     bg: "from-purple-50/50",
-    tag: "완성하는 학생",
   },
 ];
 
 export default function LevelsSection() {
+  const { t } = useI18n();
+
   return (
     <section className="py-20 sm:py-24 bg-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-14 max-w-2xl mx-auto">
-          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">Curriculum</span>
-          <h2 className="text-3xl sm:text-4xl font-black text-primary mb-4">수준별 학습 과정</h2>
+          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">{t("levels.tag")}</span>
+          <h2 className="text-3xl sm:text-4xl font-black text-primary mb-4">{t("levels.title")}</h2>
           <p className="text-muted-foreground text-base sm:text-lg leading-relaxed">
-            영고클릭은 처음 시작하는 학생부터 꾸준히 영어를 쌓아가는 학습자까지<br className="hidden sm:block" />
-            단계적으로 연습할 수 있도록 구성된 영어 학습 공간입니다.
+            {t("levels.desc")}
           </p>
         </div>
 
@@ -50,7 +46,7 @@ export default function LevelsSection() {
             const Icon = l.icon;
             return (
               <motion.div
-                key={l.title}
+                key={l.key}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -67,10 +63,10 @@ export default function LevelsSection() {
                 </div>
 
                 <span className="inline-block text-xs font-bold text-muted-foreground bg-muted px-2.5 py-1 rounded-full mb-3">
-                  {l.tag}
+                  {t(`levels.${l.key}.tag`)}
                 </span>
-                <h3 className="text-2xl font-black text-primary mb-3">{l.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{l.desc}</p>
+                <h3 className="text-2xl font-black text-primary mb-3">{t(`levels.${l.key}.title`)}</h3>
+                <p className="text-muted-foreground leading-relaxed">{t(`levels.${l.key}.desc`)}</p>
               </motion.div>
             );
           })}

@@ -6,6 +6,7 @@ import GameComplete from "../../components/games/GameComplete";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
+import { useI18n } from "@/lib/i18n";
 
 const TIME_LIMIT = 15;
 
@@ -99,6 +100,7 @@ const CONTEXT_DATA = {
 function getData(id) { return CONTEXT_DATA[id] || CONTEXT_DATA.mid1; }
 
 export default function ContextVocabGame() {
+  const { t } = useI18n();
   const outletContext = useOutletContext() || {};
   const user = outletContext.user || null;
   const [searchParams] = useSearchParams();
@@ -156,7 +158,7 @@ export default function ContextVocabGame() {
 
   // 팀전: 나가기
   const handleTeamLeave = async () => {
-    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    if (!window.confirm(t("gc2.confirmLeave"))) return;
     try { await remove(ref(db, `rooms/${roomId}/players/${myId}`)); } catch(e) { console.error(e); }
     navigate(-1);
   };
@@ -188,7 +190,7 @@ export default function ContextVocabGame() {
         response_time_ms: TIME_LIMIT * 1000,
         word: current?.answer || "",
       });
-      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: "시간초과", explanation: current.ko }]);
+      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: t("gc2.timeout"), explanation: current.ko }]);
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
@@ -253,7 +255,7 @@ export default function ContextVocabGame() {
     <div className="min-h-screen bg-background">
       {isTeamMode && opponentLeft && (
         <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          ⚠️ 상대방이 게임을 나갔습니다!
+          {t("gc2.opponentLeft")}
         </div>
       )}
       <div className="max-w-md mx-auto px-4 py-8">
@@ -261,13 +263,13 @@ export default function ContextVocabGame() {
           {isTeamMode ? (
             <button onClick={handleTeamLeave}
               style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-              ← 팀전 나가기
+              {t("gc2.leaveTeam")}
             </button>
           ) : (
-            <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">← 나가기</button>
+            <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">{t("gc2.leave")}</button>
           )}
           <span className="font-black text-primary">{round}/{total}</span>
-          <span className="font-black text-secondary">{score.toLocaleString()}점</span>
+          <span className="font-black text-secondary">{t("gc2.score", { n: score.toLocaleString() })}</span>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
           <motion.div
@@ -276,11 +278,11 @@ export default function ContextVocabGame() {
             transition={{ duration: 0.3 }}
           />
         </div>
-        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 4 ? "text-red-500" : "text-muted-foreground"}`}>{timeLeft}초</p>
+        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 4 ? "text-red-500" : "text-muted-foreground"}`}>{t("gc2.seconds", { n: timeLeft })}</p>
         <AnimatePresence mode="wait">
           <motion.div key={current.sentence} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
             className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6">
-            <p className="text-xs font-bold text-muted-foreground mb-4 uppercase">빈칸에 알맞은 단어를 고르세요</p>
+            <p className="text-xs font-bold text-muted-foreground mb-4 uppercase">{t("gc2.pickBlank")}</p>
             <p className="text-xl font-black text-primary leading-relaxed">
               {parts[0]}
               <span className={`inline-block min-w-16 border-b-4 mx-1 px-2 ${selected && selected === current.answer ? "border-green-500 text-green-600" : selected ? "border-red-300" : "border-primary"}`}>

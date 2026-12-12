@@ -12,6 +12,7 @@ import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -36,6 +37,7 @@ function getEmoji(word) {
 }
 
 export default function SpellingGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -102,7 +104,7 @@ export default function SpellingGame() {
 
   // 팀전: 나가기
   const handleTeamLeave = async () => {
-    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    if (!window.confirm(t("gc2.confirmLeave"))) return;
     try { await remove(ref(db, `rooms/${roomId}/players/${myId}`)); } catch(e) { console.error(e); }
     navigate(-1);
   };
@@ -204,7 +206,7 @@ export default function SpellingGame() {
     const curIdx      = currentRef.current;
     const curQuestion = questionsRef.current[curIdx];
     setIncorrect(ic => ic + 1); setCombo(0); setFeedback("wrong");
-    const newWrong = { question: curQuestion, myAnswer: "시간초과", correctAnswer: curQuestion?.en || "", reason: "시간 초과" };
+    const newWrong = { question: curQuestion, myAnswer: t("gc2.timeout"), correctAnswer: curQuestion?.en || "", reason: t("gc2.timeout") };
     setWrongAnswers(prev => {
       const updated = [...prev, newWrong];
       if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
@@ -237,7 +239,7 @@ export default function SpellingGame() {
           }, 800);
         } else {
           setFeedback("wrong"); setCombo(0); setIncorrect(ic => ic + 1);
-          const newWrong = { question: curQuestion, myAnswer: answer, correctAnswer: curQuestion.en, reason: `정답은 "${curQuestion.en}"` };
+          const newWrong = { question: curQuestion, myAnswer: answer, correctAnswer: curQuestion.en, reason: t("g.exp.answerIs", { a: curQuestion.en }) };
           setWrongAnswers(prev2 => {
             const updated = [...prev2, newWrong];
             if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
@@ -262,7 +264,7 @@ export default function SpellingGame() {
     generate();
   };
 
-  if (noContent) return <NoContentMessage gameName="스펠링 맞추기" levelInfo={(testLevel || tbLevel) ? `Lv.${testLevel || tbLevel} 레벨에 사용 가능한 스펠링 문제가 없습니다.` : (isTextbookMode ? "선택한 교재·레벨에 사용 가능한 스펠링 문제가 없습니다." : undefined)} />;
+  if (noContent) return <NoContentMessage gameName="스펠링 맞추기" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.spelling.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.spelling.name") }) : undefined)} />;
 
   if (isComplete) return (
     <GameComplete
@@ -271,7 +273,7 @@ export default function SpellingGame() {
       wrongWords={wrongAnswers.map(w => ({
         word: w.correctAnswer, ko: w.question?.ko || "", emoji: getEmoji(w.correctAnswer),
         userAnswer: w.myAnswer, correct: w.correctAnswer,
-        explanation: w.reason || `정답은 "${w.correctAnswer}"`,
+        explanation: w.reason || t("g.exp.answerIs", { a: w.correctAnswer }),
         example: `I can spell ${w.correctAnswer}.`,
       }))}
       isExamMode={isExamMode}
@@ -283,7 +285,7 @@ export default function SpellingGame() {
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
         <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-        <p className="text-muted-foreground">문제를 준비 중입니다...</p>
+        <p className="text-muted-foreground">{t("gc2.preparing")}</p>
       </div>
     </div>
   );
@@ -292,7 +294,7 @@ export default function SpellingGame() {
     <div>
       {isTeamMode && opponentLeft && (
         <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          ⚠️ 상대방이 게임을 나갔습니다!
+          {t("gc2.opponentLeft")}
         </div>
       )}
       <GameHeader
@@ -304,7 +306,7 @@ export default function SpellingGame() {
         <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
           <button onClick={handleTeamLeave}
             style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-            ← 팀전 나가기
+            {t("gc2.leaveTeam")}
           </button>
         </div>
       )}
@@ -328,15 +330,15 @@ export default function SpellingGame() {
                 }`}>{item.letter}</motion.button>
             ))}
             {assembled.length === 0 && (
-              <span className="text-muted-foreground text-sm">글자를 클릭해서 단어를 만들어보세요</span>
+              <span className="text-muted-foreground text-sm">{t("gc2.buildFromLetters")}</span>
             )}
           </div>
           {feedback === "correct" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-green-600 font-bold text-lg mb-4">✅ 정답! 훌륭해요!</motion.div>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-green-600 font-bold text-lg mb-4">{t("gc2.correctPraise")}</motion.div>
           )}
           {feedback === "wrong" && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-500 font-bold text-lg mb-4">
-              ❌ 정답: <span className="font-black text-primary">{q.en}</span>
+              ❌ {t("gc2.answerIs", { a: q.en })}
             </motion.div>
           )}
           <div className="flex flex-wrap justify-center gap-2 mt-4">

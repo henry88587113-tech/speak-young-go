@@ -5,18 +5,19 @@ import TextbookSection from "../components/games/TextbookSection";
 import { fetchGameStats } from "../lib/gameStats";
 import { Lock, ArrowLeft, ChevronRight, Trophy, Target, Flame } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 const DIFFICULTIES = [
-  { id: "beginner", name: "초급", emoji: "🌱", description: "기초 단어와 문장", xp: "+10 XP", color: "#22c55e", bg: "#f0fdf4", border: "#86efac" },
-  { id: "intermediate", name: "중급", emoji: "⭐", description: "일상적인 표현과 문장", xp: "+15 XP", color: "#3b82f6", bg: "#eff6ff", border: "#93c5fd" },
-  { id: "advanced", name: "고급", emoji: "🔥", description: "심화 어휘와 복잡한 문장", xp: "+20 XP", color: "#ef4444", bg: "#fef2f2", border: "#fca5a5" },
+  { id: "beginner", nameKey: "diff.beginner", emoji: "🌱", descKey: "diff.beginnerDesc", xp: "+10 XP", color: "#22c55e", bg: "#f0fdf4", border: "#86efac" },
+  { id: "intermediate", nameKey: "diff.intermediate", emoji: "⭐", descKey: "diff.intermediateDesc", xp: "+15 XP", color: "#3b82f6", bg: "#eff6ff", border: "#93c5fd" },
+  { id: "advanced", nameKey: "diff.advanced", emoji: "🔥", descKey: "diff.advancedDesc", xp: "+20 XP", color: "#ef4444", bg: "#fef2f2", border: "#fca5a5" },
 ];
 
 const CATEGORIES = [
-  { id: "all", label: "전체" },
-  { id: "word", label: "단어" },
-  { id: "sentence", label: "문장" },
-  { id: "speak", label: "말하기" },
+  { id: "all", labelKey: "cat.all" },
+  { id: "word", labelKey: "cat.단어" },
+  { id: "sentence", labelKey: "cat.문장" },
+  { id: "speak", labelKey: "cat.말하기" },
 ];
 
 const GAME_CATEGORIES = {
@@ -27,6 +28,7 @@ const GAME_CATEGORIES = {
 
 export default function GameHub() {
   const { user } = useOutletContext();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [selectedGame, setSelectedGame] = useState(null);
   const [activeCategory, setActiveCategory] = useState("all");
@@ -79,9 +81,9 @@ export default function GameHub() {
         <div style={{ marginBottom: "32px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "6px" }}>
             <span style={{ fontSize: "28px" }}>🎮</span>
-            <h1 style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>게임 허브</h1>
+            <h1 style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>{t("hub.title")}</h1>
           </div>
-          <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>재미있는 게임으로 즐겁게 영어 실력을 키워요!</p>
+          <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>{t("hub.desc")}</p>
         </div>
 
         {/* 학습 통계 요약 */}
@@ -100,7 +102,7 @@ export default function GameHub() {
               <div style={{ fontSize: "22px", fontWeight: 900, color: "#1e293b", lineHeight: 1.1 }}>
                 {(stats?.totalScore || 0).toLocaleString()}
               </div>
-              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>누적 점수</div>
+              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>{t("hub.statScore")}</div>
             </div>
           </div>
 
@@ -116,7 +118,7 @@ export default function GameHub() {
               <div style={{ fontSize: "22px", fontWeight: 900, color: "#1e293b", lineHeight: 1.1 }}>
                 {stats?.gamesCompleted || 0}
               </div>
-              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>완료한 게임</div>
+              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>{t("hub.statCompleted")}</div>
             </div>
           </div>
 
@@ -132,7 +134,7 @@ export default function GameHub() {
               <div style={{ fontSize: "22px", fontWeight: 900, color: "#1e293b", lineHeight: 1.1 }}>
                 {stats?.gamesPlayed || 0}<span style={{ fontSize: "14px", color: "#94a3b8" }}>/{stats?.totalGameTypes || 15}</span>
               </div>
-              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>플레이한 게임 종류</div>
+              <div style={{ fontSize: "12px", color: "#94a3b8", fontWeight: 600 }}>{t("hub.statTypes")}</div>
             </div>
           </div>
         </div>
@@ -148,9 +150,9 @@ export default function GameHub() {
               <div style={{ marginBottom: "16px" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
                   <span style={{ fontSize: "20px" }}>🎮</span>
-                  <h2 style={{ fontSize: "20px", fontWeight: 900, color: "#1e293b", margin: 0 }}>자유 게임학습</h2>
+                  <h2 style={{ fontSize: "20px", fontWeight: 900, color: "#1e293b", margin: 0 }}>{t("hub.freeTitle")}</h2>
                 </div>
-                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>원하는 게임을 골라 자유롭게 학습해요</p>
+                <p style={{ color: "#64748b", fontSize: "14px", margin: 0 }}>{t("hub.freeDesc")}</p>
               </div>
 
               {/* 카테고리 탭 */}
@@ -172,7 +174,7 @@ export default function GameHub() {
                       boxShadow: activeCategory === cat.id ? "0 4px 12px rgba(37,99,235,0.3)" : "0 1px 4px rgba(0,0,0,0.08)",
                     }}
                   >
-                    {cat.label}
+                    {t(cat.labelKey)}
                   </button>
                 ))}
               </div>
@@ -222,8 +224,8 @@ export default function GameHub() {
                     </div>
 
                     <div>
-                      <h3 style={{ fontWeight: 800, color: "#1e293b", fontSize: "15px", margin: "0 0 4px" }}>{game.name}</h3>
-                      <p style={{ color: "#94a3b8", fontSize: "12px", margin: 0, lineHeight: 1.5 }}>{game.description}</p>
+                      <h3 style={{ fontWeight: 800, color: "#1e293b", fontSize: "15px", margin: "0 0 4px" }}>{t(`game.${game.id}.name`)}</h3>
+                      <p style={{ color: "#94a3b8", fontSize: "12px", margin: 0, lineHeight: 1.5 }}>{t(`game.${game.id}.desc`)}</p>
                     </div>
 
                     {/* 진행바 (실제 데이터) */}
@@ -241,10 +243,10 @@ export default function GameHub() {
                             </div>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "8px" }}>
                               <span style={{ color: "#94a3b8", fontSize: "11px" }}>
-                                {playCount > 0 ? `${playCount}회 · 최고 ${bestScore.toLocaleString()}점 · 정확도 ${avgAcc}%` : "미플레이"}
+                                {playCount > 0 ? t("hub.playInfo", { count: playCount, best: bestScore.toLocaleString(), acc: avgAcc }) : t("hub.notPlayed")}
                               </span>
                               <span style={{ color: playCount > 0 ? "#22c55e" : "#2563eb", fontSize: "12px", fontWeight: 700, display: "flex", alignItems: "center", gap: "2px" }}>
-                                {playCount > 0 ? "다시 하기" : "학습 시작"} <ChevronRight size={12} />
+                                {playCount > 0 ? t("hub.again") : t("hub.start")} <ChevronRight size={12} />
                               </span>
                             </div>
                           </>
@@ -275,10 +277,10 @@ export default function GameHub() {
                     <div>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
                         <span style={{ fontSize: "22px" }}>{selectedGame.emoji}</span>
-                        <span style={{ background: "#eff6ff", color: "#2563eb", borderRadius: "99px", padding: "3px 12px", fontSize: "13px", fontWeight: 700 }}>{selectedGame.name}</span>
+                        <span style={{ background: "#eff6ff", color: "#2563eb", borderRadius: "99px", padding: "3px 12px", fontSize: "13px", fontWeight: 700 }}>{t(`game.${selectedGame.id}.name`)}</span>
                       </div>
-                      <h2 style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>모드 선택</h2>
-                      <p style={{ color: "#64748b", fontSize: "14px", margin: "2px 0 0" }}>나에게 맞는 플레이 방식을 골라요</p>
+                      <h2 style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>{t("hub.modeTitle")}</h2>
+                      <p style={{ color: "#64748b", fontSize: "14px", margin: "2px 0 0" }}>{t("hub.modeDesc")}</p>
                     </div>
                   </div>
 
@@ -293,30 +295,30 @@ export default function GameHub() {
                     >
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "20px" }}>
                         <div style={{ background: "#eff6ff", borderRadius: "16px", padding: "14px", fontSize: "36px", lineHeight: 1 }}>📚</div>
-                        <span style={{ background: "#dbeafe", color: "#1d4ed8", borderRadius: "99px", padding: "4px 12px", fontSize: "12px", fontWeight: 700 }}>추천</span>
+                        <span style={{ background: "#dbeafe", color: "#1d4ed8", borderRadius: "99px", padding: "4px 12px", fontSize: "12px", fontWeight: 700 }}>{t("hub.recommended")}</span>
                       </div>
-                      <h3 style={{ fontSize: "22px", fontWeight: 900, color: "#1e40af", margin: "0 0 6px" }}>일반 학습</h3>
-                      <p style={{ color: "#3b82f6", fontSize: "14px", margin: "0 0 20px" }}>타이머 없음, 힌트 있음</p>
+                      <h3 style={{ fontSize: "22px", fontWeight: 900, color: "#1e40af", margin: "0 0 6px" }}>{t("hub.modeStudy")}</h3>
+                      <p style={{ color: "#3b82f6", fontSize: "14px", margin: "0 0 20px" }}>{t("hub.modeStudySub")}</p>
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "24px" }}>
-                        {["여유롭게 학습하며 이해를 높여요", "힌트를 활용해 더 잘 맞춰봐요", "꾸준한 연습으로 실력을 쌓아요"].map((t, i) => (
+                        {[t("hub.modeStudyP1"), t("hub.modeStudyP2"), t("hub.modeStudyP3")].map((text, i) => (
                           <div key={i} style={{ display: "flex", alignItems: "center", gap: "8px", color: "#64748b", fontSize: "13px" }}>
                             <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#3b82f6", flexShrink: 0 }} />
-                            {t}
+                            {text}
                           </div>
                         ))}
                       </div>
                       <div style={{ display: "flex", gap: "12px" }}>
                         <div style={{ flex: 1, background: "#eff6ff", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>예상 획득 XP</div>
+                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>{t("hub.xpPredict")}</div>
                           <div style={{ fontWeight: 800, color: "#1d4ed8", fontSize: "14px" }}>⭐ +10~15 XP</div>
                         </div>
                         <div style={{ flex: 1, background: "#eff6ff", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>보너스</div>
-                          <div style={{ fontWeight: 800, color: "#1d4ed8", fontSize: "14px" }}>💡 힌트 사용 가능</div>
+                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>{t("hub.bonus")}</div>
+                          <div style={{ fontWeight: 800, color: "#1d4ed8", fontSize: "14px" }}>{t("hub.hintAvailable")}</div>
                         </div>
                       </div>
                       <div style={{ marginTop: "16px", background: "#2563eb", borderRadius: "14px", padding: "14px", textAlign: "center", color: "white", fontWeight: 800, fontSize: "15px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                        선택하기 <ChevronRight size={16} />
+                        {t("hub.choose")} <ChevronRight size={16} />
                       </div>
                     </motion.button>
 
@@ -329,30 +331,30 @@ export default function GameHub() {
                     >
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "20px" }}>
                         <div style={{ background: "#fef2f2", borderRadius: "16px", padding: "14px", fontSize: "36px", lineHeight: 1 }}>⏱️</div>
-                        <span style={{ background: "#fee2e2", color: "#dc2626", borderRadius: "99px", padding: "4px 12px", fontSize: "12px", fontWeight: 700 }}>도전 모드</span>
+                        <span style={{ background: "#fee2e2", color: "#dc2626", borderRadius: "99px", padding: "4px 12px", fontSize: "12px", fontWeight: 700 }}>{t("hub.challenge")}</span>
                       </div>
-                      <h3 style={{ fontSize: "22px", fontWeight: 900, color: "#dc2626", margin: "0 0 6px" }}>시험 모드</h3>
-                      <p style={{ color: "#ef4444", fontSize: "14px", margin: "0 0 20px" }}>10 초 타이머, 힌트 없음</p>
+                      <h3 style={{ fontSize: "22px", fontWeight: 900, color: "#dc2626", margin: "0 0 6px" }}>{t("hub.modeExam")}</h3>
+                      <p style={{ color: "#ef4444", fontSize: "14px", margin: "0 0 20px" }}>{t("hub.modeExamSub")}</p>
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "24px" }}>
-                        {["10 초 안에 빠르게 맞춰봐요", "힌트 없이 실력을 시험해요", "더 높은 점수에 도전해봐요"].map((t, i) => (
+                        {[t("hub.modeExamP1"), t("hub.modeExamP2"), t("hub.modeExamP3")].map((text, i) => (
                           <div key={i} style={{ display: "flex", alignItems: "center", gap: "8px", color: "#64748b", fontSize: "13px" }}>
                             <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#ef4444", flexShrink: 0 }} />
-                            {t}
+                            {text}
                           </div>
                         ))}
                       </div>
                       <div style={{ display: "flex", gap: "12px" }}>
                         <div style={{ flex: 1, background: "#fef2f2", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>예상 획득 XP</div>
+                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>{t("hub.xpPredict")}</div>
                           <div style={{ fontWeight: 800, color: "#dc2626", fontSize: "14px" }}>⭐ +15~20 XP</div>
                         </div>
                         <div style={{ flex: 1, background: "#fef2f2", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>보너스</div>
-                          <div style={{ fontWeight: 800, color: "#dc2626", fontSize: "14px" }}>🎁 고득점 보너스!</div>
+                          <div style={{ fontSize: "11px", color: "#94a3b8", marginBottom: "2px" }}>{t("hub.bonus")}</div>
+                          <div style={{ fontWeight: 800, color: "#dc2626", fontSize: "14px" }}>{t("hub.highScoreBonus")}</div>
                         </div>
                       </div>
                       <div style={{ marginTop: "16px", background: "#ef4444", borderRadius: "14px", padding: "14px", textAlign: "center", color: "white", fontWeight: 800, fontSize: "15px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                        선택하기 <ChevronRight size={16} />
+                        {t("hub.choose")} <ChevronRight size={16} />
                       </div>
                     </motion.button>
                   </div>
@@ -361,7 +363,7 @@ export default function GameHub() {
                   <div style={{ marginTop: "24px", background: "white", borderRadius: "16px", padding: "16px 20px", border: "1.5px solid #e2e8f0", display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "20px" }}>💡</span>
                     <span style={{ fontWeight: 700, color: "#1e293b", fontSize: "14px" }}>TIP</span>
-                    <span style={{ color: "#64748b", fontSize: "13px" }}>처음이라면 <strong style={{ color: "#2563eb" }}>일반 학습</strong>으로 시작하고, 실력에 자신이 생기면 <strong style={{ color: "#ef4444" }}>시험 모드</strong>로 도전해보세요!</span>
+                    <span style={{ color: "#64748b", fontSize: "13px" }}>{t("hub.tip1")} <strong style={{ color: "#2563eb" }}>{t("hub.tipBold1")}</strong>{t("hub.tip2")} <strong style={{ color: "#ef4444" }}>{t("hub.tipBold2")}</strong>{t("hub.tip3")}</span>
                   </div>
                 </div>
 
@@ -375,16 +377,16 @@ export default function GameHub() {
                     </button>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <span style={{ fontSize: "22px" }}>{selectedGame.emoji}</span>
-                      <span style={{ color: "#64748b", fontSize: "14px" }}>{selectedGame.name}</span>
+                      <span style={{ color: "#64748b", fontSize: "14px" }}>{t(`game.${selectedGame.id}.name`)}</span>
                       <span style={{ color: "#cbd5e1" }}>|</span>
                       <span style={{ background: selectedMode === 'study' ? "#eff6ff" : "#fef2f2", color: selectedMode === 'study' ? "#2563eb" : "#dc2626", borderRadius: "99px", padding: "3px 12px", fontSize: "13px", fontWeight: 700 }}>
-                        선택된 모드: {selectedMode === 'study' ? '📚 일반 학습' : '⏱️ 시험 모드'}
+                        {t("hub.selectedMode", { mode: selectedMode === 'study' ? `📚 ${t("hub.modeStudy")}` : `⏱️ ${t("hub.modeExam")}` })}
                       </span>
                     </div>
                   </div>
 
-                  <h2 style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 900, color: "#1e293b", margin: "0 0 8px" }}>난이도 선택</h2>
-                  <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 28px" }}>나에게 맞는 수준을 골라요</p>
+                  <h2 style={{ fontSize: "clamp(20px, 3vw, 26px)", fontWeight: 900, color: "#1e293b", margin: "0 0 8px" }}>{t("hub.diffTitle")}</h2>
+                  <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 28px" }}>{t("hub.diffDesc")}</p>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
                     {DIFFICULTIES.map((diff, i) => (
@@ -399,14 +401,14 @@ export default function GameHub() {
                         style={{ background: "white", borderRadius: "24px", border: `2px solid ${diff.border}`, padding: "28px 24px", textAlign: "left", cursor: "pointer", boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}
                       >
                         <div style={{ fontSize: "48px", marginBottom: "16px", lineHeight: 1 }}>{diff.emoji}</div>
-                        <h3 style={{ fontSize: "22px", fontWeight: 900, color: diff.color, margin: "0 0 6px" }}>{diff.name}</h3>
-                        <p style={{ color: "#64748b", fontSize: "13px", margin: "0 0 16px" }}>{diff.description}</p>
+                        <h3 style={{ fontSize: "22px", fontWeight: 900, color: diff.color, margin: "0 0 6px" }}>{t(diff.nameKey)}</h3>
+                        <p style={{ color: "#64748b", fontSize: "13px", margin: "0 0 16px" }}>{t(diff.descKey)}</p>
                         <div style={{ background: diff.bg, borderRadius: "10px", padding: "8px 12px", display: "inline-flex", alignItems: "center", gap: "6px", marginBottom: "16px" }}>
                           <span style={{ fontSize: "14px" }}>⭐</span>
-                          <span style={{ fontWeight: 700, color: diff.color, fontSize: "13px" }}>추천 XP: {diff.xp}</span>
+                          <span style={{ fontWeight: 700, color: diff.color, fontSize: "13px" }}>{t("hub.recommendedXp", { xp: diff.xp })}</span>
                         </div>
                         <div style={{ background: diff.color, borderRadius: "12px", padding: "12px", textAlign: "center", color: "white", fontWeight: 800, fontSize: "14px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                          시작하기 <ChevronRight size={14} />
+                          {t("hub.startBtn")} <ChevronRight size={14} />
                         </div>
                       </motion.button>
                     ))}
@@ -417,12 +419,12 @@ export default function GameHub() {
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                       <span style={{ fontSize: "24px" }}>🏆</span>
                       <div>
-                        <div style={{ fontWeight: 800, color: "white", fontSize: "14px" }}>꾸준한 학습이 실력을 키워요!</div>
+                        <div style={{ fontWeight: 800, color: "white", fontSize: "14px" }}>{t("hub.bannerTitle")}</div>
                         <div style={{ color: "#94a3b8", fontSize: "12px" }}>매일 게임을 플레이하고 더 많은 XP 를 모아보세요</div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: "16px" }}>
-                      {[{ icon: "📈", label: "레벨 업", sub: "더 높은 단계로!" }, { icon: "💎", label: "보상 획득", sub: "다양한 보상!" }, { icon: "🔥", label: "연속 학습", sub: "기록을 이어가요!" }].map((item, i) => (
+                      {[{ icon: "📈", label: t("hub.b1"), sub: t("hub.b1sub") }, { icon: "💎", label: t("hub.b2"), sub: t("hub.b2sub") }, { icon: "🔥", label: t("hub.b3"), sub: t("hub.b3sub") }].map((item, i) => (
                         <div key={i} style={{ textAlign: "center" }}>
                           <div style={{ fontSize: "20px" }}>{item.icon}</div>
                           <div style={{ color: "white", fontSize: "11px", fontWeight: 700 }}>{item.label}</div>

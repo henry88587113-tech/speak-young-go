@@ -3,8 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { ArrowRight, Gamepad2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 
 export default function CTASection({ user }) {
+  const { t } = useI18n();
   const startHref = user ? "/games" : "/login";
 
   return (
@@ -23,12 +25,12 @@ export default function CTASection({ user }) {
           transition={{ duration: 0.6 }}
         >
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-5 leading-tight">
-            오늘부터 영고클릭으로<br />
-            영어를 시작해 보세요
+            {t("cta.title1")}<br />
+            {t("cta.title2")}
           </h2>
           <p className="text-base sm:text-lg text-white/75 mb-10 max-w-2xl mx-auto leading-relaxed">
-            처음에는 짧게, 하지만 꾸준히.<br />
-            영고클릭은 학생들이 영어를 자연스럽게 반복하며 실력을 쌓을 수 있도록 도와줍니다.
+            {t("cta.desc1")}<br />
+            {t("cta.desc2")}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -38,7 +40,7 @@ export default function CTASection({ user }) {
               className="bg-secondary hover:bg-secondary/90 text-white text-base px-8 py-6 rounded-2xl font-bold shadow-xl shadow-secondary/20"
             >
               <Link to={startHref}>
-                무료로 시작하기 <ArrowRight className="ml-2 w-5 h-5" />
+                {t("cta.start")} <ArrowRight className="ml-2 w-5 h-5" />
               </Link>
             </Button>
             <Button
@@ -48,7 +50,7 @@ export default function CTASection({ user }) {
               className="border-white/25 text-white hover:bg-white/10 text-base px-8 py-6 rounded-2xl font-bold bg-transparent"
             >
               <Link to="/games">
-                <Gamepad2 className="mr-2 w-5 h-5" /> 게임학습 보러가기
+                <Gamepad2 className="mr-2 w-5 h-5" /> {t("cta.games")}
               </Link>
             </Button>
           </div>

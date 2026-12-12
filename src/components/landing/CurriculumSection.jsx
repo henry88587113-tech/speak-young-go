@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, RotateCcw, AlertCircle, Loader2 } from "lucide-re
 import { base44 } from "@/api/base44Client";
 import { resolveWebzineCover } from "@/lib/textbookCover";
 import TextbookTypeCompare from "./TextbookTypeCompare";
+import { useI18n } from "@/lib/i18n";
 
 const FALLBACK_GRADIENTS = [
   "from-sky-200 via-sky-300 to-blue-400",
@@ -16,6 +17,7 @@ const FALLBACK_GRADIENTS = [
 ];
 
 export default function CurriculumSection() {
+  const { t } = useI18n();
   const [webzines, setWebzines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -49,13 +51,13 @@ export default function CurriculumSection() {
         {/* 헤더 */}
         <div className="text-center mb-12">
           <span className="inline-block text-xs font-bold tracking-widest text-secondary bg-secondary/10 px-3 py-1 rounded-full mb-3">
-            TEXTBOOKS
+            {t("cur.tag")}
           </span>
           <h2 className="text-3xl sm:text-4xl font-black text-primary mb-3">
-            영고클릭 영어 교재를 한눈에!
+            {t("cur.title")}
           </h2>
           <p className="text-muted-foreground text-base sm:text-lg max-w-2xl mx-auto">
-            두 가지 학습 방식 중 원하는 교재를 골라 바로 시작하세요.
+            {t("cur.desc")}
           </p>
         </div>
 
@@ -81,21 +83,21 @@ export default function CurriculumSection() {
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <AlertCircle className="w-10 h-10 text-red-400 mb-3" />
-            <p className="text-base font-semibold text-primary mb-1">교재를 불러오지 못했어요</p>
-            <p className="text-sm text-muted-foreground mb-4">잠시 후 다시 시도해주세요</p>
+            <p className="text-base font-semibold text-primary mb-1">{t("webzine.loadFailTitle")}</p>
+            <p className="text-sm text-muted-foreground mb-4">{t("webzine.loadFailBody")}</p>
             <button
               onClick={loadWebzines}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
-              다시 시도
+              {t("webzine.retry")}
             </button>
           </div>
         ) : webzines.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <BookOpen className="w-12 h-12 text-muted-foreground/40 mb-3" />
-            <p className="text-base font-semibold text-primary mb-1">현재 공개된 교재가 없습니다</p>
-            <p className="text-sm text-muted-foreground">곧 새로운 교재가 등록될 예정입니다</p>
+            <p className="text-base font-semibold text-primary mb-1">{t("cur.empty")}</p>
+            <p className="text-sm text-muted-foreground">{t("cur.emptyBody")}</p>
           </div>
         ) : (
           <div className="flex gap-4 lg:gap-5 overflow-x-auto pb-4 lg:grid lg:grid-cols-6 lg:overflow-visible scroll-smooth snap-x snap-mandatory lg:snap-none">
@@ -129,7 +131,7 @@ export default function CurriculumSection() {
                       {hasCover ? (
                         <img
                           src={coverSrc}
-                          alt={wz.title || "교재 표지"}
+                          alt={wz.title || t("cur.coverAlt")}
                           className="w-full h-full object-contain"
                           loading="lazy"
                           onError={() => setImgErrors((prev) => ({ ...prev, [wz.id]: true }))}
@@ -138,7 +140,7 @@ export default function CurriculumSection() {
                         <div className="text-center">
                           <p className="text-xs font-semibold text-white/70 mb-1 tracking-wide">YOUNGGO</p>
                           <p className="text-lg font-black text-white drop-shadow-sm leading-tight">
-                            {wz.title || "교재"}
+                            {wz.title || t("cur.coverFallback")}
                           </p>
                         </div>
                       )}
@@ -152,7 +154,7 @@ export default function CurriculumSection() {
                     {/* 카드 본문 */}
                     <div className="p-4 flex flex-col gap-2">
                       <span className="inline-flex w-fit items-center text-[11px] font-bold text-secondary bg-secondary/10 px-2 py-0.5 rounded-full">
-                        일반 영어 교재
+                        {t("cur.badge")}
                       </span>
                       <h3 className="font-bold text-primary text-sm leading-snug line-clamp-2 min-h-[2.5rem]">
                         {wz.title}
@@ -161,7 +163,7 @@ export default function CurriculumSection() {
                         {wz.description || "\u00A0"}
                       </p>
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-secondary group-hover:gap-2 transition-all">
-                        교재 보기 <ArrowRight className="w-3 h-3" />
+                        {t("cur.view")} <ArrowRight className="w-3 h-3" />
                       </span>
                     </div>
                   </Link>
@@ -177,7 +179,7 @@ export default function CurriculumSection() {
             to="/webzine"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors shadow-sm"
           >
-            전체 교재 보기 <ArrowRight className="w-4 h-4" />
+            {t("cur.all")} <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

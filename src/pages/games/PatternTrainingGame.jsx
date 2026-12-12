@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Volume2, Mic, RotateCcw, Check, X, ArrowRight, Star, Trophy, Zap, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
+import { useI18n } from "@/lib/i18n";
 
 const STAGES = [
   { id: 1, name: "기본문장 반복", emoji: "📖" },
@@ -49,6 +50,7 @@ const PATTERN_SENTENCES = {
 };
 
 export default function PatternTrainingGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const { toast } = useToast();
   const urlParams = getRouteQuery();
@@ -227,7 +229,7 @@ export default function PatternTrainingGame() {
       recognitionRef.current = null;
       setIsListening(false);
       setMicError(true);
-      toast({ variant: "destructive", title: "음성 인식 시작 실패", description: "음성 인식을 시작하지 못했어요. 다시 시도해주세요." });
+      toast({ variant: "destructive", title: t("pt.toastMicTitle"), description: t("pt.toastMicBody") });
     }
   };
 
@@ -319,7 +321,7 @@ export default function PatternTrainingGame() {
       word: "stage5_stt:" + score,
     });
 
-    // 다음 문장을 위해 음성 인식 상태 초기화
+    // 다음 문장을 위해 음성 인식 상태 {t("pt.reset")}
     setRecognizedText("");
     setRecordingScore(null);
     setIsListening(false);
@@ -331,7 +333,7 @@ export default function PatternTrainingGame() {
     }
   };
 
-  // 5단계: 건너뛰기 (정답/오답 카운트 변경 없이 다음 문장으로)
+  // 5단계: {t("pt.skipShort")} (정답/오답 카운트 변경 없이 다음 문장으로)
   const handleStage5Skip = () => {
     if (recognitionRef.current) {
       try { recognitionRef.current.stop(); } catch (e) {}
@@ -377,20 +379,20 @@ export default function PatternTrainingGame() {
 
       if (res && res.success && res.saved) {
         setSaveStatus("success");
-        toast({ title: "저장 완료!", description: "학습 결과가 저장되었어요." });
+        toast({ title: t("pt.toastSavedTitle"), description: t("pt.toastSavedBody") });
       } else if (res && res.duplicate) {
         // 동일 세션이 이미 저장된 경우 - 데이터는 보존됨, 별도 안내
         setSaveStatus("success");
-        toast({ title: "이미 저장됨", description: "이 학습 결과는 이미 저장되었어요." });
+        toast({ title: t("pt.toastAlreadyTitle"), description: t("pt.toastAlreadyBody") });
       } else {
         setSaveStatus("failed");
-        toast({ variant: "destructive", title: "저장 실패", description: "학습 결과를 저장하지 못했어요. 다시 시도해주세요." });
+        toast({ variant: "destructive", title: t("pt.toastFailTitle"), description: t("pt.saveFailed") });
       }
     } catch (e) {
       // saveGameResult 내부에서 catch되지만 예외 대비
       if (saveSessionId !== sessionIdRef.current) return;
       setSaveStatus("failed");
-      toast({ variant: "destructive", title: "저장 실패", description: "학습 결과를 저장하지 못했어요. 다시 시도해주세요." });
+      toast({ variant: "destructive", title: t("pt.toastFailTitle"), description: t("pt.saveFailed") });
     } finally {
       // 이전 세션의 응답인 경우 새 세션의 isSavingRef 가드를 해제하지 않음
       if (saveSessionId === sessionIdRef.current) {
@@ -460,21 +462,21 @@ export default function PatternTrainingGame() {
           className="bg-white rounded-3xl p-10 shadow-lg border border-border text-center"
         >
           <Trophy className="w-20 h-20 mx-auto mb-6 text-secondary" />
-          <h2 className="text-3xl font-black text-primary mb-2">학습 완료! 🎉</h2>
-          <p className="text-muted-foreground mb-8">6 단계를 모두 완료했어요!</p>
+          <h2 className="text-3xl font-black text-primary mb-2">{t("pt.doneTitle")}</h2>
+          <p className="text-muted-foreground mb-8">{t("pt.doneSub")}</p>
           
           <div className="grid grid-cols-3 gap-4 mb-8">
             <div className="bg-muted rounded-xl p-4">
               <div className="text-3xl font-black text-primary">{score}</div>
-              <div className="text-xs text-muted-foreground">총점</div>
+              <div className="text-xs text-muted-foreground">{t("pt.total")}</div>
             </div>
             <div className="bg-muted rounded-xl p-4">
               <div className="text-3xl font-black text-primary">{accuracy}%</div>
-              <div className="text-xs text-muted-foreground">정확도</div>
+              <div className="text-xs text-muted-foreground">{t("pt.accuracyLabel")}</div>
             </div>
             <div className="bg-muted rounded-xl p-4">
               <div className="text-3xl font-black text-primary">{sentences.length}</div>
-              <div className="text-xs text-muted-foreground">학습문장</div>
+              <div className="text-xs text-muted-foreground">{t("pt.studySentences")}</div>
             </div>
           </div>
 
@@ -482,20 +484,20 @@ export default function PatternTrainingGame() {
           {saveStatus === "saving" && (
             <div className="mb-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />
-              학습 결과 저장 중...
+              {t("pt.saving")}
             </div>
           )}
           {saveStatus === "success" && (
             <div className="mb-4 flex items-center justify-center gap-2 text-sm text-green-600">
               <Check className="w-4 h-4" />
-              학습 결과가 저장되었어요
+              {t("pt.saved")}
             </div>
           )}
           {saveStatus === "failed" && (
             <div className="mb-4 space-y-3">
               <div className="flex items-center justify-center gap-2 text-sm text-red-600">
                 <AlertCircle className="w-4 h-4" />
-                학습 결과 저장에 실패했어요
+                {t("pt.saveFailed")}
               </div>
               <Button
                 onClick={handleRetrySave}
@@ -503,7 +505,7 @@ export default function PatternTrainingGame() {
                 className="w-full rounded-xl"
               >
                 <RotateCcw className="w-4 h-4 mr-2" />
-                다시 저장하기
+                {t("pt.saveAgain")}
               </Button>
             </div>
           )}
@@ -513,7 +515,7 @@ export default function PatternTrainingGame() {
             className="rounded-xl bg-secondary hover:bg-secondary/90 text-white"
             size="lg"
           >
-            성적표에서 확인하기 <ArrowRight className="w-4 h-4 ml-2" />
+            {t("pt.toReport")} <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </motion.div>
       </div>
@@ -528,12 +530,12 @@ export default function PatternTrainingGame() {
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-black text-primary">패턴 훈련</h1>
-            <p className="text-sm text-muted-foreground">6 단계 완성 학습</p>
+            <h1 className="text-2xl font-black text-primary">{t("pt.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("pt.subtitle")}</p>
           </div>
           <div className="flex items-center gap-4">
             <Badge variant="outline" className="text-sm">
-              {level === "beginner" ? "초급" : level === "intermediate" ? "중급" : "고급"}
+              {level === "beginner" ? t("pt.levelBeginner") : level === "intermediate" ? t("pt.levelIntermediate") : t("pt.levelAdvanced")}
             </Badge>
           </div>
         </div>
@@ -558,7 +560,7 @@ export default function PatternTrainingGame() {
         {/* Progress Bar */}
         <div className="mb-4">
           <div className="flex justify-between text-xs text-muted-foreground mb-2">
-            <span>진행률</span>
+            <span>{t("pt.progress")}</span>
             <span>{currentSentenceIndex + 1} / {sentences.length}</span>
           </div>
           <Progress value={((currentSentenceIndex + 1) / sentences.length) * 100} className="h-2" />
@@ -567,13 +569,13 @@ export default function PatternTrainingGame() {
         {/* Stats */}
         <div className="flex gap-4">
           <Badge className="bg-green-100 text-green-700 border-green-300">
-            ✅ 맞음 {correctCount}개
+            {t("pt.correctCount", { n: correctCount })}
           </Badge>
           <Badge className="bg-red-100 text-red-700 border-red-300">
-            ❌ 틀림 {incorrectCount}개
+            {t("pt.wrongCount", { n: incorrectCount })}
           </Badge>
           <Badge className="bg-blue-100 text-blue-700 border-blue-300">
-            정확도 {correctCount + incorrectCount > 0 ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) : 0}%
+            {t("pt.accuracy", { n: correctCount + incorrectCount > 0 ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) : 0 })}
           </Badge>
         </div>
       </div>
@@ -591,7 +593,7 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">📖</span>
-                  1 단계: 기본문장 {currentSentenceIndex + 1} / {sentences.length}
+                  {t("pt.stage1", { a: currentSentenceIndex + 1, b: sentences.length })}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -610,7 +612,7 @@ export default function PatternTrainingGame() {
 
                 <div className="space-y-4">
                   <div>
-                    <label className="text-sm font-semibold mb-2 block">반복 횟수:</label>
+                    <label className="text-sm font-semibold mb-2 block">{t("pt.repeatCount")}</label>
                     <div className="flex gap-2">
                       {[1, 2, 3, 4, 5].map(n => (
                         <Button
@@ -620,7 +622,7 @@ export default function PatternTrainingGame() {
                           size="sm"
                           className="rounded-xl"
                         >
-                          {n}회
+                          {t("pt.times", { n })}
                         </Button>
                       ))}
                     </div>
@@ -632,7 +634,7 @@ export default function PatternTrainingGame() {
                     size="lg"
                   >
                     <Check className="w-4 h-4 mr-2" />
-                    반복해서 외우기 완료
+                    {t("pt.memorized")}
                   </Button>
                 </div>
               </CardContent>
@@ -651,7 +653,7 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">🌟</span>
-                  2 단계: 확장문장 {currentSentenceIndex + 1} / {5}
+                  {t("pt.stage2", { a: currentSentenceIndex + 1, b: 5 })}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -679,7 +681,7 @@ export default function PatternTrainingGame() {
                     className="w-full rounded-xl"
                     size="lg"
                   >
-                    다음 확장문장 <ArrowRight className="w-4 h-4 ml-2" />
+                    {t("pt.nextExpand")} <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
                 ) : (
                   <Button
@@ -688,7 +690,7 @@ export default function PatternTrainingGame() {
                     size="lg"
                   >
                     <Check className="w-4 h-4 mr-2" />
-                    확장문장 반복하기 완료
+                    {t("pt.repeatDone")}
                   </Button>
                 )}
               </CardContent>
@@ -707,7 +709,7 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">✍️</span>
-                  3 단계: 빈칸 문제 {currentSentenceIndex + 1} / 5
+                  {t("pt.stage3", { a: currentSentenceIndex + 1, b: 5 })}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -746,7 +748,7 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">🧩</span>
-                  4 단계: 단어 카드 조합
+                  {t("pt.stage4")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -782,14 +784,14 @@ export default function PatternTrainingGame() {
                     className="flex-1 rounded-xl"
                   >
                     <RotateCcw className="w-4 h-4 mr-2" />
-                    초기화
+                    {t("pt.reset")}
                   </Button>
                   <Button
                     onClick={() => handleStage4Complete(wordOrder.join(' ') === currentSentence?.base, wordOrder.join(' '))}
                     className="flex-1 rounded-xl bg-secondary hover:bg-secondary/90 text-white"
                   >
                     <Check className="w-4 h-4 mr-2" />
-                    정답 확인
+                    {t("pt.checkAnswer")}
                   </Button>
                 </div>
               </CardContent>
@@ -808,7 +810,7 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">🎤</span>
-                  5 단계: 말하기 테스트
+                  {t("pt.stage5")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -829,7 +831,7 @@ export default function PatternTrainingGame() {
                       variant="outline"
                       className="rounded-xl"
                     >
-                      ▶ 따라말하기
+                      {t("pt.sayAlong")}
                     </Button>
                   </div>
                 </div>
@@ -839,17 +841,17 @@ export default function PatternTrainingGame() {
                   <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center">
                     <Mic className="w-8 h-8 text-red-400 mx-auto mb-2" />
                     <p className="text-sm text-red-600 font-semibold">
-                      {micError ? "마이크 권한이 거부되었어요" : "이 브라우저는 말하기 기능을 지원하지 않아요"}
+                      {micError ? t("pt.micDenied") : t("pt.noSpeech")}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {micError ? "브라우저 설정에서 마이크 권한을 허용해주세요" : "Chrome 브라우저를 사용해주세요"}
+                      {micError ? t("pt.allowMic") : t("pt.useChrome")}
                     </p>
                     <Button
                       onClick={handleStage5Skip}
                       variant="outline"
                       className="mt-3 rounded-xl text-sm"
                     >
-                      이 문장 건너뛰기 →
+                      {t("pt.skip")}
                     </Button>
                   </div>
                 ) : (
@@ -866,10 +868,10 @@ export default function PatternTrainingGame() {
                       }`}
                     >
                       <Mic className="w-8 h-8" />
-                      <span className="text-xs">{isListening ? "듣는 중..." : "녹음"}</span>
+                      <span className="text-xs">{isListening ? t("gc2.listening") : t("gc2.record")}</span>
                     </button>
                     <div className="text-sm text-muted-foreground mt-4">
-                      {isListening ? "영어로 말해주세요" : "마이크 버튼을 누르고 문장을 말해주세요"}
+                      {isListening ? t("pt.speakEnglish") : t("pt.pressMic")}
                     </div>
                   </div>
                 )}
@@ -877,7 +879,7 @@ export default function PatternTrainingGame() {
                 {/* 인식된 문장 표시 */}
                 {recognizedText && (
                   <div className="bg-muted/40 rounded-2xl p-4 text-center">
-                    <p className="text-xs text-muted-foreground mb-1">내가 말한 것</p>
+                    <p className="text-xs text-muted-foreground mb-1">{t("pt.youSaid")}</p>
                     <p className="text-base font-semibold text-foreground italic">"{recognizedText}"</p>
                   </div>
                 )}
@@ -889,9 +891,9 @@ export default function PatternTrainingGame() {
                     animate={{ opacity: 1, scale: 1 }}
                     className="text-center p-6 bg-muted rounded-xl"
                   >
-                    <div className="text-4xl font-black text-primary mb-2">{recordingScore}점</div>
+                    <div className="text-4xl font-black text-primary mb-2">{t("pt.scoreN", { n: recordingScore })}</div>
                     <div className="text-sm text-muted-foreground mb-2">
-                      음성 인식 기반 문장 일치도 (발음 정확도 아님)
+                      {t("pt.scoreNote")}
                     </div>
                     <div className="text-lg font-semibold mb-2">
                       {recordingScore >= 90 ? "Excellent! 😊" :
@@ -899,14 +901,14 @@ export default function PatternTrainingGame() {
                        recordingScore >= 50 ? "Good! 💪" : "Try again! 🔄"}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {recordingScore >= 90 ? "거의 완벽하게 말했어요!" :
-                       recordingScore >= 70 ? "아주 잘했어요!" :
-                       recordingScore >= 50 ? "조금 더 연습해봐요!" : "다시 도전해봐요!"}
+                      {recordingScore >= 90 ? t("pt.praise1") :
+                       recordingScore >= 70 ? t("pt.praise2") :
+                       recordingScore >= 50 ? t("pt.praise3") : t("pt.praise4")}
                     </div>
                   </motion.div>
                 )}
 
-                {/* 다음 / 건너뛰기 버튼 */}
+                {/* 다음 / {t("pt.skipShort")} 버튼 */}
                 <div className="flex gap-3">
                   {recordingScore !== null ? (
                     <Button
@@ -915,7 +917,7 @@ export default function PatternTrainingGame() {
                       size="lg"
                     >
                       <Check className="w-4 h-4 mr-2" />
-                      {currentSentenceIndex + 1 >= 5 ? "결과 보기" : "다음 문장"}
+                      {currentSentenceIndex + 1 >= 5 ? t("pt.viewResult") : t("pt.nextSentence")}
                     </Button>
                   ) : (
                     <Button
@@ -924,7 +926,7 @@ export default function PatternTrainingGame() {
                       className="flex-1 rounded-xl"
                       size="lg"
                     >
-                      건너뛰기
+                      {t("pt.skipShort")}
                     </Button>
                   )}
                 </div>
@@ -944,15 +946,15 @@ export default function PatternTrainingGame() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="text-2xl">🔄</span>
-                  6 단계: 틀린 문장 복습
+                  {t("pt.stage6")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {wrongSentences.length === 0 ? (
                   <div className="text-center py-8">
                     <Star className="w-16 h-16 mx-auto mb-4 text-secondary" />
-                    <div className="text-xl font-bold text-primary mb-2">완벽해요! 🎉</div>
-                    <div className="text-muted-foreground">틀린 문장이 없어요!</div>
+                    <div className="text-xl font-bold text-primary mb-2">{t("pt.perfect")}</div>
+                    <div className="text-muted-foreground">{t("pt.noWrong")}</div>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -980,7 +982,7 @@ export default function PatternTrainingGame() {
                   size="lg"
                 >
                   <Check className="w-4 h-4 mr-2" />
-                  전체 다시 연습하기 완료
+                  {t("pt.repeatAllDone")}
                 </Button>
               </CardContent>
             </Card>

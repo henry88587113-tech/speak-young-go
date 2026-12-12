@@ -1,45 +1,28 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Compass, BookOpen, Mic, BarChart3, ArrowRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const STEPS = [
-  {
-    icon: Compass,
-    title: "가볍게 시작하기",
-    desc: "게임만, 교재만, 또는 둘 다 — 내가 편한 방식으로 자유롭게 시작해요.",
-    color: "bg-sky-100 text-sky-600",
-  },
-  {
-    icon: BookOpen,
-    title: "영어 배우고 연습하기",
-    desc: "게임을 풀거나 웹교재를 읽으며 새로운 단어와 문장을 익혀요.",
-    color: "bg-teal-100 text-teal-600",
-  },
-  {
-    icon: Mic,
-    title: "영어 말하기 도전",
-    desc: "혼자 영어 표현을 연습하거나 외국인 선생님과 직접 대화해요. (외국인 수업은 선택 사항)",
-    color: "bg-amber-100 text-amber-600",
-  },
-  {
-    icon: BarChart3,
-    title: "학습기록 확인",
-    desc: "학습한 게임 결과와 기록을 확인하고 부족한 부분을 복습해요.",
-    color: "bg-purple-100 text-purple-600",
-  },
+  { icon: Compass, key: "s1", color: "bg-sky-100 text-sky-600" },
+  { icon: BookOpen, key: "s2", color: "bg-teal-100 text-teal-600" },
+  { icon: Mic, key: "s3", color: "bg-amber-100 text-amber-600" },
+  { icon: BarChart3, key: "s4", color: "bg-purple-100 text-purple-600" },
 ];
 
 export default function HowToSection() {
+  const { t } = useI18n();
+
   return (
     <section className="py-20 sm:py-24 bg-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-14 max-w-2xl mx-auto">
-          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">How it works</span>
+          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">{t("howto.tag")}</span>
           <h2 className="text-3xl sm:text-4xl font-black text-primary mb-4">
-            영고클릭에서는 이렇게 공부해요!
+            {t("howto.title")}
           </h2>
           <p className="text-muted-foreground text-base sm:text-lg leading-relaxed">
-            혼자서도 시작할 수 있고, 필요하면 선생님과 함께할 수도 있어요.
+            {t("howto.desc")}
           </p>
         </div>
 
@@ -49,7 +32,7 @@ export default function HowToSection() {
             const Icon = s.icon;
             return (
               <motion.div
-                key={s.title}
+                key={s.key}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -66,8 +49,8 @@ export default function HowToSection() {
                       STEP {String(i + 1).padStart(2, "0")}
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-primary mb-2">{s.title}</h3>
-                  <p className="text-muted-foreground text-sm leading-relaxed">{s.desc}</p>
+                  <h3 className="text-base font-bold text-primary mb-2">{t(`howto.${s.key}.title`)}</h3>
+                  <p className="text-muted-foreground text-sm leading-relaxed">{t(`howto.${s.key}.desc`)}</p>
                 </div>
 
                 {/* PC 화살표 (마지막 카드 제외) */}

@@ -11,11 +11,13 @@ import { RotateCcw, Check } from "lucide-react";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL = 8;
 const EXAM_TIME_LIMIT = 30;
 
 export default function SentenceOrderGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode') || 'study';
@@ -130,9 +132,9 @@ export default function SentenceOrderGame() {
             word: curQ.words.join(" "),
             ko: curQ.ko,
             emoji: "📋",
-            userAnswer: "시간초과",
+            userAnswer: t("gc2.timeout"),
             correct: curQ.words.join(" "),
-            explanation: `정답: ${curQ.words.join(" ")}`,
+            explanation: t("gc2.answerIs", { a: curQ.words.join(" ") }),
             example: curQ.ko
           }] : [];
 
@@ -224,7 +226,7 @@ export default function SentenceOrderGame() {
         emoji: "📋",
         userAnswer: answer,
         correct: correctAnswer,
-        explanation: `정답: ${correctAnswer}`,
+        explanation: t("gc2.answerIs", { a: correctAnswer }),
         example: q.ko
       }
     ];
@@ -297,7 +299,7 @@ export default function SentenceOrderGame() {
   if (!gameState.questions.length) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-gray-400">로딩중...</div>
+        <div className="text-gray-400">{t("gc2.loadingShort")}</div>
       </div>
     );
   }
@@ -325,7 +327,7 @@ export default function SentenceOrderGame() {
 
           {/* 한국어 문장 */}
           <div className="bg-white rounded-2xl p-6 border border-gray-200 mb-6 shadow-sm">
-            <p className="text-sm text-gray-400 mb-1">이 문장을 만들어보세요</p>
+            <p className="text-sm text-gray-400 mb-1">{t("gc2.makeSentence")}</p>
             <p className="text-lg font-bold text-blue-900">{q.ko}</p>
           </div>
 
@@ -349,19 +351,19 @@ export default function SentenceOrderGame() {
               </button>
             ))}
             {gameState.placed.length === 0 && (
-              <span className="text-gray-400 text-sm">단어를 클릭하여 배열하세요</span>
+              <span className="text-gray-400 text-sm">{t("gc2.arrangeWords")}</span>
             )}
           </div>
 
           {/* 피드백 */}
           {gameState.feedback === "correct" && (
             <div className="text-green-600 font-bold text-lg mb-4">
-              ✅ 정답! 훌륭해요!
+              {t("gc2.correctPraise")}
             </div>
           )}
           {gameState.feedback === "wrong" && (
             <div className="text-red-500 font-bold text-sm mb-4">
-              ❌ 정답: <span className="text-blue-900 font-black">{q.words.join(" ")}</span>
+              ❌ {t("gc2.answerIs", { a: q.words.join(" ") })}
             </div>
           )}
 
@@ -391,7 +393,7 @@ export default function SentenceOrderGame() {
               disabled={!!gameState.feedback || gameState.processing}
               className="rounded-xl"
             >
-              <RotateCcw className="w-4 h-4 mr-1" /> 초기화
+              <RotateCcw className="w-4 h-4 mr-1" /> {t("gc2.reset")}
             </Button>
             <Button
               onClick={checkAnswer}
@@ -402,7 +404,7 @@ export default function SentenceOrderGame() {
               }
               className="rounded-xl bg-green-500 hover:bg-green-600 text-white"
             >
-              <Check className="w-4 h-4 mr-1" /> 확인
+              <Check className="w-4 h-4 mr-1" /> {t("gc2.check")}
             </Button>
           </div>
         </div>

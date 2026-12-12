@@ -7,10 +7,12 @@ import SetQuickStart from "@/components/listening-textbook/SetQuickStart";
 import PageSelectionPanel from "@/components/listening-textbook/PageSelectionPanel";
 import PageStudyCards from "@/components/listening-textbook/PageStudyCards";
 import { loadListeningTextbook } from "@/lib/listeningTextbook/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 // 공식 교재 상세 — ① 목록으로 ② 표지 ③ 교재명 ④ 영문제목/설명 ⑤ 교재 보기
 // ⑥ 빠른 세트 학습 ⑦ 원하는 페이지 선택 ⑧ 선택 페이지 학습 ⑨ 전체 페이지 학습 ⑩ PAGE별 카드
 export default function ListeningTextbookDetail() {
+  const { t } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const [textbook, setTextbook] = useState(null);
@@ -82,7 +84,7 @@ export default function ListeningTextbookDetail() {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
         <Loader2 className="w-8 h-8 animate-spin mb-3" />
-        <p>교재를 불러오는 중...</p>
+        <p>{t("lt.loading")}</p>
       </div>
     );
   }
@@ -91,13 +93,13 @@ export default function ListeningTextbookDetail() {
     return (
       <div className="max-w-lg mx-auto px-4 py-24 text-center">
         <AlertCircle className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
-        <h2 className="text-2xl font-black text-primary mb-2">교재를 찾을 수 없어요</h2>
-        <p className="text-muted-foreground mb-6">삭제되었거나 공개되지 않은 교재입니다.</p>
+        <h2 className="text-2xl font-black text-primary mb-2">{t("lt.notFound")}</h2>
+        <p className="text-muted-foreground mb-6">{t("lt.notFoundBody")}</p>
         <Link
           to="/listening-textbooks"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary/90 transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" /> 교재 목록으로
+          <ArrowLeft className="w-4 h-4" /> {t("lt.backList")}
         </Link>
       </div>
     );
@@ -110,7 +112,7 @@ export default function ListeningTextbookDetail() {
         to="/listening-textbooks"
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-primary transition-colors mb-4"
       >
-        <ArrowLeft className="w-4 h-4" /> 교재 목록
+        <ArrowLeft className="w-4 h-4" /> {t("lt.backListShort")}
       </Link>
 
       {/* ②③④ 표지 · 교재명 · 영문 제목/설명 */}

@@ -2,14 +2,17 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Trophy, Award, TrendingUp, ArrowRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const RANKINGS = [
-  { icon: Trophy, text: "영고클릭을 사용하는 모든 학습자와 순위 비교" },
-  { icon: Award, text: "성취감과 동기부여" },
-  { icon: TrendingUp, text: "꾸준히 도전하며 성장 확인" },
+  { icon: Trophy, key: "rank.r1" },
+  { icon: Award, key: "rank.r2" },
+  { icon: TrendingUp, key: "rank.r3" },
 ];
 
 export default function RankingCard() {
+  const { t } = useI18n();
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
@@ -22,8 +25,8 @@ export default function RankingCard() {
           <Trophy className="w-6 h-6" />
         </div>
         <div>
-          <h3 className="text-xl font-black">랭킹</h3>
-          <p className="text-sm text-white/60">모든 학습자와 함께 도전해요</p>
+          <h3 className="text-xl font-black">{t("rank.title")}</h3>
+          <p className="text-sm text-white/60">{t("rank.sub")}</p>
         </div>
       </div>
 
@@ -35,7 +38,7 @@ export default function RankingCard() {
               <div className="w-9 h-9 rounded-lg bg-white/10 text-secondary flex items-center justify-center flex-shrink-0">
                 <Icon className="w-4 h-4" />
               </div>
-              <span className="text-sm text-white/85 font-medium">{r.text}</span>
+              <span className="text-sm text-white/85 font-medium">{t(r.key)}</span>
             </li>
           );
         })}
@@ -45,7 +48,7 @@ export default function RankingCard() {
         to="/ranking"
         className="mt-auto pt-5 inline-flex items-center justify-center gap-2 w-full min-h-[48px] rounded-xl bg-secondary text-white text-sm font-bold hover:bg-secondary/90 transition-colors"
       >
-        랭킹 확인하기 <ArrowRight className="w-4 h-4" />
+        {t("rank.cta")} <ArrowRight className="w-4 h-4" />
       </Link>
     </motion.div>
   );

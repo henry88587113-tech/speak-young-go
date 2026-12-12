@@ -2,8 +2,11 @@
 // PDF 전용 모드에서 승인된 신규 문제가 부족할 때 표시하는 안내 화면
 
 import { BookOpen } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function NoContentMessage({ gameName, levelInfo }) {
+  const { t, tk } = useI18n();
+
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] px-4 text-center">
       <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
@@ -12,27 +15,27 @@ export default function NoContentMessage({ gameName, levelInfo }) {
       {levelInfo ? (
         <>
           <h2 className="text-xl font-bold text-primary mb-2">
-            선택한 레벨의 테스트 문제가 부족합니다
+            {t("nc.levelTitle")}
           </h2>
           <p className="text-muted-foreground text-sm">
             {levelInfo}
           </p>
           <p className="text-muted-foreground text-xs mt-2">
-            다른 레벨을 선택하거나 전체 레벨로 테스트해주세요.
+            {t("nc.levelHelp")}
           </p>
         </>
       ) : (
         <>
           <h2 className="text-xl font-bold text-primary mb-2">
-            현재 새로운 학습 문제를 준비하고 있습니다
+            {t("nc.title")}
           </h2>
           <p className="text-muted-foreground text-sm">
-            잠시 후 다시 이용해주세요.
+            {t("nc.body")}
           </p>
         </>
       )}
       {gameName && (
-        <p className="text-muted-foreground text-xs mt-3">{gameName}</p>
+        <p className="text-muted-foreground text-xs mt-3">{tk(gameName)}</p>
       )}
     </div>
   );

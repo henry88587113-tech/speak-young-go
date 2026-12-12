@@ -12,6 +12,7 @@ import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL = 10;
 const TIME_LIMIT = 10;
@@ -67,6 +68,7 @@ const TEST_DATA_WITH_TENSE = [
 ];
 
 export default function TimedQuizGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode') || 'study';
@@ -207,9 +209,9 @@ export default function TimedQuizGame() {
       word: questions[current].word.en,
       ko: questions[current].word.ko,
       emoji: questions[current].word.emoji,
-      userAnswer: "(시간 초과)",
+      userAnswer: t("gc2.timeoutMark"),
       correct: questions[current].word.en,
-      explanation: `${questions[current].word.en}은/는 ${questions[current].word.ko}이라는 뜻입니다.`,
+      explanation: t("g.exp.means", { en: questions[current].word.en, ko: questions[current].word.ko }),
       example: `I like ${questions[current].word.en}.`
     }]);
     setTimeout(() => advance(), 800);
@@ -259,7 +261,7 @@ export default function TimedQuizGame() {
         emoji: questions[current].word.emoji,
         userAnswer: option.en,
         correct: questions[current].word.en,
-        explanation: `${questions[current].word.en}은/는 ${questions[current].word.ko}이라는 뜻입니다.`,
+        explanation: t("g.exp.means", { en: questions[current].word.en, ko: questions[current].word.ko }),
         example: `I like ${questions[current].word.en}.`
       }]);
     }
@@ -286,7 +288,7 @@ export default function TimedQuizGame() {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "timed_quiz");
   };
 
-  if (noContent) return <NoContentMessage gameName="시간제한 퀴즈" levelInfo={(testLevel || tbLevel) ? `Lv.${testLevel || tbLevel} 레벨에 사용 가능한 시간제한 퀴즈 문제가 없습니다.` : (isTextbookMode ? "선택한 교재·레벨에 사용 가능한 시간제한 퀴즈 문제가 없습니다." : undefined)} />;
+  if (noContent) return <NoContentMessage gameName="시간제한 퀴즈" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.timed_quiz.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.timed_quiz.name") }) : undefined)} />;
 
   if (isComplete) return <GameComplete score={score} correct={correct} total={TOTAL} wrongWords={wrongWords} onRestart={restart} />;
   if (!questions.length) return null;
@@ -301,7 +303,7 @@ export default function TimedQuizGame() {
         <div className="mb-6">
           <div className="flex items-center justify-between mb-1">
             <span className={`text-2xl font-black ${timeLeft <= 3 ? "text-destructive animate-pulse" : "text-primary"}`}>
-              {timeLeft}초
+              {t("gc2.seconds", { n: timeLeft })}
             </span>
           </div>
           <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
@@ -334,7 +336,7 @@ export default function TimedQuizGame() {
               })}
             </div>
             {selected === "__timeout__" && (
-              <p className="mt-4 text-destructive font-bold">⏰ 시간 초과! 정답: {q.word.en}</p>
+              <p className="mt-4 text-destructive font-bold">{t("gc2.timeOver", { a: q.word.en })}</p>
             )}
           </motion.div>
         </AnimatePresence>

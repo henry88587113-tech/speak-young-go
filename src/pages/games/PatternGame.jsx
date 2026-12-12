@@ -12,10 +12,12 @@ import { ArrowRight, Check, Volume2 } from "lucide-react";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 const EXAM_TIME_LIMIT = 15;
 
 export default function PatternGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode') || 'study';
@@ -168,7 +170,7 @@ export default function PatternGame() {
         word: pattern.words[wordIndex],
         ko: pattern.translations[wordIndex],
         emoji: "🔄",
-        userAnswer: "(시간 초과/미답변)",
+        userAnswer: t("gc2.noAnswerMark"),
         correct: pattern.words[wordIndex],
         explanation: `${pattern.pattern.replace('___', pattern.words[wordIndex])}`,
         example: pattern.pattern.replace('___', pattern.words[wordIndex])
@@ -284,18 +286,18 @@ export default function PatternGame() {
         <AnimatePresence mode="wait">
           <motion.div key={`${patternIndex}-${wordIndex}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center">
             <div className="bg-white rounded-2xl p-6 border border-border mb-6 shadow-sm">
-              <p className="text-sm text-muted-foreground mb-2">기본 패턴</p>
+              <p className="text-sm text-muted-foreground mb-2">{t("gc2.basePattern")}</p>
               <p className="text-2xl font-bold text-primary">{pattern.pattern}</p>
             </div>
 
             <div className="bg-secondary/10 rounded-2xl p-8 mb-6">
-              <p className="text-sm text-muted-foreground mb-2">바꿀 단어</p>
+              <p className="text-sm text-muted-foreground mb-2">{t("gc2.changeWord")}</p>
               <p className="text-4xl font-black text-secondary mb-1">{currentWord}</p>
               <p className="text-lg text-muted-foreground">({currentTranslation})</p>
             </div>
 
             <div className="bg-primary rounded-2xl p-6 mb-6">
-              <p className="text-sm text-white/60 mb-2">완성 문장</p>
+              <p className="text-sm text-white/60 mb-2">{t("gc2.completed")}</p>
               <div className="flex items-center justify-center gap-3">
                 <p className="text-xl font-bold text-white">{fullSentence}</p>
                 <button onClick={() => speakWord(fullSentence)} className="text-white/70 hover:text-white">
@@ -313,7 +315,7 @@ export default function PatternGame() {
             </div>
 
             <Button onClick={handleNext} size="lg" className="rounded-2xl bg-secondary hover:bg-secondary/90 text-white px-10 py-6 text-lg font-bold">
-              말했어요! 다음 <ArrowRight className="ml-2 w-5 h-5" />
+              {t("gc2.saidNext")} <ArrowRight className="ml-2 w-5 h-5" />
             </Button>
           </motion.div>
         </AnimatePresence>

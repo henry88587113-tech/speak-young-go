@@ -10,11 +10,13 @@ import { motion, AnimatePresence } from "framer-motion";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL = 10;
 const EXAM_TIME_LIMIT = 15;
 
 export default function FillBlankGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -77,7 +79,7 @@ export default function FillBlankGame() {
 
   // 팀전: 나가기
   const handleTeamLeave = async () => {
-    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    if (!window.confirm(t("gc2.confirmLeave"))) return;
     try { await remove(ref(db, `rooms/${roomId}/players/${myId}`)); } catch(e) { console.error(e); }
     navigate(-1);
   };
@@ -230,7 +232,7 @@ export default function FillBlankGame() {
     <div>
       {isTeamMode && opponentLeft && (
         <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          ⚠️ 상대방이 게임을 나갔습니다!
+          {t("gc2.opponentLeft")}
         </div>
       )}
       <GameHeader
@@ -243,7 +245,7 @@ export default function FillBlankGame() {
         <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
           <button onClick={handleTeamLeave}
             style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-            ← 팀전 나가기
+            {t("gc2.leaveTeam")}
           </button>
         </div>
       )}

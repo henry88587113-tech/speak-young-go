@@ -8,10 +8,12 @@ import { motion } from "framer-motion";
 import { BookOpen, Search, Gamepad2, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { loadPublicTextbooks } from "@/lib/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 const TB_CATEGORIES = ["전체", "단어", "회화", "문법", "게임북"];
 
 export default function TextbookSection() {
+  const { t, tCategory } = useI18n();
   const navigate = useNavigate();
   const [gameTextbooks, setGameTextbooks] = useState([]);
   const [webzines, setWebzines] = useState([]);
@@ -123,7 +125,7 @@ export default function TextbookSection() {
           color="#2563eb"
           style={{ margin: "0 auto 10px", display: "block" }}
         />
-        <p style={{ color: "#94a3b8", fontSize: "13px" }}>교재를 불러오는 중...</p>
+        <p style={{ color: "#94a3b8", fontSize: "13px" }}>{t("hub.tbLoading")}</p>
       </div>
     );
   }
@@ -134,11 +136,11 @@ export default function TextbookSection() {
       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
         <span style={{ fontSize: "20px" }}>📚</span>
         <h2 style={{ fontSize: "20px", fontWeight: 900, color: "#1e293b", margin: 0 }}>
-          교재로 학습하기
+          {t("hub.tbTitle")}
         </h2>
       </div>
       <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 16px" }}>
-        교재를 선택하고 레벨에 맞춰 게임으로 학습해요
+        {t("hub.tbDesc")}
       </p>
 
       {/* 검색 */}
@@ -150,7 +152,7 @@ export default function TextbookSection() {
         />
         <input
           type="text"
-          placeholder="교재명으로 검색"
+          placeholder={t("hub.tbSearch")}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{
@@ -188,7 +190,7 @@ export default function TextbookSection() {
                   : "0 1px 3px rgba(0,0,0,0.06)",
             }}
           >
-            {cat}
+            {cat === "전체" ? t("cat.all") : t(`cat.${cat}`)}
           </button>
         ))}
       </div>
@@ -196,7 +198,7 @@ export default function TextbookSection() {
       {/* 교재 카드 */}
       {filteredList.length === 0 ? (
         <div style={{ textAlign: "center", padding: "32px 0" }}>
-          <p style={{ color: "#94a3b8", fontSize: "14px" }}>검색 결과가 없습니다</p>
+          <p style={{ color: "#94a3b8", fontSize: "14px" }}>{t("hub.tbEmpty")}</p>
         </div>
       ) : (
         <div
@@ -260,7 +262,7 @@ export default function TextbookSection() {
                     alignSelf: "flex-start",
                   }}
                 >
-                  {tb.category}
+                  {tCategory(tb.category)}
                 </span>
                 <h3
                   style={{
@@ -287,7 +289,7 @@ export default function TextbookSection() {
                         fontWeight: 600,
                       }}
                     >
-                      {tb.games.length}개 게임 이용 가능
+                      {t("hub.tbGamesAvailable", { n: tb.games.length })}
                     </p>
                     <div style={{ marginTop: "auto", display: "flex", gap: "6px" }}>
                       <button
@@ -308,7 +310,7 @@ export default function TextbookSection() {
                           gap: "4px",
                         }}
                       >
-                        <BookOpen size={14} /> 교재 보기
+                        <BookOpen size={14} /> {t("hub.tbView")}
                       </button>
                       <button
                         onClick={() => handlePlayGame(tb.textbook_id)}
@@ -328,7 +330,7 @@ export default function TextbookSection() {
                           gap: "4px",
                         }}
                       >
-                        <Gamepad2 size={14} /> 게임 시작
+                        <Gamepad2 size={14} /> {t("hub.tbStart")}
                       </button>
                     </div>
                   </>
@@ -342,7 +344,7 @@ export default function TextbookSection() {
                         fontWeight: 600,
                       }}
                     >
-                      {tb.games.length}개 게임 이용 가능
+                      {t("hub.tbGamesAvailable", { n: tb.games.length })}
                     </p>
                     <button
                       onClick={() => handlePlayGame(tb.textbook_id)}
@@ -362,7 +364,7 @@ export default function TextbookSection() {
                         gap: "6px",
                       }}
                     >
-                      <Gamepad2 size={14} /> 이 교재로 게임하기
+                      <Gamepad2 size={14} /> {t("hub.tbPlayThis")}
                     </button>
                   </>
                 ) : (
@@ -374,7 +376,7 @@ export default function TextbookSection() {
                         margin: "0 0 10px",
                       }}
                     >
-                      게임 문제 준비 중
+                      {t("hub.tbPreparing")}
                     </p>
                     <div
                       style={{
@@ -388,7 +390,7 @@ export default function TextbookSection() {
                         textAlign: "center",
                       }}
                     >
-                      학습 준비 중
+                      {t("hub.tbNotReady")}
                     </div>
                   </>
                 )}

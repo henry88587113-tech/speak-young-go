@@ -2,13 +2,12 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Gamepad2, BookOpen, Video, ArrowRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const METHODS = [
   {
     icon: Gamepad2,
-    title: "게임으로 재미있게!",
-    desc: "다양한 영어 게임을 통해 단어, 듣기, 문장 만들기, 말하기를 반복해서 연습해요.",
-    btn: "게임 시작하기",
+    key: "g1",
     to: "/games",
     color: "bg-sky-50 text-sky-600",
     border: "border-sky-100",
@@ -16,9 +15,7 @@ const METHODS = [
   },
   {
     icon: BookOpen,
-    title: "교재로 차근차근!",
-    desc: "영고클릭 웹교재실에 등록된 실제 영어 교재를 활용해 기초부터 단계별로 학습해요.",
-    btn: "영어 교재 보기",
+    key: "g2",
     to: "/webzine",
     color: "bg-teal-50 text-teal-600",
     border: "border-teal-100",
@@ -26,9 +23,7 @@ const METHODS = [
   },
   {
     icon: Video,
-    title: "외국인 선생님과 말해요!",
-    desc: "외국인 선생님과 온라인으로 만나 영어를 듣고 직접 말하면서 실전 회화 자신감을 키워요.",
-    btn: "수업 알아보기",
+    key: "g3",
     to: "/zoom-guide",
     color: "bg-amber-50 text-amber-600",
     border: "border-amber-100",
@@ -37,17 +32,19 @@ const METHODS = [
 ];
 
 export default function WhySection() {
+  const { t } = useI18n();
+
   return (
     <section className="py-20 sm:py-24 bg-background">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-14 max-w-2xl mx-auto">
-          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">Why YoungGoClick</span>
+          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">{t("why.tag")}</span>
           <h2 className="text-3xl sm:text-4xl font-black text-primary mb-4">
-            영고클릭, 원하는 방법으로 영어를 배우세요!
+            {t("why.title")}
           </h2>
           <p className="text-muted-foreground text-base sm:text-lg leading-relaxed">
-            게임만 해도 OK! 교재로 혼자 공부해도 OK!<br className="hidden sm:block" />
-            외국인 선생님과 직접 영어로 대화하는 수업도 선택할 수 있어요.
+            {t("why.desc1")}<br className="hidden sm:block" />
+            {t("why.desc2")}
           </p>
         </div>
 
@@ -56,7 +53,7 @@ export default function WhySection() {
             const Icon = m.icon;
             return (
               <motion.div
-                key={m.title}
+                key={m.key}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -66,13 +63,13 @@ export default function WhySection() {
                 <div className={`w-14 h-14 rounded-2xl ${m.color} flex items-center justify-center mb-5`}>
                   <Icon className="w-7 h-7" />
                 </div>
-                <h3 className="text-xl font-bold text-primary mb-3">{m.title}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed flex-1">{m.desc}</p>
+                <h3 className="text-xl font-bold text-primary mb-3">{t(`why.${m.key}.title`)}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed flex-1">{t(`why.${m.key}.desc`)}</p>
                 <Link
                   to={m.to}
                   className={`mt-6 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm transition-all group/btn ${m.btnClass}`}
                 >
-                  {m.btn}
+                  {t(`why.${m.key}.btn`)}
                   <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
                 </Link>
               </motion.div>

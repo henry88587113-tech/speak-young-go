@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
+import { useI18n } from "@/lib/i18n";
 
 const TIME_LIMIT = 10;
 
@@ -51,6 +52,7 @@ function getData(id) {
 }
 
 export default function SynonymHuntGame() {
+  const { t } = useI18n();
   const outletContext = useOutletContext() || {};
   const user = outletContext.user || null;
   const [searchParams] = useSearchParams();
@@ -112,7 +114,7 @@ export default function SynonymHuntGame() {
         response_time_ms: TIME_LIMIT * 1000,
         word: current?.word || "",
       });
-      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: "시간초과", explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
+      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: t("gc2.timeout"), explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
@@ -172,9 +174,9 @@ export default function SynonymHuntGame() {
     <div className="min-h-screen bg-background">
       <div className="max-w-md mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-6">
-          <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">← 나가기</button>
+          <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">{t("gc2.leave")}</button>
           <span className="font-black text-primary">{round}/{total}</span>
-          <span className="font-black text-secondary">{score.toLocaleString()}점</span>
+          <span className="font-black text-secondary">{t("gc2.score", { n: score.toLocaleString() })}</span>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
           <motion.div
@@ -183,7 +185,7 @@ export default function SynonymHuntGame() {
             transition={{ duration: 0.3 }}
           />
         </div>
-        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 3 ? "text-red-500" : "text-muted-foreground"}`}>{timeLeft}초</p>
+        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 3 ? "text-red-500" : "text-muted-foreground"}`}>{t("gc2.seconds", { n: timeLeft })}</p>
         <AnimatePresence mode="wait">
           <motion.div
             key={current.word}
@@ -192,7 +194,7 @@ export default function SynonymHuntGame() {
             exit={{ opacity: 0, y: -20 }}
             className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6"
           >
-            <p className="text-xs font-bold text-muted-foreground mb-3 uppercase">동의어 (비슷한 뜻) 를 고르세요</p>
+            <p className="text-xs font-bold text-muted-foreground mb-3 uppercase">{t("gc2.pickSynonym")}</p>
             <p className="text-3xl font-black text-primary mb-1">{current.word}</p>
             <p className="text-base text-muted-foreground font-semibold">{current.ko}</p>
           </motion.div>

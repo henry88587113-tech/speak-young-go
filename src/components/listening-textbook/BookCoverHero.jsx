@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Headphones } from "lucide-react";
 import { resolveTextbookCover, countPages, countSentences } from "@/lib/listeningTextbook/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 // 공식 교재 상세 상단 — 표지 + 교재명 + 영문 제목 + 설명 + 페이지/문장 수
 // 표지 우선순위: Webzine 대표 이미지 → 저장된 썸네일 → headphone placeholder
 export default function BookCoverHero({ textbook }) {
+  const { t } = useI18n();
   const [imgError, setImgError] = useState(false);
   const cover = imgError ? null : resolveTextbookCover(textbook);
 
@@ -15,7 +17,7 @@ export default function BookCoverHero({ textbook }) {
           {cover ? (
             <img
               src={cover}
-              alt={textbook.title || "듣기교재 표지"}
+              alt={textbook.title || t("lt.coverAlt")}
               className="w-full h-full object-contain"
               onError={() => setImgError(true)}
             />
@@ -27,7 +29,7 @@ export default function BookCoverHero({ textbook }) {
 
       <div className="min-w-0 flex-1">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-secondary/10 text-secondary mb-2">
-          <Headphones className="w-3.5 h-3.5" /> 듣고 따라 말하기
+          <Headphones className="w-3.5 h-3.5" /> {t("type.listenLabel")}
         </span>
         <h1 className="text-2xl font-black text-primary break-words">{textbook.title}</h1>
         {textbook.english_title && (
@@ -38,10 +40,10 @@ export default function BookCoverHero({ textbook }) {
         )}
         <div className="flex flex-wrap gap-2 mt-3">
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-            {countPages(textbook)}페이지
+            {t("lt.pageN", { n: countPages(textbook) })}
           </span>
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
-            {countSentences(textbook)}문장
+            {t("lt.sentN", { n: countSentences(textbook) })}
           </span>
         </div>
       </div>

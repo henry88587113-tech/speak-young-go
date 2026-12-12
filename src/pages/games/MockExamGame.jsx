@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
+import { useI18n } from "@/lib/i18n";
 
 const MOCK_QUESTIONS = {
   high: [
@@ -43,6 +44,7 @@ function getQuestions(curriculumId) {
 }
 
 export default function MockExamGame() {
+  const { t } = useI18n();
   const outletContext = useOutletContext() || {};
   const user = outletContext.user || null;
   const navigate = useNavigate();
@@ -121,7 +123,7 @@ export default function MockExamGame() {
       .map((q, i) => ({
         emoji: "📝",
         correct: q.answer,
-        userAnswer: answers[i] || "미응답",
+        userAnswer: answers[i] || t("gc2.noAnswer"),
         explanation: q.ko
       }));
     return (
@@ -142,9 +144,9 @@ export default function MockExamGame() {
     <div className="min-h-screen bg-background">
       <div className="max-w-lg mx-auto px-4 py-6">
         <div className="flex items-center justify-between mb-6">
-          <button onClick={() => navigate(-1)} className="text-muted-foreground text-sm font-bold">← 나가기</button>
+          <button onClick={() => navigate(-1)} className="text-muted-foreground text-sm font-bold">{t("gc2.leave")}</button>
           <div className={`font-black text-lg ${timeLeft <= 60 ? "text-red-500" : "text-primary"}`}>{mm}:{ss}</div>
-          <span className="text-sm font-bold text-muted-foreground">{Object.keys(answers).length}/{questions.length} 답변</span>
+          <span className="text-sm font-bold text-muted-foreground">{t("gc2.answered", { a: Object.keys(answers).length, b: questions.length })}</span>
         </div>
 
         <div className="flex flex-wrap gap-2 mb-6">
@@ -173,7 +175,7 @@ export default function MockExamGame() {
             <div className="bg-white rounded-3xl border-2 border-border p-6 mb-4">
               <div className="flex items-center gap-2 mb-3">
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${TYPE_COLORS[questions[currentQ].type]}`}>{questions[currentQ].type}</span>
-                <span className="text-xs font-bold text-muted-foreground">{currentQ + 1}번 문제</span>
+                <span className="text-xs font-bold text-muted-foreground">{t("gc2.qNumber", { n: currentQ + 1 })}</span>
               </div>
               <p className="text-sm font-bold text-muted-foreground mb-3">{questions[currentQ].question}</p>
               <p className="text-lg font-black text-primary leading-relaxed">{questions[currentQ].sentence}</p>
@@ -200,12 +202,12 @@ export default function MockExamGame() {
 
             <div className="flex gap-3">
               {currentQ > 0 && (
-                <button onClick={() => setCurrentQ(p => p - 1)} className="flex-1 py-3 rounded-2xl border-2 border-border font-black text-primary">이전</button>
+                <button onClick={() => setCurrentQ(p => p - 1)} className="flex-1 py-3 rounded-2xl border-2 border-border font-black text-primary">{t("gc2.prev")}</button>
               )}
               {currentQ < questions.length - 1 ? (
-                <button onClick={() => setCurrentQ(p => p + 1)} className="flex-1 py-3 rounded-2xl bg-gray-800 text-white font-black">다음</button>
+                <button onClick={() => setCurrentQ(p => p + 1)} className="flex-1 py-3 rounded-2xl bg-gray-800 text-white font-black">{t("gc2.next")}</button>
               ) : (
-                <button onClick={handleSubmit} className="flex-1 py-3 rounded-2xl bg-red-500 text-white font-black">제출하기</button>
+                <button onClick={handleSubmit} className="flex-1 py-3 rounded-2xl bg-red-500 text-white font-black">{t("gc2.submit")}</button>
               )}
             </div>
           </motion.div>

@@ -8,8 +8,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { ref, onValue, off, set, get, remove } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
+  const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const mode = searchParams.get("mode") || "study";
@@ -78,7 +80,7 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
     try {
       const snap = await get(ref(db, `rooms/${roomId}`));
       if (!snap.exists()) {
-        setRematchMsg("방장이 방을 닫았습니다. 팀전 목록으로 이동합니다.");
+        setRematchMsg(t("gc.roomClosed"));
         setTimeout(() => navigate("/team-battle"), 2000);
         return;
       }
@@ -97,7 +99,7 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
       navigate(`/team-battle?room=${roomId}`);
     } catch(e) {
       console.error(e);
-      setRematchMsg("오류가 발생했습니다. 팀전 목록으로 이동합니다.");
+      setRematchMsg(t("gc.error"));
       setTimeout(() => navigate("/team-battle"), 2000);
     }
   };
@@ -133,17 +135,17 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
           <motion.div initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", duration: 0.8 }} style={{ marginBottom: "24px" }}>
             <div style={{ fontSize: "72px", lineHeight: 1 }}>{myRank === 1 ? "🥇" : myRank === 2 ? "🥈" : myRank === 3 ? "🥉" : "🏃"}</div>
             <h1 style={{ color: myRank === 1 ? "#FFD700" : myRank <= 3 ? medalColors[myRank-1] : "white", fontSize: "42px", fontWeight: 900, margin: "12px 0 4px" }}>
-              {myRank}위!
+              {t("gc.rankN", { n: myRank })}
             </h1>
             <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>
-              {myRank === 1 ? "완벽해요! 1등입니다 🎉" : myRank <= 3 ? "훌륭해요! 입상권이에요!" : "다음엔 더 잘할 수 있어요!"}
+              {myRank === 1 ? t("gc.soloWin") : myRank <= 3 ? t("gc.soloTop") : t("gc.soloTry")}
             </p>
           </motion.div>
 
           {/* 전체 순위표 */}
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
             style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "24px", padding: "20px", marginBottom: "20px" }}>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "13px", fontWeight: 700, marginBottom: "14px", textAlign: "center" }}>🏆 전체 순위</p>
+            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "13px", fontWeight: 700, marginBottom: "14px", textAlign: "center" }}>🏆 {t("gc.overallRank")}</p>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               {soloRanked.map((p, i) => (
                 <motion.div key={p.user_id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.06 }}
@@ -170,16 +172,16 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
                   {/* 닉네임 */}
                   <div style={{ flex: 1, textAlign: "left" }}>
                     <p style={{ color: p.user_id === myId ? "#93C5FD" : "white", fontWeight: p.user_id === myId ? 900 : 700, fontSize: "14px", margin: 0 }}>
-                      {p.user_name} {p.user_id === myId ? "👈 나" : ""}
+                      {p.user_name} {p.user_id === myId ? `👈 ${t("gc.me")}` : ""}
                     </p>
                     {p.time_seconds > 0 && (
-                      <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "11px", margin: "2px 0 0" }}>⏱ {p.time_seconds}초</p>
+                      <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "11px", margin: "2px 0 0" }}>⏱ {t("gh.seconds", { n: p.time_seconds })}</p>
                     )}
                   </div>
                   {/* 점수 */}
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <p style={{ color: i < 3 ? medalColors[i] : "rgba(255,255,255,0.7)", fontWeight: 900, fontSize: "18px", margin: 0 }}>{p.score || 0}</p>
-                    <p style={{ color: "rgba(255,255,255,0.3)", fontSize: "10px", margin: 0 }}>점</p>
+                    <p style={{ color: "rgba(255,255,255,0.3)", fontSize: "10px", margin: 0 }}>{t("gh.points")}</p>
                   </div>
                 </motion.div>
               ))}
@@ -190,15 +192,15 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "8px" }}>
                 <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "10px", padding: "10px" }}>
                   <p style={{ color: "#10B981", fontSize: "18px", fontWeight: 900, margin: 0 }}>{correct}</p>
-                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>✅ 정답</p>
+                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>✅ {t("gc.correct")}</p>
                 </div>
                 <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "10px", padding: "10px" }}>
                   <p style={{ color: "#EF4444", fontSize: "18px", fontWeight: 900, margin: 0 }}>{total - correct}</p>
-                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>❌ 오답</p>
+                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>❌ {t("gc.wrong")}</p>
                 </div>
                 <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "10px", padding: "10px" }}>
                   <p style={{ color: "#F59E0B", fontSize: "18px", fontWeight: 900, margin: 0 }}>{accuracy}%</p>
-                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>🎯 정확도</p>
+                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", margin: "2px 0 0" }}>🎯 {t("gc.accuracy")}</p>
                 </div>
               </div>
             </div>
@@ -209,15 +211,15 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
             style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <button onClick={handleRematch}
               style={{ width: "100%", padding: "16px", borderRadius: "16px", background: "linear-gradient(135deg, #3B82F6, #8B5CF6)", color: "white", fontWeight: 900, fontSize: "16px", border: "none", cursor: "pointer" }}>
-              🔄 한판 더!
+              🔄 {t("gc.rematch")}
             </button>
             <button onClick={handleGoLobby}
               style={{ width: "100%", padding: "14px", borderRadius: "16px", background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", fontWeight: 700, fontSize: "15px", border: "1px solid rgba(255,255,255,0.15)", cursor: "pointer" }}>
-              ⚔️ 팀전 목록으로
+              ⚔️ {t("gc.toLobby")}
             </button>
             <button onClick={() => navigate("/")}
               style={{ width: "100%", padding: "13px", borderRadius: "16px", background: "transparent", color: "rgba(255,255,255,0.4)", fontWeight: 700, fontSize: "14px", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>
-              🏠 홈으로
+              🏠 {t("gc.home")}
             </button>
           </motion.div>
         </div>
@@ -244,15 +246,15 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
           <motion.div initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", duration: 0.8 }} style={{ marginBottom: "24px" }}>
             {isDraw ? (
               <><div style={{ fontSize: "80px", lineHeight: 1 }}>🤝</div>
-              <h1 style={{ color: "#F59E0B", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>무승부!</h1></>
+              <h1 style={{ color: "#F59E0B", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>{t("gc.draw")}</h1></>
             ) : isWin ? (
               <><div style={{ fontSize: "80px", lineHeight: 1 }}>🏆</div>
-              <h1 style={{ color: "#FBBF24", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>승리!</h1>
-              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>당신의 팀이 이겼습니다!</p></>
+              <h1 style={{ color: "#FBBF24", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>{t("gc.win")}</h1>
+              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>{t("gc.myTeamWon")}</p></>
             ) : (
               <><div style={{ fontSize: "80px", lineHeight: 1 }}>💀</div>
-              <h1 style={{ color: "#EF4444", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>패배!</h1>
-              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>다음엔 꼭 이겨요!</p></>
+              <h1 style={{ color: "#EF4444", fontSize: "48px", fontWeight: 900, margin: "12px 0 4px" }}>{t("gc.lose")}</h1>
+              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "14px" }}>{t("gc.nextWin")}</p></>
             )}
           </motion.div>
 
@@ -287,7 +289,7 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
 
             {/* 내 개인 기록 */}
             <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: "16px" }}>
-              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "12px", marginBottom: "12px" }}>내 개인 기록</p>
+              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "12px", marginBottom: "12px" }}>{t("gc.myRecord")}</p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
                 <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "12px", padding: "10px" }}>
                   <p style={{ color: "#10B981", fontSize: "20px", fontWeight: 900 }}>{correct}</p>
@@ -310,15 +312,15 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
             style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <button onClick={handleRematch}
               style={{ width: "100%", padding: "16px", borderRadius: "16px", background: "linear-gradient(135deg, #3B82F6, #8B5CF6)", color: "white", fontWeight: 900, fontSize: "16px", border: "none", cursor: "pointer" }}>
-              🔄 한판 더 (대기실로)
+              🔄 {t("gc.rematchWait")}
             </button>
             <button onClick={handleGoLobby}
               style={{ width: "100%", padding: "14px", borderRadius: "16px", background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", fontWeight: 700, fontSize: "15px", border: "1px solid rgba(255,255,255,0.15)", cursor: "pointer" }}>
-              ⚔️ 팀전 목록으로
+              ⚔️ {t("gc.toLobby")}
             </button>
             <button onClick={() => navigate("/")}
               style={{ width: "100%", padding: "13px", borderRadius: "16px", background: "transparent", color: "rgba(255,255,255,0.4)", fontWeight: 700, fontSize: "14px", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>
-              🏠 홈으로
+              🏠 {t("gc.home")}
             </button>
           </motion.div>
         </div>
@@ -334,29 +336,29 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
       <div ref={cardRef} className="bg-white rounded-3xl p-8 shadow-lg border border-border">
         <motion.img
           src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/Character%20Mainsu2.png"
-          alt="고고 캐릭터" className="block mx-auto w-40 h-auto md:w-52 drop-shadow-lg mb-2"
+          alt={t("hero.charAlt")} className="block mx-auto w-40 h-auto md:w-52 drop-shadow-lg mb-2"
           animate={{ y: [0, -12, 0] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }} />
-        <h2 className="text-2xl font-black text-primary mb-2">🏆 게임 완료!</h2>
+        <h2 className="text-2xl font-black text-primary mb-2">🏆 {t("gc.complete")}</h2>
         <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-6">
           <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="summary" className="text-base font-bold">📊 결과 요약</TabsTrigger>
-            <TabsTrigger value="wrong" className="text-base font-bold">📝 오답 노트</TabsTrigger>
+            <TabsTrigger value="summary" className="text-base font-bold">📊 {t("gc.tabSummary")}</TabsTrigger>
+            <TabsTrigger value="wrong" className="text-base font-bold">📝 {t("gc.tabWrong")}</TabsTrigger>
           </TabsList>
           <TabsContent value="summary" className="mt-0">
-            <div className="text-6xl font-black text-secondary my-6">{score}<span className="text-lg text-muted-foreground">점</span></div>
-            <div className={`inline-block px-6 py-2 rounded-full ${gradeColors[grade]} text-white font-black text-xl mb-6`}>등급: {grade}</div>
+            <div className="text-6xl font-black text-secondary my-6">{score}<span className="text-lg text-muted-foreground">{t("gh.points")}</span></div>
+            <div className={`inline-block px-6 py-2 rounded-full ${gradeColors[grade]} text-white font-black text-xl mb-6`}>{t("gc.grade", { g: grade })}</div>
             <div className="grid grid-cols-3 gap-3 mb-8">
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-green-600">{correct}</div><div className="text-xs text-muted-foreground">✅ 정답</div></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-red-600">{total - correct}</div><div className="text-xs text-muted-foreground">❌ 오답</div></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-primary">{accuracy}%</div><div className="text-xs text-muted-foreground">🎯 정확도</div></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-green-600">{correct}</div><div className="text-xs text-muted-foreground">✅ {t("gc.correct")}</div></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-red-600">{total - correct}</div><div className="text-xs text-muted-foreground">❌ {t("gc.wrong")}</div></CardContent></Card>
+              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-primary">{accuracy}%</div><div className="text-xs text-muted-foreground">🎯 {t("gc.accuracy")}</div></CardContent></Card>
             </div>
             <div className="flex flex-col gap-3">
-              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />다시 하기</Button>
+              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />{t("gc.restart")}</Button>
               {hasWrongWords && onRestartWrongOnly && (
-                <Button onClick={onRestartWrongOnly} variant="outline" className="w-full rounded-xl border-red-300 text-red-600 hover:bg-red-50"><BookOpen className="w-4 h-4 mr-2" />오답만 다시 풀기 ({wrongWords.length}개)</Button>
+                <Button onClick={onRestartWrongOnly} variant="outline" className="w-full rounded-xl border-red-300 text-red-600 hover:bg-red-50"><BookOpen className="w-4 h-4 mr-2" />{t("gc.restartWrong", { n: wrongWords.length })}</Button>
               )}
-              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />다른 게임</Link></Button>
-              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">홈으로</Link></Button>
+              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />{t("gc.otherGame")}</Link></Button>
+              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">{t("gc.home")}</Link></Button>
             </div>
           </TabsContent>
           <TabsContent value="wrong" className="mt-0">
@@ -370,25 +372,25 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
                         <Button size="icon" variant="outline" className="rounded-full w-10 h-10" onClick={() => speakWord(item.correct)}><Volume2 className="w-5 h-5 text-primary" /></Button>
                       </div>
                       <div className="space-y-2">
-                        <div><div className="text-sm text-muted-foreground">❌ 내 답</div><div className="text-lg font-bold text-red-600 line-through">{item.userAnswer}</div></div>
-                        <div><div className="text-sm text-muted-foreground">✅ 정답</div><div className="text-lg font-bold text-green-600">{item.correct}</div></div>
+                        <div><div className="text-sm text-muted-foreground">❌ {t("gc.myAnswer")}</div><div className="text-lg font-bold text-red-600 line-through">{item.userAnswer}</div></div>
+                        <div><div className="text-sm text-muted-foreground">✅ {t("gc.answer")}</div><div className="text-lg font-bold text-green-600">{item.correct}</div></div>
                         {item.explanation && (<div className="flex items-start gap-2 mt-3 p-3 bg-white rounded-xl"><Lightbulb className="w-5 h-5 text-yellow-500 mt-0.5" /><div className="text-sm text-muted-foreground">{item.explanation}</div></div>)}
-                        {item.example && (<div className="mt-2 p-3 bg-white rounded-xl border border-border"><div className="text-xs text-muted-foreground mb-1">📖 예문</div><div className="text-sm text-primary italic">{item.example}</div></div>)}
+                        {item.example && (<div className="mt-2 p-3 bg-white rounded-xl border border-border"><div className="text-xs text-muted-foreground mb-1">📖 {t("gc.example")}</div><div className="text-sm text-primary italic">{item.example}</div></div>)}
                       </div>
                     </CardContent>
                   </Card>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12"><div className="text-6xl mb-4">🎉</div><p className="text-lg font-bold text-primary">완벽해요!</p><p className="text-muted-foreground">틀린 문제가 없습니다</p></div>
+              <div className="text-center py-12"><div className="text-6xl mb-4">🎉</div><p className="text-lg font-bold text-primary">{t("gc.perfect")}</p><p className="text-muted-foreground">{t("gc.perfectSub")}</p></div>
             )}
             {hasWrongWords && onRestartWrongOnly && (
-              <div className="mt-4"><Button onClick={onRestartWrongOnly} className="w-full rounded-xl bg-red-500 hover:bg-red-600 text-white"><BookOpen className="w-4 h-4 mr-2" />오답 {wrongWords.length}개만 다시 풀기</Button></div>
+              <div className="mt-4"><Button onClick={onRestartWrongOnly} className="w-full rounded-xl bg-red-500 hover:bg-red-600 text-white"><BookOpen className="w-4 h-4 mr-2" />{t("gc.retryWrongN", { n: wrongWords.length })}</Button></div>
             )}
             <div className="flex flex-col gap-3 mt-4">
-              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />다시 하기</Button>
-              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />다른 게임</Link></Button>
-              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">홈으로</Link></Button>
+              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />{t("gc.restart")}</Button>
+              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />{t("gc.otherGame")}</Link></Button>
+              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">{t("gc.home")}</Link></Button>
             </div>
           </TabsContent>
         </Tabs>

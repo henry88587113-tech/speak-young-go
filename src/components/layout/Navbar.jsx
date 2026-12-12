@@ -121,7 +121,7 @@ export default function Navbar({ user }) {
           <Link to="/" className="flex items-center gap-2 shrink min-w-[80px] sm:min-w-[160px] xl:min-w-[180px]">
             <img
               src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/%EC%83%81%EB%8B%A8%EC%99%BC%EC%AA%BD%EB%A1%9C%EA%B3%A0.png"
-              alt="영고클릭 로고"
+              alt={t("hero.logoAlt")}
               className="h-7 sm:h-12 md:h-12 w-auto max-w-[80px] sm:max-w-none"
             />
             <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">영고클릭</span>
@@ -266,8 +266,8 @@ export default function Navbar({ user }) {
                 className="flex items-center gap-1 px-2 py-2 sm:px-3 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Globe className="w-4 h-4 shrink-0" />
-                <span className="hidden min-[400px]:inline text-sm font-semibold">{langMeta.short}</span>
-                <ChevronDown className={`hidden min-[400px]:block w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
+                <span className="text-[11px] sm:text-sm font-semibold">{langMeta.short}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
               </button>
               {langOpen && (
                 <div className="absolute right-0 top-full mt-2 w-40 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">

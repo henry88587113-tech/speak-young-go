@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, ZoomIn, Maximize2 } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 // 교재 페이지 예시 문장 (실제 웹진 교재 보기 화면 구조를 그대로 축소한 정적 목업)
 const PAGE_TITLE = "Unit 3 · My Day";
@@ -11,6 +12,7 @@ const PAGE_LINES = [
 
 // 좌측 '교재' 영역 목업 — 클릭 동작·학습이력 저장 없음
 export default function BookPageMock({ compact = false }) {
+  const { t } = useI18n();
   if (compact) {
     // 아주 작은 미리보기에서는 글자 대신 페이지 형태만 표현
     return (
@@ -47,7 +49,7 @@ export default function BookPageMock({ compact = false }) {
         <div className="mt-5 h-20 rounded-lg bg-gradient-to-br from-secondary/20 to-primary/10" />
       </div>
 
-      <p className="text-[11px] text-muted-foreground text-center mt-2">교재 페이지 예시</p>
+      <p className="text-[11px] text-muted-foreground text-center mt-2">{t("prev.bookCaption")}</p>
     </div>
   );
 }

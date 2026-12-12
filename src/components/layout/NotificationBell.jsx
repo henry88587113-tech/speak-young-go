@@ -5,20 +5,22 @@ import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toEmbedUrl } from "@/lib/videoEmbed";
+import { useI18n } from "@/lib/i18n";
 
-function timeAgo(dateStr) {
+function timeAgo(dateStr, t) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
   const now = new Date();
   const diff = Math.floor((now - d) / 1000);
-  if (diff < 60) return "방금 전";
-  if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
-  if (diff < 604800) return `${Math.floor(diff / 86400)}일 전`;
-  return d.toLocaleDateString("ko-KR", { month: "short", day: "numeric" });
+  if (diff < 60) return t("bell.justNow");
+  if (diff < 3600) return t("bell.minAgo", { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t("bell.hourAgo", { n: Math.floor(diff / 3600) });
+  if (diff < 604800) return t("bell.dayAgo", { n: Math.floor(diff / 86400) });
+  return d.toLocaleDateString(document.documentElement.lang || "ko-KR", { month: "short", day: "numeric" });
 }
 
 export default function NotificationBell({ user }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   const dropdownRef = useRef(null);
@@ -89,7 +91,7 @@ export default function NotificationBell({ user }) {
         <button
           onClick={() => setOpen(!open)}
           className="relative p-2 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-          aria-label="알림"
+          aria-label={t("bell.title")}
         >
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
@@ -105,7 +107,7 @@ export default function NotificationBell({ user }) {
             <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
               <span className="font-bold text-sm text-primary flex items-center gap-2">
                 <Bell className="w-4 h-4" />
-                알림 {unreadCount > 0 && <span className="text-accent">({unreadCount})</span>}
+                {t("bell.title")} {unreadCount > 0 && <span className="text-accent">({unreadCount})</span>}
               </span>
               <div className="flex items-center gap-1">
                 {unreadCount > 0 && (
@@ -115,7 +117,7 @@ export default function NotificationBell({ user }) {
                     className="flex items-center gap-1 text-xs font-semibold text-primary hover:bg-primary/10 px-2 py-1 rounded-lg transition-colors"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
-                    모두 읽음
+                    {t("bell.markAll")}
                   </button>
                 )}
                 <button onClick={() => setOpen(false)} className="p-1 rounded-lg hover:bg-muted">
@@ -127,19 +129,19 @@ export default function NotificationBell({ user }) {
             {/* 목록 */}
             <div className="max-h-[400px] overflow-y-auto">
               {isLoading ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">로딩중...</div>
+                <div className="py-10 text-center text-sm text-muted-foreground">{t("gc2.loadingShort")}</div>
               ) : isError ? (
                 <div className="py-10 px-4 text-center">
                   <AlertCircle className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground mb-3">알림을 불러오지 못했습니다.</p>
+                  <p className="text-sm text-muted-foreground mb-3">{t("bell.loadFail")}</p>
                   <button onClick={() => refetch()} className="text-xs font-semibold text-primary hover:underline">
-                    다시 시도
+                    {t("gc2.retry")}
                   </button>
                 </div>
               ) : notifications.length === 0 ? (
                 <div className="py-10 px-4 text-center">
                   <BellOff className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">아직 받은 알림이 없습니다.</p>
+                  <p className="text-sm text-muted-foreground">{t("bell.empty")}</p>
                 </div>
               ) : (
                 notifications.map((notif) => (
@@ -173,7 +175,7 @@ export default function NotificationBell({ user }) {
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
                           <Clock className="w-2.5 h-2.5" />
-                          {timeAgo(notif.sent_at || notif.created_date)}
+                          {timeAgo(notif.sent_at || notif.created_date, t)}
                         </span>
                         {notif.embed_url && (
                           <span className="text-[10px] text-primary flex items-center gap-0.5">

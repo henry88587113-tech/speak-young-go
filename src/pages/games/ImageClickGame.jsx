@@ -10,6 +10,7 @@ import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL_QUESTIONS = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -115,7 +116,7 @@ function WordImage({ word, ko, pronunciation, imageUrl, fromDB }) {
           {pronunciation && (
             <p className="text-base text-white/60 font-semibold mb-1">🔊 {pronunciation}</p>
           )}
-          <div className="text-sm text-white/60">영어로 뭐라고 할까요?</div>
+          <div className="text-sm text-white/60">{t("gc2.askEnglish")}</div>
         </div>
       </div>
     );
@@ -138,6 +139,7 @@ function WordImage({ word, ko, pronunciation, imageUrl, fromDB }) {
 
 // ── 메인 컴포넌트 ────────────────────────────────────────────────────────────
 export default function ImageClickGame() {
+  const { t } = useI18n();
   const { user }       = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode           = searchParams.get("mode")     || "study";
@@ -263,7 +265,7 @@ export default function ImageClickGame() {
         emoji:       q.word.emoji,
         userAnswer:  option.en,
         correct:     q.word.en,
-        explanation: `${q.word.en}은/는 ${q.word.ko}라는 뜻입니다.`,
+        explanation: t("g.exp.means", { en: q.word.en, ko: q.word.ko }),
         example:     `I like ${q.word.en}.`,
       };
       wrongWordsRef.current = [...wrongWordsRef.current, newWrong];
@@ -295,7 +297,7 @@ export default function ImageClickGame() {
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <p className="text-muted-foreground text-sm">문제를 불러오는 중...</p>
+        <p className="text-muted-foreground text-sm">{t("gc2.loading")}</p>
       </div>
     </div>
   );

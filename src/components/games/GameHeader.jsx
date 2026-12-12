@@ -1,11 +1,13 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Trophy, Target, XCircle, CheckCircle, Swords } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function GameHeader({ 
   title, emoji, score, combo, current, total,
   correctCount, incorrectCount, timer, isExamMode, teamMode
 }) {
+  const { t, tk } = useI18n();
   const accuracy = (correctCount + incorrectCount) > 0 
     ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) 
     : 0;
@@ -41,7 +43,7 @@ export default function GameHeader({
             border: "1px solid #e2e8f0",
           }}>
             <ArrowLeft size={15} />
-            게임목록
+            {t("gh.back")}
           </Link>
           {teamMode && (
             <Link to="/team-battle" style={{
@@ -51,7 +53,7 @@ export default function GameHeader({
               background: "#f5f3ff", border: "1px solid #ddd6fe",
             }}>
               <Swords size={14} />
-              팀전으로
+              {t("gh.toTeam")}
             </Link>
           )}
         </div>
@@ -70,7 +72,7 @@ export default function GameHeader({
               fontSize: "22px", fontWeight: 900, color: timerColor,
               fontVariantNumeric: "tabular-nums",
             }}>
-              {timer}초
+              {t("gh.seconds", { n: timer })}
             </span>
           </div>
         )}
@@ -83,7 +85,7 @@ export default function GameHeader({
         }}>
           <Trophy size={16} color="#eab308" />
           <span style={{ fontSize: "18px", fontWeight: 900, color: "#92400e" }}>{score?.toLocaleString()}</span>
-          <span style={{ fontSize: "12px", color: "#a16207" }}>점</span>
+          <span style={{ fontSize: "12px", color: "#a16207" }}>{t("gh.points")}</span>
         </div>
       </div>
 
@@ -93,7 +95,7 @@ export default function GameHeader({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <span style={{ fontSize: "20px" }}>{emoji}</span>
-            <span style={{ fontWeight: 800, color: "#1e293b", fontSize: "14px" }}>{title}</span>
+            <span style={{ fontWeight: 800, color: "#1e293b", fontSize: "14px" }}>{tk(title)}</span>
             {combo >= 2 && (
               <span style={{
                 background: "#fef3c7", color: "#d97706",
@@ -101,7 +103,7 @@ export default function GameHeader({
                 padding: "2px 8px", borderRadius: "99px",
                 border: "1px solid #fde68a",
               }}>
-                🔥 {combo}콤보!
+                🔥 {t("gh.combo", { n: combo })}
               </span>
             )}
           </div>
@@ -125,7 +127,7 @@ export default function GameHeader({
         {/* 진행률 바 */}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "5px" }}>
-            <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 600 }}>진행률</span>
+            <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 600 }}>{t("gh.progress")}</span>
             <span style={{ fontSize: "11px", color: "#94a3b8", fontWeight: 600 }}>{current}/{total}</span>
           </div>
           <div style={{ height: "6px", background: "#f1f5f9", borderRadius: "99px", overflow: "hidden" }}>

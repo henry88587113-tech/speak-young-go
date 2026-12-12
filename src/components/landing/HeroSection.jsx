@@ -140,7 +140,7 @@ export default function HeroSection({ user }) {
               <div className="absolute inset-0 bg-secondary/20 blur-3xl rounded-full scale-90" />
               <motion.img
                 src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/Character%20Main1%20(2).png"
-                alt="영고클릭 캐릭터"
+                alt={t("hero.charAlt")}
                 className="relative mx-auto w-64 h-auto md:w-80 lg:w-[24rem] drop-shadow-2xl"
                 animate={{ y: [0, -14, 0] }}
                 transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}

@@ -6,6 +6,7 @@ import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { Mic, Volume2, MicOff, ChevronRight } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const SHADOWING_SENTENCES = {
   beginner: [
@@ -56,6 +57,7 @@ function getFeedbackLabel(score) {
 const TOTAL = 5;
 
 export default function ShadowingGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
 
@@ -265,17 +267,17 @@ export default function ShadowingGame() {
           className="w-full mb-4 h-12 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-base gap-2"
         >
           <Volume2 className="w-5 h-5" />
-          🔊 원어민 발음 듣기
+          {t("gc2.listenNative")}
         </Button>
 
         {/* 녹음 버튼 */}
         {!hasSpeechAPI || micError ? (
           <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center mb-4">
             <MicOff className="w-8 h-8 text-red-400 mx-auto mb-2" />
-            <p className="text-sm text-red-600 font-semibold">마이크를 사용할 수 없어요</p>
-            <p className="text-xs text-muted-foreground mt-1">브라우저 마이크 권한을 허용하거나 Chrome을 사용해주세요</p>
+            <p className="text-sm text-red-600 font-semibold">{t("gc2.micUnavailable")}</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("gc2.micHelp")}</p>
             <Button onClick={goNext} variant="outline" className="mt-3 rounded-xl text-sm">
-              이 문장 건너뛰기 →
+              {t("gc2.skipSentence")}
             </Button>
           </div>
         ) : (
@@ -292,7 +294,7 @@ export default function ShadowingGame() {
               }`}
             >
               <Mic className="w-8 h-8" />
-              <span className="text-xs">{isListening ? "듣는 중..." : "녹음"}</span>
+              <span className="text-xs">{isListening ? t("gc2.listening") : t("gc2.record")}</span>
             </button>
           </div>
         )}
@@ -300,7 +302,7 @@ export default function ShadowingGame() {
         {/* 인식된 텍스트 */}
         {recognized && (
           <div className="bg-muted/40 rounded-2xl p-4 mb-4 text-center">
-            <p className="text-xs text-muted-foreground mb-1">내가 말한 것</p>
+            <p className="text-xs text-muted-foreground mb-1">{t("gc2.youSaid")}</p>
             <p className="text-base font-semibold text-foreground italic">"{recognized}"</p>
           </div>
         )}
@@ -308,7 +310,7 @@ export default function ShadowingGame() {
         {/* 점수 결과 */}
         {roundScore !== null && (
           <div className="bg-white rounded-2xl border border-border p-5 mb-4 text-center shadow-sm">
-            <div className="text-5xl font-black text-primary mb-1">{roundScore}<span className="text-lg text-muted-foreground">점</span></div>
+            <div className="text-5xl font-black text-primary mb-1">{roundScore}<span className="text-lg text-muted-foreground">{t("gh.points")}</span></div>
             <div className={`text-xl font-bold ${feedback.color}`}>{feedback.text}</div>
           </div>
         )}
@@ -319,7 +321,7 @@ export default function ShadowingGame() {
             onClick={goNext}
             className="w-full h-12 rounded-2xl bg-secondary hover:bg-secondary/90 text-white font-bold text-base gap-2"
           >
-            {current + 1 >= TOTAL ? "결과 보기 🏆" : "다음 문장"}
+            {current + 1 >= TOTAL ? t("gc2.viewResult") : t("gc2.nextSentence")}
             <ChevronRight className="w-5 h-5" />
           </Button>
         )}

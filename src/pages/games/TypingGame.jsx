@@ -13,6 +13,7 @@ import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoade
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { useI18n } from "@/lib/i18n";
 
 const TOTAL           = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -107,6 +108,7 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
 }
 
 export default function TypingGame() {
+  const { t } = useI18n();
   const { user }       = useOutletContext();
   const [searchParams] = useSearchParams();
   const navigate       = useNavigate();
@@ -177,7 +179,7 @@ export default function TypingGame() {
 
   // 팀전: 나가기
   const handleTeamLeave = async () => {
-    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    if (!window.confirm(t("gc2.confirmLeave"))) return;
     try {
       await remove(ref(db, `rooms/${roomId}/players/${myId}`));
     } catch(e) { console.error(e); }
@@ -277,7 +279,7 @@ export default function TypingGame() {
       setCombo(0); setIncorrect(ic => ic + 1);
       const newWrong = {
         word: q.en, ko: q.ko, emoji: q.emoji || "📚", userAnswer: input, correct: q.en,
-        explanation: q.explanation || `${q.en}은/는 ${q.ko}이라는 뜻입니다.`,
+        explanation: q.explanation || t("g.exp.means", { en: q.en, ko: q.ko }),
         example: q.example || `I like ${q.en}.`,
       };
       wrongWordsRef.current = [...wrongWordsRef.current, newWrong];
@@ -303,13 +305,13 @@ export default function TypingGame() {
     gameStartTime.current = Date.now();
   };
 
-  if (noContent) return <NoContentMessage gameName="타이핑 연습" levelInfo={(testLevel || tbLevel) ? `Lv.${testLevel || tbLevel} 레벨에 사용 가능한 타이핑 문제가 없습니다.` : (isTextbookMode ? "선택한 교재·레벨에 사용 가능한 타이핑 문제가 없습니다." : undefined)} />;
+  if (noContent) return <NoContentMessage gameName="타이핑 연습" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.typing.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.typing.name") }) : undefined)} />;
 
   if (loading) return (
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <p className="text-muted-foreground text-sm">문제를 불러오는 중...</p>
+        <p className="text-muted-foreground text-sm">{t("gc2.loading")}</p>
       </div>
     </div>
   );
@@ -329,7 +331,7 @@ export default function TypingGame() {
       {/* 팀전: 상대방 나감 알림 */}
       {isTeamMode && opponentLeft && (
         <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          ⚠️ 상대방이 게임을 나갔습니다!
+          {t("gc2.opponentLeft")}
         </div>
       )}
 
@@ -348,7 +350,7 @@ export default function TypingGame() {
             onClick={handleTeamLeave}
             style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
           >
-            ← 팀전 나가기
+            {t("gc2.leaveTeam")}
           </button>
         </div>
       )}
@@ -362,14 +364,14 @@ export default function TypingGame() {
               <p className="text-lg text-primary/60 font-semibold mb-6">🔊 {q.korean_pronunciation}</p>
             )}
             {q.hint && (
-              <p className="text-sm text-muted-foreground mb-4">💡 힌트: {q.hint}</p>
+              <p className="text-sm text-muted-foreground mb-4">{t("gc2.hint", { h: q.hint })}</p>
             )}
             <form onSubmit={handleSubmit}>
               <Input
                 ref={inputRef}
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder="영어 단어를 입력하세요..."
+                placeholder={t("gc2.typeWord")}
                 className={`text-center text-xl rounded-2xl py-6 font-bold ${
                   feedback === "correct" ? "border-green-500 bg-green-50 text-green-700" :
                   feedback === "wrong"   ? "border-red-400 bg-red-50 text-red-600" : ""
@@ -379,11 +381,11 @@ export default function TypingGame() {
             </form>
             {feedback === "wrong" && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
-                <p className="text-red-500 font-bold">정답: {q.en}</p>
-                {q.example && <p className="text-sm text-muted-foreground mt-1">예문: {q.example}</p>}
+                <p className="text-red-500 font-bold">{t("gc2.answerIs", { a: q.en })}</p>
+                {q.example && <p className="text-sm text-muted-foreground mt-1">{t("gc2.exampleIs", { e: q.example })}</p>}
               </motion.div>
             )}
-            <p className="mt-6 text-sm text-muted-foreground">Enter 키를 눌러 제출하세요</p>
+            <p className="mt-6 text-sm text-muted-foreground">{t("gc2.enterToSubmit")}</p>
           </motion.div>
         </AnimatePresence>
       </div>

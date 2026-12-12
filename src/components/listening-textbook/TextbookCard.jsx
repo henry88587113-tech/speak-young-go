@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Headphones, ChevronRight } from "lucide-react";
 import { resolveTextbookCover, countPages, countSentences } from "@/lib/listeningTextbook/textbookLoader";
+import { useI18n } from "@/lib/i18n";
 
 // 학생용 공식 듣기교재 카드
 // 표지 우선순위: Webzine 대표 이미지 → 저장된 썸네일 → headphone placeholder
 export default function TextbookCard({ textbook }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
   const cover = imgError ? null : resolveTextbookCover(textbook);
@@ -19,7 +21,7 @@ export default function TextbookCard({ textbook }) {
         {cover ? (
           <img
             src={cover}
-            alt={textbook.title || "듣기교재 표지"}
+            alt={textbook.title || t("lt.coverAlt")}
             className="w-full h-full object-contain"
             loading="lazy"
             onError={() => setImgError(true)}
@@ -39,9 +41,9 @@ export default function TextbookCard({ textbook }) {
         <p className="text-sm text-muted-foreground line-clamp-2">{textbook.description || "\u00A0"}</p>
 
         <div className="flex flex-wrap gap-1.5">
-          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold">{pages}페이지</span>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold">{t("lt.pageN", { n: pages })}</span>
           {sentences > 0 && (
-            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold">{sentences}문장</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold">{t("lt.sentN", { n: sentences })}</span>
           )}
         </div>
 
@@ -49,7 +51,7 @@ export default function TextbookCard({ textbook }) {
           className="mt-auto w-full rounded-xl gap-1"
           onClick={() => navigate(`/listening-textbook/${textbook.id}`)}
         >
-          학습 시작 <ChevronRight className="w-4 h-4" />
+          {t("lt.start")} <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
     </div>

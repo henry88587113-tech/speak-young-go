@@ -12,6 +12,7 @@ import { shuffleArray } from "../../lib/gameData";
 import { levelToDbLevel } from "../../lib/gameContentLoader";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
+import { useI18n } from "@/lib/i18n";
 
 // ── 샘플 데이터 ────────────────────────────────────────────────────────────
 const SAMPLE_SETS = [
@@ -81,6 +82,7 @@ async function loadSets({ userLevel, category, grade }) {
 }
 
 export default function PatternExpansionGame() {
+  const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
   const category = searchParams.get("category") || "english";
@@ -206,7 +208,7 @@ export default function PatternExpansionGame() {
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <p className="text-muted-foreground text-sm">문제를 불러오는 중...</p>
+        <p className="text-muted-foreground text-sm">{t("gc2.loading")}</p>
       </div>
     </div>
   );
@@ -254,7 +256,7 @@ export default function PatternExpansionGame() {
 
             <div className="text-center mb-3">
               <span className="text-xs font-bold text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                {stepIdx + 1}단계 / {stepsInSet}단계
+                {t("gc2.stepOf", { a: stepIdx + 1, b: stepsInSet })}
               </span>
             </div>
 
@@ -273,7 +275,7 @@ export default function PatternExpansionGame() {
             {/* 이전 단계 참고 */}
             {stepIdx > 0 && (
               <div className="mb-4 text-center">
-                <p className="text-xs text-muted-foreground mb-1">이전 단계 참고</p>
+                <p className="text-xs text-muted-foreground mb-1">{t("gc2.prevStep")}</p>
                 <p className="text-sm font-semibold text-secondary bg-secondary/10 rounded-xl px-4 py-2">
                   {currentSet.steps[stepIdx - 1].en}
                 </p>
@@ -286,7 +288,7 @@ export default function PatternExpansionGame() {
                 ref={inputRef}
                 value={input}
                 onChange={e => setInput(e.target.value)}
-                placeholder="영어 문장을 입력하세요..."
+                placeholder={t("gc2.typeSentence")}
                 className={`text-center text-base rounded-2xl py-5 font-semibold mb-3 ${
                   feedback === "correct" ? "border-green-500 bg-green-50 text-green-700" :
                   feedback === "wrong"   ? "border-red-400 bg-red-50 text-red-600" : ""
@@ -295,7 +297,7 @@ export default function PatternExpansionGame() {
               />
               <Button type="submit" disabled={!!feedback || !input.trim()}
                 className="w-full rounded-2xl bg-primary text-white py-5 font-bold text-base">
-                확인
+                {t("gc2.check")}
               </Button>
             </form>
 
@@ -304,17 +306,17 @@ export default function PatternExpansionGame() {
               {feedback === "correct" && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                   className="flex items-center justify-center gap-2 mt-3 text-green-600 font-bold">
-                  <CheckCircle className="w-5 h-5" /> 정확해요! 다음 단계로...
+                  <CheckCircle className="w-5 h-5" /> {t("gc2.correctNext")}
                 </motion.div>
               )}
               {feedback === "wrong" && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                   className="mt-3 text-center">
                   <div className="flex items-center justify-center gap-2 text-red-500 font-bold mb-1">
-                    <XCircle className="w-5 h-5" /> 틀렸어요
+                    <XCircle className="w-5 h-5" /> {t("gc2.wrong")}
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    정답: <span className="font-bold text-primary">{currentStep.en}</span>
+                    {t("gc2.answerIs", { a: currentStep.en })}
                   </p>
                 </motion.div>
               )}
@@ -333,7 +335,7 @@ export default function PatternExpansionGame() {
                 ) : (
                   <button onClick={() => setShowHint(true)}
                     className="text-sm text-muted-foreground hover:text-primary flex items-center gap-1 mx-auto transition-colors">
-                    <Lightbulb className="w-4 h-4" /> 힌트 보기 (-50점)
+                    <Lightbulb className="w-4 h-4" /> {t("gc2.showHint")}
                   </button>
                 )}
               </div>

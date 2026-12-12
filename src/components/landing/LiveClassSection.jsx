@@ -3,43 +3,29 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Video, Users, BookOpen, ArrowRight, Check } from "lucide-react";
 import ClassFlowSteps from "./ClassFlowSteps";
+import { useI18n } from "@/lib/i18n";
 
 const CLASSES = [
   {
     icon: Video,
-    title: "외국인 선생님과 1:1 수업",
-    desc: "외국인 선생님과 직접 대화하며 내 수준과 학습 속도에 맞춰 영어 듣기와 말하기를 연습해요.",
-    features: [
-      "선생님과 일대일 영어 대화",
-      "내 수준에 맞춘 말하기 연습",
-      "질문과 대답을 반복하는 학습",
-    ],
+    key: "c1",
+    features: ["f1", "f2", "f3"],
     color: "bg-sky-50 text-sky-600",
     border: "border-sky-100",
     dot: "text-sky-500",
   },
   {
     icon: Users,
-    title: "친구들과 함께하는 그룹수업",
-    desc: "여러 학생이 외국인 선생님과 함께 영어로 질문하고 대답하며 즐겁게 회화를 연습해요.",
-    features: [
-      "다른 학생들과 함께 참여",
-      "질문과 대답을 통한 영어 연습",
-      "다양한 상황의 말하기 활동",
-    ],
+    key: "c2",
+    features: ["f1", "f2", "f3"],
     color: "bg-teal-50 text-teal-600",
     border: "border-teal-100",
     dot: "text-teal-500",
   },
   {
     icon: BookOpen,
-    title: "게임과 교재로 복습하기",
-    desc: "수업에서 배운 영어 표현을 웹교재와 영어 게임을 활용해 스스로 반복 연습할 수 있어요.",
-    features: [
-      "기존 웹진 교재 활용",
-      "영어 게임으로 반복 연습",
-      "학습기록으로 게임학습 결과 확인",
-    ],
+    key: "c3",
+    features: ["f1", "f2", "f3"],
     color: "bg-amber-50 text-amber-600",
     border: "border-amber-100",
     dot: "text-amber-500",
@@ -47,17 +33,18 @@ const CLASSES = [
 ];
 
 export default function LiveClassSection() {
+  const { t } = useI18n();
+
   return (
     <section className="py-20 sm:py-24 bg-[#f0f6fb]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-14 max-w-2xl mx-auto">
-          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">Live English Class</span>
+          <span className="inline-block text-sm font-bold text-secondary tracking-wider uppercase mb-3">{t("live.tag")}</span>
           <h2 className="text-3xl sm:text-4xl font-black text-primary mb-4">
-            외국인 선생님과 함께하는 영어수업
+            {t("live.title")}
           </h2>
           <p className="text-muted-foreground text-base sm:text-lg leading-relaxed">
-            원할 때 외국인 선생님과 직접 영어로 대화하며 연습할 수 있어요.
-            1:1 수업과 그룹수업 중 나에게 맞는 방식을 선택하세요.
+            {t("live.desc")}
           </p>
         </div>
 
@@ -69,7 +56,7 @@ export default function LiveClassSection() {
             const Icon = c.icon;
             return (
               <motion.div
-                key={c.title}
+                key={c.key}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -79,13 +66,13 @@ export default function LiveClassSection() {
                 <div className={`w-14 h-14 rounded-2xl ${c.color} flex items-center justify-center mb-5`}>
                   <Icon className="w-7 h-7" />
                 </div>
-                <h3 className="text-xl font-bold text-primary mb-2 min-h-[1.75rem]">{c.title}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-5">{c.desc}</p>
+                <h3 className="text-xl font-bold text-primary mb-2 min-h-[1.75rem]">{t(`live.${c.key}.title`)}</h3>
+                <p className="text-muted-foreground text-sm leading-relaxed mb-5">{t(`live.${c.key}.desc`)}</p>
                 <ul className="space-y-2.5 mt-auto">
                   {c.features.map((f) => (
                     <li key={f} className="flex items-start gap-2 text-sm text-foreground/80">
                       <Check className={`w-4 h-4 mt-0.5 flex-shrink-0 ${c.dot}`} />
-                      <span>{f}</span>
+                      <span>{t(`live.${c.key}.${f}`)}</span>
                     </li>
                   ))}
                 </ul>
@@ -100,11 +87,11 @@ export default function LiveClassSection() {
             to="/zoom-guide"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-primary hover:bg-primary/90 text-white font-bold text-base shadow-lg transition-all group/btn"
           >
-            외국인 영어수업 자세히 알아보기
+            {t("live.cta")}
             <ArrowRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />
           </Link>
           <p className="text-sm text-muted-foreground text-center font-medium">
-            선생님과 수업하지 않아도 게임과 교재로 혼자 공부할 수 있어요!
+            {t("live.note")}
           </p>
         </div>
       </div>

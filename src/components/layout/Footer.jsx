@@ -1,8 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 export default function Footer() {
+  const { t } = useI18n();
+
   return (
     <footer className="bg-primary text-white py-14 px-4 border-t border-primary/20">
       <div className="max-w-6xl mx-auto">
@@ -14,31 +17,31 @@ export default function Footer() {
               <div className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center">
                 <span className="text-white font-black text-sm">YG</span>
               </div>
-              <span className="font-extrabold text-xl">영고클릭</span>
+              <span className="font-extrabold text-xl">{t("footer.brand")}</span>
             </div>
             <p className="text-sm text-white/60 leading-relaxed">
-              코리언클릭 국제교육원 24 년 노하우가 담긴<br />
-              디지털 영어 학습 플랫폼
+              {t("footer.desc1")}<br />
+              {t("footer.desc2")}
             </p>
           </div>
 
           {/* 링크 */}
           <div>
-            <h3 className="font-bold text-sm mb-4 text-white/90">서비스</h3>
+            <h3 className="font-bold text-sm mb-4 text-white/90">{t("footer.services")}</h3>
             <ul className="space-y-2.5 text-sm text-white/70">
               <li>
                 <Link to="/games" className="hover:text-white transition-colors">
-                  영어교재게임
+                  {t("footer.games")}
                 </Link>
               </li>
               <li>
                 <Link to="/diary" className="hover:text-white transition-colors">
-                  일기
+                  {t("footer.diary")}
                 </Link>
               </li>
               <li>
                 <Link to="/koreanclick" className="hover:text-white transition-colors">
-                  KoreanClick 이야기
+                  {t("footer.story")}
                 </Link>
               </li>
             </ul>
@@ -46,21 +49,21 @@ export default function Footer() {
 
           {/* 정보 */}
           <div>
-            <h3 className="font-bold text-sm mb-4 text-white/90">회사 정보</h3>
+            <h3 className="font-bold text-sm mb-4 text-white/90">{t("footer.company")}</h3>
             <ul className="space-y-2.5 text-sm text-white/70">
               <li>
                 <Link to="/about" className="hover:text-white transition-colors">
-                  영고클릭이란?
+                  {t("footer.about")}
                 </Link>
               </li>
               <li>
                 <Link to="/terms" className="hover:text-white transition-colors">
-                  이용약관
+                  {t("footer.terms")}
                 </Link>
               </li>
               <li>
                 <Link to="/privacy" className="hover:text-white transition-colors">
-                  개인정보처리방침
+                  {t("footer.privacy")}
                 </Link>
               </li>
               <li>
@@ -70,7 +73,7 @@ export default function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-white transition-colors inline-flex items-center gap-1"
                 >
-                  말문클릭 바로가기
+                  {t("footer.malmoon")}
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </li>
@@ -79,7 +82,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-primary/20 pt-6 text-center text-xs text-white/50">
-          <p>© 2026 English Go Platform. All rights reserved.</p>
+          <p>{t("footer.copyright")}</p>
         </div>
       </div>
     </footer>

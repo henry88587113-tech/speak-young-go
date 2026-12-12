@@ -4,17 +4,19 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, ChevronRight, BookOpen, Sparkles } from "lucide-react";
 import { loadPublicTextbooks } from "@/lib/textbookLoader";
 import { LEVEL_LABELS } from "@/lib/wordLevelMap";
+import { useI18n } from "@/lib/i18n";
 
 const SUPPORTED_GAMES = [
-  { id: "typing", name: "타이핑 연습", emoji: "⌨️", path: "/game/typing", desc: "단어를 타자로 입력해요" },
-  { id: "spelling", name: "스펠링 맞추기", emoji: "🔡", path: "/game/spelling", desc: "글자 조각으로 단어를 만들어요" },
-  { id: "card-flip", name: "카드 뒤집기", emoji: "🃏", path: "/game/card-flip", desc: "영어·한국어 짝을 찾아요" },
-  { id: "timed-quiz", name: "시간제한 퀴즈", emoji: "⏰", path: "/game/timed-quiz", desc: "4지선다로 빠르게 맞춰요" },
+  { id: "typing", nameKey: "game.typing.name", emoji: "⌨️", path: "/game/typing", descKey: "tl.g1" },
+  { id: "spelling", nameKey: "game.spelling.name", emoji: "🔡", path: "/game/spelling", descKey: "tl.g2" },
+  { id: "card-flip", nameKey: "game.card_flip.name", emoji: "🃏", path: "/game/card-flip", descKey: "tl.g3" },
+  { id: "timed-quiz", nameKey: "game.timed_quiz.name", emoji: "⏰", path: "/game/timed-quiz", descKey: "tl.g4" },
 ];
 
 const LEVELS = [1, 2, 3, 4, 5];
 
 export default function TextbookLearn() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(1); // 1: 교재, 2: 레벨, 3: 게임
@@ -67,18 +69,18 @@ export default function TextbookLearn() {
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "6px" }}>
             <span style={{ fontSize: "28px" }}>📖</span>
             <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>
-              교재별 게임학습
+              {t("tl.title")}
             </h1>
           </div>
-          <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>교재를 선택하고 레벨에 맞춰 게임으로 학습해요</p>
+          <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>{t("tl.desc")}</p>
         </div>
 
         {/* 단계 표시 */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "24px", flexWrap: "wrap" }}>
           {[
-            { n: 1, label: "교재 선택" },
-            { n: 2, label: "레벨 선택" },
-            { n: 3, label: "게임 선택" },
+            { n: 1, label: t("tl.step1") },
+            { n: 2, label: t("tl.step2") },
+            { n: 3, label: t("tl.step3") },
           ].map((s, i) => (
             <div key={s.n} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <div style={{
@@ -103,16 +105,16 @@ export default function TextbookLearn() {
               {loading ? (
                 <div style={{ textAlign: "center", padding: "80px 0" }}>
                   <div style={{ width: "40px", height: "40px", border: "4px solid #2563eb", borderTopColor: "transparent", borderRadius: "50%", margin: "0 auto 16px", animation: "spin 1s linear infinite" }} />
-                  <p style={{ color: "#64748b", fontSize: "14px" }}>교재를 불러오는 중...</p>
+                  <p style={{ color: "#64748b", fontSize: "14px" }}>{t("hub.tbLoading")}</p>
                 </div>
               ) : textbooks.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "80px 20px", background: "white", borderRadius: "20px", border: "1.5px solid #e2e8f0" }}>
                   <div style={{ width: "64px", height: "64px", borderRadius: "16px", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
                     <BookOpen size={28} color="#94a3b8" />
                   </div>
-                  <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>학습 준비 중</h2>
+                  <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>{t("tl.preparing")}</h2>
                   <p style={{ color: "#64748b", fontSize: "14px", maxWidth: "360px", margin: "0 auto" }}>
-                    아직 공개된 교재별 문제가 준비되지 않았어요. 조금만 기다려주세요!
+                    {t("tl.preparingBody")}
                   </p>
                 </div>
               ) : (
@@ -139,7 +141,7 @@ export default function TextbookLearn() {
                         {tbName(tb)}
                       </h3>
                       <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 12px" }}>
-                        {tb.games.length}개 게임 이용 가능
+                        {t("hub.tbGamesAvailable", { n: tb.games.length })}
                       </p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
                         {tb.games.slice(0, 4).map(g => (
@@ -161,13 +163,13 @@ export default function TextbookLearn() {
                   <ArrowLeft size={18} color="#64748b" />
                 </button>
                 <div>
-                  <span style={{ fontSize: "13px", color: "#94a3b8", fontWeight: 600 }}>선택한 교재</span>
+                  <span style={{ fontSize: "13px", color: "#94a3b8", fontWeight: 600 }}>{t("tl.selectedTb")}</span>
                   <h2 style={{ fontSize: "20px", fontWeight: 900, color: "#1e293b", margin: 0 }}>{tbName(selectedTextbook)}</h2>
                 </div>
               </div>
 
-              <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>레벨을 선택해주세요</h3>
-              <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 24px" }}>단어 빈도·친숙도 기반 5단계 난이도</p>
+              <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>{t("tl.chooseLevel")}</h3>
+              <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 24px" }}>{t("tl.levelDesc")}</p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px" }}>
                 {LEVELS.map((lv, i) => (
@@ -207,8 +209,8 @@ export default function TextbookLearn() {
                 </div>
               </div>
 
-              <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>게임을 선택해주세요</h3>
-              <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 24px" }}>선택한 교재·레벨의 문제로 게임이 시작돼요</p>
+              <h3 style={{ fontSize: "18px", fontWeight: 800, color: "#1e293b", margin: "0 0 8px" }}>{t("tl.chooseGame")}</h3>
+              <p style={{ color: "#64748b", fontSize: "14px", margin: "0 0 24px" }}>{t("tl.gameDesc")}</p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
                 {SUPPORTED_GAMES.map((game, i) => (
@@ -226,10 +228,10 @@ export default function TextbookLearn() {
                     }}
                   >
                     <div style={{ fontSize: "36px", marginBottom: "10px" }}>{game.emoji}</div>
-                    <h4 style={{ fontSize: "16px", fontWeight: 800, color: "#1e293b", margin: "0 0 4px" }}>{game.name}</h4>
-                    <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 14px" }}>{game.desc}</p>
+                    <h4 style={{ fontSize: "16px", fontWeight: 800, color: "#1e293b", margin: "0 0 4px" }}>{t(game.nameKey)}</h4>
+                    <p style={{ fontSize: "12px", color: "#94a3b8", margin: "0 0 14px" }}>{t(game.descKey)}</p>
                     <div style={{ background: "#2563eb", color: "white", borderRadius: "12px", padding: "10px", textAlign: "center", fontWeight: 800, fontSize: "14px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                      시작하기 <ChevronRight size={14} />
+                      {t("tl.start")} <ChevronRight size={14} />
                     </div>
                   </motion.button>
                 ))}
@@ -237,7 +239,7 @@ export default function TextbookLearn() {
 
               <div style={{ marginTop: "20px", display: "flex", alignItems: "center", gap: "8px", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "12px", padding: "12px 16px" }}>
                 <Sparkles size={16} color="#d97706" />
-                <span style={{ fontSize: "13px", color: "#92400e", fontWeight: 600 }}>선택한 교재·레벨에 문제가 부족하면 "학습 준비 중"으로 안내돼요.</span>
+                <span style={{ fontSize: "13px", color: "#92400e", fontWeight: 600 }}>{t("tl.note")}</span>
               </div>
             </motion.div>
           )}
