@@ -15,7 +15,7 @@ const METHOD_KEYS = [
 
 export default function HeroSection({ user }) {
   const { t } = useI18n();
-  const startHref = user ? "/games" : "/auth";
+  const startHref = user ? "/games" : "/login";
 
   // 앱 다운로드 — InstallUX 네이티브 설치창 또는 브라우저별 안내
   const installApp = () => {

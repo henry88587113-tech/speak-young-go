@@ -195,7 +195,7 @@ export default function AboutPage() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="bg-white/10 border-white/30 text-white hover:bg-white/20 rounded-2xl font-bold px-8">
-              <Link to="/auth">
+              <Link to="/login">
                 무료로 가입하기
               </Link>
             </Button>

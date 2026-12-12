@@ -388,14 +388,14 @@ function LessonPage({ page, onListen, t }) {
         {page.chapter && (
           <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-amber-700/70">{page.chapter}</p>
         )}
-        <h3 className="text-[13px] font-black leading-snug text-primary sm:text-base">{page.title}</h3>
+        <h3 className="text-[13px] font-black leading-snug text-primary sm:text-lg">{page.title}</h3>
       </div>
 
-      <div className="mt-1.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+      <div className="mt-1.5 min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5 sm:space-y-2.5">
         {items.map((it, i) => (
           <div
             key={i}
-            className="rounded-xl border border-amber-300/50 bg-white/75 px-2 py-1.5 shadow-[0_1px_2px_rgba(120,95,45,.06)]"
+            className="rounded-xl border border-amber-300/50 bg-white/80 px-2 py-1.5 shadow-[0_1px_2px_rgba(120,95,45,.06)] sm:px-3 sm:py-2.5"
           >
             <div className="flex items-start gap-1.5">
               <button
@@ -409,17 +409,17 @@ function LessonPage({ page, onListen, t }) {
               >
                 <Volume2 className="h-3.5 w-3.5" />
               </button>
-              <p className="text-[12px] font-bold leading-snug text-primary sm:text-[13.5px]">{it.en}</p>
+              <p className="text-[12px] font-bold leading-snug text-primary sm:text-sm">{it.en}</p>
             </div>
-            <p className="ml-[30px] text-[11px] leading-snug text-foreground/80 sm:text-[12px]">{it.ko}</p>
+            <p className="ml-[30px] text-[11px] leading-snug text-foreground/80 sm:text-[13px]">{it.ko}</p>
             {it.ex && (
-              <div className="ml-[30px] mt-1 flex items-start gap-1 text-[10.5px] leading-snug text-muted-foreground sm:text-[11.5px]">
-                <span className="mt-[1px] shrink-0 rounded bg-muted px-1 text-[9px] font-bold text-muted-foreground">
+              <div className="ml-[30px] mt-1 flex items-start gap-1 text-[10.5px] leading-snug text-muted-foreground sm:text-[12px]">
+                <span className="mt-[1px] shrink-0 rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-800 sm:text-[10px]">
                   {t("flip.example")}
                 </span>
                 <span className="min-w-0">
                   {it.ex}
-                  {it.exKo ? <span className="block text-[10px] text-muted-foreground/80">{it.exKo}</span> : null}
+                  {it.exKo ? <span className="block text-[10px] text-muted-foreground/80 sm:text-[11.5px]">{it.exKo}</span> : null}
                 </span>
                 <button
                   type="button"
@@ -439,7 +439,7 @@ function LessonPage({ page, onListen, t }) {
       </div>
 
       {page.tip && (
-        <p className="mt-1.5 shrink-0 border-l-2 border-secondary/40 pl-2 text-[10px] leading-snug text-muted-foreground sm:text-[11px]">
+        <p className="mt-1.5 shrink-0 border-l-2 border-secondary/40 pl-2 text-[10px] leading-snug text-muted-foreground sm:text-[11.5px]">
           {page.tip}
         </p>
       )}

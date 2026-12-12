@@ -5,7 +5,7 @@ import { ArrowRight, Gamepad2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function CTASection({ user }) {
-  const startHref = user ? "/games" : "/auth";
+  const startHref = user ? "/games" : "/login";
 
   return (
     <section className="py-20 sm:py-28 bg-gradient-to-br from-primary via-[#163356] to-[#0d2240] text-white relative overflow-hidden">
