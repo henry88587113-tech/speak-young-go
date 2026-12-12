@@ -50,13 +50,12 @@ const auth = {
     return true;
   },
   async logout() {
-    // 서버 세션이 없으므로 '로그아웃'은 데모 기본 계정(학생)으로 되돌린다.
-    setDemoRoleKey('learner');
+    // 실제 로그아웃 — 데모 역할을 비워 user: null 상태로 만든 뒤 첫 화면으로 보낸다.
     logoutAndGo('/');
     return true;
   },
   redirectToLogin() {
-    navigate('/role-select');
+    navigate('/login');
   },
 };
 

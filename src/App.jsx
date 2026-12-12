@@ -35,6 +35,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import ContentAdmin from './pages/admin/ContentAdmin';
 import AboutPage from './pages/AboutPage';
 import AuthPage from './pages/AuthPage';
+import LoginPage from './pages/LoginPage';
 import KoreanClickStory from './pages/KoreanClickStory';
 import NewsPage from './pages/NewsPage';
 import NewsAdmin from './pages/admin/NewsAdmin';
@@ -69,7 +70,7 @@ import WebzineListeningPlayer from './pages/WebzineListeningPlayer';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
 
-const ROLE_SELECT_EXEMPT = ['/role-select', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy'];
+const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy'];
 
 const RoleSelectGuard = ({ user }) => {
   const navigate = useNavigate();
@@ -159,6 +160,7 @@ const AuthenticatedApp = () => {
         <Route path="/koreanclick" element={<KoreanClickStory />} />
         <Route path="/news" element={<NewsPage />} />
         <Route path="/auth" element={<AuthPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/role-select" element={<RoleSelect />} />
         <Route path="/instructor/profile-setup" element={<InstructorProfileSetup />} />
         <Route path="/admin/instructor-approval" element={<RoleGuard allowedRoles={["admin"]}><AdminInstructorApproval /></RoleGuard>} />

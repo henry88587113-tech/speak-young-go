@@ -139,6 +139,12 @@ const ko = {
     howTo3: "한글 뜻과 예문까지 같이 확인해요",
     pagesLabel: "{n}쪽",
   },
+  login: {
+    title: "로그인",
+    subtitle: "역할을 선택하면 바로 시작합니다",
+    hint: "역할을 고르면 그 역할의 화면으로 들어갑니다. 로그인 상태는 이 브라우저에 저장됩니다.",
+    backHome: "홈으로 돌아가기",
+  },
 };
 
 const en = {
@@ -201,6 +207,12 @@ const en = {
     howTo2: "Tap 🔊 to hear the English sentence",
     howTo3: "Check the Korean meaning and the example",
     pagesLabel: "{n} pages",
+  },
+  login: {
+    title: "Log in",
+    subtitle: "Choose a role to start right away",
+    hint: "Picking a role signs you in as that role. Your sign-in is stored in this browser.",
+    backHome: "Back to home",
   },
 };
 
@@ -265,6 +277,12 @@ const ja = {
     howTo3: "意味と例文も一緒に確かめる",
     pagesLabel: "{n}ページ",
   },
+  login: {
+    title: "ログイン",
+    subtitle: "役割を選ぶとすぐに始めます",
+    hint: "役割を選ぶとその役割の画面に入ります。ログイン状態はこのブラウザに保存されます。",
+    backHome: "ホームに戻る",
+  },
 };
 
 const zh = {
@@ -327,6 +345,12 @@ const zh = {
     howTo2: "点 🔊 听英文句子",
     howTo3: "同时查看中文释义和例句",
     pagesLabel: "{n}页",
+  },
+  login: {
+    title: "登录",
+    subtitle: "选择角色即可立即开始",
+    hint: "选择角色后会以该角色登录。登录状态保存在此浏览器中。",
+    backHome: "返回首页",
   },
 };
 
@@ -391,6 +415,12 @@ const es = {
     howTo3: "Revisa el significado y el ejemplo",
     pagesLabel: "{n} páginas",
   },
+  login: {
+    title: "Iniciar sesión",
+    subtitle: "Elige un rol y empieza al instante",
+    hint: "Al elegir un rol entras con ese rol. La sesión se guarda en este navegador.",
+    backHome: "Volver al inicio",
+  },
 };
 
 const vi = {
@@ -453,6 +483,12 @@ const vi = {
     howTo2: "Chạm 🔊 để nghe câu tiếng Anh",
     howTo3: "Xem cả nghĩa và câu ví dụ",
     pagesLabel: "{n} trang",
+  },
+  login: {
+    title: "Đăng nhập",
+    subtitle: "Chọn vai trò để bắt đầu ngay",
+    hint: "Chọn vai trò sẽ đăng nhập với vai trò đó. Trạng thái đăng nhập được lưu trên trình duyệt này.",
+    backHome: "Về trang chủ",
   },
 };
 

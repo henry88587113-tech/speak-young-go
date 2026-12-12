@@ -8,6 +8,8 @@
 import { getDb } from './localDb.js';
 
 const SESSION_KEY = 'younggo_demo_role_v2';
+/** 실제 로그아웃 상태 — 어떤 데모 역할도 선택되지 않은 상태 */
+export const LOGGED_OUT = 'logged_out';
 
 export const DEMO_ROLES = [
   {
@@ -75,14 +77,25 @@ export function getDemoRoleKey() {
   try {
     const stored = localStorage.getItem(SESSION_KEY);
     if (DEMO_ROLES.some((r) => r.key === stored)) return stored;
+    if (stored === LOGGED_OUT) return null;
   } catch (e) {
     /* noop */
   }
   return 'learner';
 }
 
+/** 로그아웃 상태인지 (역할 미선택) */
+export function isLoggedOut() {
+  try {
+    return localStorage.getItem(SESSION_KEY) === LOGGED_OUT;
+  } catch (e) {
+    return false;
+  }
+}
+
 export function getDemoRole() {
   const key = getDemoRoleKey();
+  if (!key) return null;
   return DEMO_ROLES.find((r) => r.key === key) || DEMO_ROLES[0];
 }
 
@@ -99,6 +112,8 @@ export function setDemoRoleKey(key) {
 
 export function currentUser() {
   const role = getDemoRole();
+  // 로그아웃 상태 — 로그인한 사용자가 없다.
+  if (!role) return null;
   const db = getDb();
   const user = (db.User || []).find((u) => u.id === role.user_id);
   if (user) return { ...user, demo_role: role.key };
@@ -111,6 +126,17 @@ export function currentUser() {
   };
 }
 
+/** 로그아웃 — 데모 역할을 비우고(로그인 전 상태), 화면을 알린다. */
+export function logoutSession() {
+  try {
+    localStorage.setItem(SESSION_KEY, LOGGED_OUT);
+  } catch (e) {
+    /* noop */
+  }
+  emit();
+}
+
 export function logoutAndGo(target = '/') {
+  logoutSession();
   navigate(target);
 }
