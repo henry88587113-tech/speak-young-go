@@ -14,10 +14,11 @@ import pages from "./pages";
 import pages2 from "./pages2";
 import pages3 from "./pages3";
 import aiEscape from "./aiEscape";
+import reports from "./reports";
 
 export const LANG_ORDER = ["ko", "en", "ja", "zh", "es", "vi"];
 
-const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape];
+const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, reports];
 
 const packs = {};
 for (const code of LANG_ORDER) packs[code] = {};

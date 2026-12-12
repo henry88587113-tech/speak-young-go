@@ -11,13 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Users, UserCheck, Target, TrendingUp, Send, ChevronRight,
-  Flame, FileText, BookOpen, ClipboardList, Calendar,
+  Users, UserCheck, Target, TrendingUp, Send, ChevronRight, FileText, BookOpen, ClipboardList, Calendar,
   CheckCircle2, UserPlus, Printer, AlertCircle, BarChart2,
   Heart, Mail, Clock
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { GAME_LIST } from "../lib/gameData";
+import { useI18n } from "@/lib/i18n";
+import HomeworkStatusPanel from "@/components/admin/HomeworkStatusPanel";
+import GrowthChart from "@/components/reports/GrowthChart";
+import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 
 // ─── 상수 ────────────────────────────────────────────────────────────────────
 const LEVEL_COLORS = {
@@ -85,6 +87,7 @@ function EmptyState({ icon: Icon, message }) {
 // ─── 메인 컴포넌트 ───────────────────────────────────────────────────────────
 export default function InstructorDashboard() {
   const { user } = useOutletContext();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
 
   // ── 학습자 관련 상태
@@ -393,6 +396,9 @@ export default function InstructorDashboard() {
         <TabsList className="mb-6 flex-wrap h-auto gap-1">
           <TabsTrigger value="students"   className="gap-1.5"><Users         className="w-4 h-4" /> 학생 관리</TabsTrigger>
           <TabsTrigger value="homework"   className="gap-1.5"><ClipboardList className="w-4 h-4" /> 숙제 관리</TabsTrigger>
+          <TabsTrigger value="hwStatus"   className="gap-1.5"><AlertCircle   className="w-4 h-4" /> {t("hw.tabPending")}</TabsTrigger>
+          <TabsTrigger value="growth"     className="gap-1.5"><TrendingUp    className="w-4 h-4" /> {t("growth.tab")}</TabsTrigger>
+          <TabsTrigger value="textbooks"  className="gap-1.5"><BookOpen      className="w-4 h-4" /> {t("tbk.tab")}</TabsTrigger>
           <TabsTrigger value="attendance" className="gap-1.5"><Calendar      className="w-4 h-4" /> 출석 관리</TabsTrigger>
           <TabsTrigger value="report"     className="gap-1.5"><BarChart2     className="w-4 h-4" /> 성적 현황</TabsTrigger>
           <TabsTrigger value="parents"    className="gap-1.5"><Heart         className="w-4 h-4" /> 학부모 관리</TabsTrigger>
@@ -648,6 +654,25 @@ export default function InstructorDashboard() {
               </div>
             </Card>
           </div>
+        </TabsContent>
+
+        {/* ════ 숙제 미완료 현황 ════ */}
+        <TabsContent value="hwStatus">
+          <HomeworkStatusPanel
+            learners={myLearners}
+            learnerIds={myLearnerIds}
+            senderName={user?.full_name || user?.display_name || "선생님"}
+          />
+        </TabsContent>
+
+        {/* ════ 학습 상승 그래프 ════ */}
+        <TabsContent value="growth">
+          <GrowthChart results={gameResults} learners={myLearners} />
+        </TabsContent>
+
+        {/* ════ 교재 학습 ════ */}
+        <TabsContent value="textbooks">
+          <TextbookStudyPanel mode="instructor" learners={myLearners} learnerIds={myLearnerIds} />
         </TabsContent>
 
         {/* ════ 출석 관리 탭 ════ */}

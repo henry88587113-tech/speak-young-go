@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, BellOff, CheckCheck, X, PlayCircle, ImageIcon, FileText, Clock, AlertCircle } from "lucide-react";
+import { Bell, BellOff, CheckCheck, X, PlayCircle, FileText, Clock, AlertCircle, ClipboardList, Gamepad2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { toEmbedUrl } from "@/lib/videoEmbed";
 import { useI18n } from "@/lib/i18n";
+import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
+import { gameLabel } from "@/lib/homeworkStatus";
 
 function timeAgo(dateStr, t) {
   if (!dateStr) return "";
@@ -36,6 +37,10 @@ export default function NotificationBell({ user }) {
   });
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
+  // 미완료 숙제는 서버 알림과 별개로 항상 실시간 계산해 함께 보여 준다.
+  const { alerts: homeworkAlerts = [] } = useHomeworkAlerts(user);
+  const alertCount = homeworkAlerts.length;
+  const totalBadge = unreadCount + alertCount;
 
   const markReadMutation = useMutation({
     mutationFn: (id) => base44.entities.Notification.update(id, { is_read: true }),
@@ -68,6 +73,11 @@ export default function NotificationBell({ user }) {
     }
   }, [open]);
 
+  const handleHomeworkGo = (alert) => {
+    setOpen(false);
+    navigate(alert.path || "/games");
+  };
+
   const handleNotificationClick = (notif) => {
     if (!notif.is_read) {
       markReadMutation.mutate(notif.id);
@@ -83,7 +93,7 @@ export default function NotificationBell({ user }) {
     }
   };
 
-  const badgeText = unreadCount > 99 ? "99+" : String(unreadCount);
+  const badgeText = totalBadge > 99 ? "99+" : String(totalBadge);
 
   return (
     <>
@@ -94,7 +104,7 @@ export default function NotificationBell({ user }) {
           aria-label={t("bell.title")}
         >
           <Bell className="w-5 h-5" />
-          {unreadCount > 0 && (
+          {totalBadge > 0 && (
             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-accent text-white text-[10px] font-bold rounded-full flex items-center justify-center">
               {badgeText}
             </span>
@@ -107,7 +117,7 @@ export default function NotificationBell({ user }) {
             <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/30">
               <span className="font-bold text-sm text-primary flex items-center gap-2">
                 <Bell className="w-4 h-4" />
-                {t("bell.title")} {unreadCount > 0 && <span className="text-accent">({unreadCount})</span>}
+                {t("bell.title")} {totalBadge > 0 && <span className="text-accent">({totalBadge})</span>}
               </span>
               <div className="flex items-center gap-1">
                 {unreadCount > 0 && (
@@ -128,6 +138,57 @@ export default function NotificationBell({ user }) {
 
             {/* 목록 */}
             <div className="max-h-[400px] overflow-y-auto">
+              {/* 숙제 미완료 알림 — 누르면 바로 그 게임으로 이동 */}
+              {alertCount > 0 && (
+                <div className="border-b border-border/60 bg-accent/5">
+                  <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-accent flex items-center gap-1">
+                      <ClipboardList className="w-3.5 h-3.5" />
+                      {t("hw.bell.section")}
+                    </span>
+                    <span className="text-[10px] font-semibold text-muted-foreground">
+                      {t("hw.bell.count", { n: alertCount })}
+                    </span>
+                  </div>
+                  {homeworkAlerts.map((alert) => (
+                    <button
+                      key={`hw-${alert.id}`}
+                      onClick={() => handleHomeworkGo(alert)}
+                      className="w-full px-4 py-2.5 flex items-start gap-3 hover:bg-accent/10 transition-colors text-left"
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
+                        <Gamepad2 className="w-5 h-5 text-accent" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-semibold text-foreground truncate">
+                            {t("hw.bell.title", { title: alert.title })}
+                          </span>
+                          {alert.overdue && (
+                            <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-red-100 text-red-600">
+                              {t("hw.bell.overdue")}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                          {alert.games.length
+                            ? t("hw.bell.body", { games: alert.games.map((g) => gameLabel(g)).join(" · ") })
+                            : t("hw.bell.generic")}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                            <Clock className="w-2.5 h-2.5" />
+                            {alert.dueDate ? t("hw.dueAt", { date: String(alert.dueDate).slice(0, 10) }) : t("hw.noDue")}
+                          </span>
+                          <span className="text-[10px] text-accent font-semibold flex items-center gap-0.5">
+                            <Gamepad2 className="w-2.5 h-2.5" /> {t("hw.start")}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
               {isLoading ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">{t("gc2.loadingShort")}</div>
               ) : isError ? (
@@ -138,7 +199,7 @@ export default function NotificationBell({ user }) {
                     {t("gc2.retry")}
                   </button>
                 </div>
-              ) : notifications.length === 0 ? (
+              ) : notifications.length === 0 && alertCount === 0 ? (
                 <div className="py-10 px-4 text-center">
                   <BellOff className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">{t("bell.empty")}</p>
@@ -171,7 +232,7 @@ export default function NotificationBell({ user }) {
                         {!notif.is_read && <span className="w-2 h-2 bg-accent rounded-full shrink-0" />}
                         <span className="text-sm font-semibold text-foreground truncate">{notif.title}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2 mb-1">{notif.body}</p>
+                      <p className="text-xs text-muted-foreground line-clamp-2 mb-1">{notif.body || notif.message}</p>
                       <div className="flex items-center gap-2">
                         <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
                           <Clock className="w-2.5 h-2.5" />
@@ -226,7 +287,7 @@ export default function NotificationBell({ user }) {
               )}
 
               {/* 내용 */}
-              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{detail.body}</p>
+              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed">{detail.body || detail.message}</p>
 
               {/* 시간 */}
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground pt-2 border-t border-border">

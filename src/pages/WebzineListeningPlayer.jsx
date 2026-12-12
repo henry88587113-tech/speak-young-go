@@ -7,6 +7,7 @@ import { loadListeningAccess, usablePages } from "@/lib/webzineListening/access"
 import { buildGroups } from "@/lib/listeningTextbook/textbookLoader";
 import { useWebzineListeningTTS } from "@/hooks/useWebzineListeningTTS";
 import { createWebzineListeningTracker } from "@/lib/webzineListening/tracker";
+import { createTextbookTracker, CONTENT_TYPES } from "@/lib/textbookTracking";
 import ListeningAccessBlocked from "@/components/webzine-listening/ListeningAccessBlocked";
 import ListeningPlaylist from "@/components/webzine-listening/ListeningPlaylist";
 
@@ -14,7 +15,7 @@ import ListeningPlaylist from "@/components/webzine-listening/ListeningPlaylist"
 // 문장별 듣기 · 반복 · 속도 · 쉬는 시간 · 일시정지/정지 · 교재별 음성 언어(en-US/ko-KR)
 export default function WebzineListeningPlayer() {
   const { id } = useParams();
-  const { isLoadingAuth } = useAuth();
+  const { isLoadingAuth, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [webzine, setWebzine] = useState(null);
   const [listening, setListening] = useState(null);
@@ -27,10 +28,22 @@ export default function WebzineListeningPlayer() {
 
   // 3단계 학습이력 — 실제 재생 시작/정지와 재생 완료(onend)만 tracker로 전달한다
   const trackerRef = useRef(null);
+  const studyRef = useRef(null);
   const tts = useWebzineListeningTTS("en-US", {
-    onSentenceComplete: (ref) => trackerRef.current?.onSentenceComplete(ref),
-    onPlaybackStart: () => trackerRef.current?.onPlaybackStart(),
-    onPlaybackStop: () => trackerRef.current?.onPlaybackStop(),
+    onSentenceComplete: (ref) => {
+      trackerRef.current?.onSentenceComplete(ref);
+      // 교재 공부 이력 — 들은 문장의 쪽을 기록한다
+      const page = Number(String(ref).split(":")[0]);
+      if (Number.isFinite(page) && page > 0) studyRef.current?.openPage(page);
+    },
+    onPlaybackStart: () => {
+      trackerRef.current?.onPlaybackStart();
+      studyRef.current?.resume();
+    },
+    onPlaybackStop: () => {
+      trackerRef.current?.onPlaybackStop();
+      studyRef.current?.pause();
+    },
   });
 
   useEffect(() => {
@@ -72,10 +85,30 @@ export default function WebzineListeningPlayer() {
   useEffect(() => {
     return () => {
       if (trackerRef.current) trackerRef.current.end();
+      if (studyRef.current) studyRef.current.finish();
     };
   }, []);
 
   const pages = useMemo(() => usablePages(listening), [listening]);
+
+  // 교재 공부 이력 — 교재 듣기에서 들은 쪽과 시간을 기록한다.
+  useEffect(() => {
+    if (!webzine || !user?.id) return;
+    studyRef.current = createTextbookTracker({
+      userId: user.id,
+      userName: user.full_name || user.display_name || "",
+      contentType: CONTENT_TYPES.webzineListening,
+      contentId: id,
+      title: webzine.title || "",
+      level: webzine.level || "",
+      totalPages: pages.length,
+    });
+    return () => {
+      if (studyRef.current) studyRef.current.finish();
+      studyRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webzine?.id, user?.id, pages.length]);
 
   // URL의 페이지 목록 → 실제 등록된 페이지만 사용, 없으면 전체 페이지
   const selectedNumbers = useMemo(() => {

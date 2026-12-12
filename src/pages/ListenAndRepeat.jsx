@@ -12,6 +12,8 @@ import { useListenRepeatTTS } from "@/hooks/useListenRepeatTTS";
 import { extractFiles } from "@/lib/listenRepeat/extractor";
 import { cleanSentences } from "@/lib/listenRepeat/sentenceCleaner";
 import { createListenRepeatTracker } from "@/lib/listenRepeat/tracker";
+import { useAuth } from "@/lib/AuthContext";
+import { createTextbookTracker, CONTENT_TYPES } from "@/lib/textbookTracking";
 
 // 🎧 듣고 따라 말하기 — 브라우저 전용, 서버 저장/DB/유료 API 사용 없음
 // 영고 기존 게임·TTS·학습로직과 완전히 독립된 단일 페이지
@@ -28,13 +30,22 @@ export default function ListenAndRepeat() {
   const [infinite, setInfinite] = useState(false);
 
   const trackerRef = useRef(null);
+  const bookTrackerRef = useRef(null);
+  const { user } = useAuth();
   // 학습이력 tracker hook 연결 — 재생 lifecycle에만 최소 연결 (TTS core 미변경)
   const tts = useListenRepeatTTS({
     onPlayingChange: (isPlaying, reason) => {
       if (isPlaying) trackerRef.current?.startPlayback();
       else trackerRef.current?.stopPlayback(reason);
     },
-    onSentencePlayed: (_index, ref) => trackerRef.current?.addSentencePlay(ref),
+    onSentencePlayed: (_index, ref) => {
+      trackerRef.current?.addSentencePlay(ref);
+      // 공식 교재는 어느 쪽 문장을 들었는지 함께 남긴다 (교재 공부 이력)
+      if (isOfficial && ref != null) {
+        const page = Number(String(ref).split(":")[0]);
+        if (Number.isFinite(page) && page > 0) bookTrackerRef.current?.openPage(page);
+      }
+    },
   });
 
   // 공식 교재 mode (?mode=official&bookId=...&pages=1,2,3)
@@ -122,6 +133,32 @@ export default function ListenAndRepeat() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOfficial, book, bookId, officialPageNumbers, setNumbers, playlist.length]);
+
+  // 교재 공부 이력 — 공식 듣기교재를 연 동안의 쪽·시간을 기록한다.
+  useEffect(() => {
+    if (!isOfficial || !book || !user?.id) return;
+    const pages = Array.isArray(book.pages) ? book.pages : [];
+    bookTrackerRef.current = createTextbookTracker({
+      userId: user.id,
+      userName: user.full_name || user.display_name || "",
+      contentType: CONTENT_TYPES.listening,
+      contentId: bookId,
+      title: book.title || book.book_title || bookId,
+      level: book.level || "",
+      totalPages: pages.length,
+    });
+    const onVis = () => {
+      if (document.hidden) bookTrackerRef.current?.pause();
+      else bookTrackerRef.current?.resume();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      bookTrackerRef.current?.finish();
+      bookTrackerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOfficial, book, bookId, user?.id]);
 
   // 반복 횟수 / 재생 속도는 세션 중 변경도 반영
   useEffect(() => {

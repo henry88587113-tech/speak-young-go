@@ -5,7 +5,7 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { registerNavigator } from '@/api/localSession'
 import { initCloud } from '@/api/cloudSync'
 import { dumpAll, applyRemote, setServerSnapshot } from '@/api/localDb'
-import { syncWebzineSeed } from '@/api/seedSync'
+import { syncWebzineSeed, syncDemoBuddyLinks } from '@/api/seedSync'
 import '@/index.css'
 
 // 데모 역할 전환 등에서 react-router 밖에서도 화면을 옮길 수 있게 연결한다.
@@ -49,6 +49,12 @@ async function boot() {
     await syncWebzineSeed()
   } catch (e) {
     /* 교재 시드 갱신 실패는 화면 동작을 막지 않는다 */
+  }
+  // 데모 강사-학생 연결이 서버에 하나도 없으면 시드 연결을 한 번 올린다.
+  try {
+    await syncDemoBuddyLinks()
+  } catch (e) {
+    /* 연결 시드 실패도 화면을 막지 않는다 */
   }
   renderApp()
 }

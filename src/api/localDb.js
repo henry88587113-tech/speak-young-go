@@ -56,6 +56,7 @@ export const ENTITY_NAMES = [
   'QuestionIssueReport',
   'ScheduledNotification',
   'ServiceActivity',
+  'StudyRecord',
   'SupportInquiry',
   'UserProfile',
   'Webzine',

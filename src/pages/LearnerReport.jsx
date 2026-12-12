@@ -3,17 +3,17 @@ import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   BarChart2, Calendar, Clock, Target, TrendingUp, Flame,
-  BookOpen, AlertCircle, CheckCircle2, Star, Zap, Brain,
-  ChevronUp, ChevronDown, Minus, Award, Activity, Headphones
+  BookOpen, AlertCircle, CheckCircle2, Brain,
+  ChevronUp, ChevronDown, Minus, Activity, Headphones
 } from "lucide-react";
 import { motion } from "framer-motion";
 import ListenRepeatTab from "@/components/mypage/ListenRepeatTab";
 import WebzineListeningTab from "@/components/mypage/WebzineListeningTab";
+import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 
 // ─── 상수 ────────────────────────────────────────────────────────────────────
 const GAME_LABELS = {
@@ -705,6 +705,13 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
             </Card>
           </div>
         </>
+      )}
+
+      {/* 📚 교재 공부 기록 — 게임 기록이 없어도 항상 보인다(읽은 쪽·완료율·공부 시간) */}
+      {userId && (
+        <div className="mt-6">
+          <TextbookStudyPanel mode="self" userId={userId} />
+        </div>
       )}
     </div>
   );

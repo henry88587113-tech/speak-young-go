@@ -191,3 +191,47 @@ service cloud.firestore {
 - 저장: `records/AppSetting:younggo_gemini` (모든 방문자 공용) + 이 브라우저 localStorage.
 - `키 지우기` 는 **이 브라우저에서만** 끈다(다른 방문자의 공용 키를 한 번에 지우지 않도록). 공용 키 교체는 새 키를 저장하는 방식으로 한다.
 - Firestore 규칙상 records 는 로그인 사용자에게 쓰기가 열려 있어, 방문자가 공용 키를 덮어쓸 수 있다. 운영 전 규칙을 관리자 전용으로 좁히는 것이 좋다.
+
+---
+
+## 6. 숙제 분석 · 학습 상승 그래프 · 교재 공부 이력 (2026-12-13)
+
+### 6-1. 숙제 완료/미완료 자동 판별 + 알림
+- `src/lib/homeworkStatus.js` — 숙제 두 모양(신형 `types`·`assigned_to`, 옛형 `learner_id`)을 모두 읽어
+  학생별 완료 여부를 판정합니다.
+  - `HomeworkCompletion` 기록이 있으면 완료
+  - 게임 숙제(`types`)면, **숙제를 낸 뒤 그 게임을 플레이한 `LearningResult`** 가 있으면 자동 완료
+  - 둘 다 없으면 미완료
+- 학생 화면: 상단 알림 벨(`NotificationBell`)에 `숙제 알림` 구역이 생겨 미완료 숙제가 실시간(30초) 표시되고,
+  누르면 그 게임 화면(`/game/<게임>`)으로 바로 이동합니다. 학생 대시보드(`/dashboard`)에도 `밀린 숙제` 카드가 있습니다.
+  (`src/hooks/useHomeworkAlerts.js`)
+- 관리자 `/admin → 숙제 현황`, 강사 `/instructor → 숙제 미완료`:
+  숙제별 완료율·대상 학생 칩(완료/미완료), 기한 지남, 학생별 밀린 숙제 목록을 보여 주고
+  `독촉 알림 보내기` 로 미완료 학생에게 `Notification`(type `homework`, `reference_path` = 게임 경로)을 보냅니다.
+  (`src/components/admin/HomeworkStatusPanel.jsx`)
+
+### 6-2. 학습 효과 상승 그래프
+- `src/lib/learningProgress.js` — `LearningResult` 를 주간(W)과 회차(게임 5회 묶음)로 집계해
+  평균 점수·정답률 시리즈, 최근 10회 vs 이전 10회 상승폭, 학생별 초반 대비 최근 성장률을 계산합니다.
+- `src/components/reports/GrowthChart.jsx` — SVG 선/면 차트(주간·회차 토글), 요약 카드, 학생별 성장 표.
+- 관리자 `/admin → 학습 상승 그래프`, 강사 `/instructor → 학습 상승 그래프`, 학생은 `/my-report` 의 실력 향상 분석에서 같은 수치를 봅니다.
+
+### 6-3. 교재 공부 이력(읽은 쪽·완료율·공부 시간)
+- 새 엔티티 `StudyRecord` (학생×교재 1건 누적) — `ENTITY_NAMES` 에 추가.
+  `src/lib/textbookTracking.js` 가 `saveStudyProgress` / `createTextbookTracker` / `loadStudyRecords` 를 제공합니다.
+  화면이 열려 있는 실제 시간만 20초 간격·쪽 넘김·닫기 시 저장하고, 서버에 못 올리면
+  `localStorage(younggo_study_mirror)` 미러에 남겨 읽을 때 합칩니다. (Firestore + 로컬 폴백)
+- 기록 지점: 웹교재실 플립북(`FlipbookViewer`), Heyzine 전체 교재(`FullViewerDialog`, 연 시간만),
+  공식 듣기교재 학습(`ListenAndRepeat`), 교재 듣기 플레이어(`WebzineListeningPlayer`).
+- 보기: 관리자 `/admin → 교재 학습`(교재별·학생별), 강사 `/instructor → 교재 학습`,
+  학생 `/my-report` 하단 `내 교재 공부 기록`(게임 기록이 없어도 항상 표시).
+
+### 6-4. 다국어 · 캐시
+- 새 문구는 `src/lib/i18n-messages/reports.js` 에 6개국어(ko·en·ja·zh·es·vi)로 추가.
+- `public/sw.js` 캐시 `younggo-v5 → younggo-v6`.
+
+### 6-5. 데모 데이터(이식판 한정)
+- 시드에 강사–학생 연결 3건(`u_demo_instructor` ↔ 이하늘·김민준·박서연)을 넣고,
+  서버에 같은 연결이 하나도 없을 때만 `syncDemoBuddyLinks()` 가 한 번 올립니다.
+  (이식판에는 '학생 초대 수락' 화면이 없어 강사 대시보드가 영원히 비어 보이는 문제를 막기 위함)
+- 확인용 `샘플 숙제 · 이미지 클릭 1회 완주` 1건이 이하늘 학생에게 배정돼 있습니다. (지워도 기능에는 영향 없음)

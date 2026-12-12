@@ -10,6 +10,8 @@ import { parseHeyzineUrl } from "@/lib/heyzineValidator";
 import { base44 } from "@/api/base44Client";
 import { loadListeningModule } from "@/lib/webzineListening/access";
 import WebzineListeningPanel from "./WebzineListeningPanel";
+import { useAuth } from "@/lib/AuthContext";
+import { createTextbookTracker, CONTENT_TYPES } from "@/lib/textbookTracking";
 
 // 좁은 화면(모바일) 기준 — 좌우 분할 대신 탭 전환 사용
 const NARROW_QUERY = "(max-width: 1023px)";
@@ -25,6 +27,8 @@ const NARROW_QUERY = "(max-width: 1023px)";
  */
 export default function FullViewerDialog({ webzine, open, onOpenChange }) {
   const incrementedRef = useRef(false);
+  const trackerRef = useRef(null);
+  const { user } = useAuth();
   const [isNarrow, setIsNarrow] = useState(
     () => typeof window !== "undefined" && window.matchMedia(NARROW_QUERY).matches
   );
@@ -75,6 +79,31 @@ export default function FullViewerDialog({ webzine, open, onOpenChange }) {
   useEffect(() => {
     setView("book");
   }, [open, webzine?.id]);
+
+  // 교재 공부 이력 — Heyzine 플립북 안의 쪽은 알 수 없어 '연 시간'과 '열었다'만 기록한다.
+  useEffect(() => {
+    if (!open || !webzine?.id || !user?.id) return;
+    trackerRef.current = createTextbookTracker({
+      userId: user.id,
+      userName: user.full_name || user.display_name || "",
+      contentType: CONTENT_TYPES.webzine,
+      contentId: webzine.id,
+      title: webzine.title,
+      level: webzine.level || "",
+      totalPages: Number(webzine.total_pages) || 0,
+    });
+    trackerRef.current.openPage(1);
+    const onVis = () => {
+      if (document.hidden) trackerRef.current?.pause();
+      else trackerRef.current?.resume();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      trackerRef.current?.finish();
+      trackerRef.current = null;
+    };
+  }, [open, webzine?.id, webzine?.title, webzine?.level, webzine?.total_pages, user?.id]);
 
   if (!webzine) return null;
 

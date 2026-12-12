@@ -1,15 +1,17 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { useOutletContext, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Star, Target, Flame, Gamepad2, BookOpen, FileText, Volume2, Trophy, TrendingUp, Calendar } from "lucide-react";
+import { Star, Target, Gamepad2, BookOpen, FileText, Volume2, Trophy, TrendingUp, Calendar, Bell } from "lucide-react";
 import { motion } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { DAILY_SENTENCES } from "../lib/gameData";
 import { useI18n } from "@/lib/i18n";
+import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
+import { gameLabel } from "@/lib/homeworkStatus";
 
 const LEVEL_NAMES = { 1: "Starter", 2: "Beginner", 3: "Elementary", 4: "Pre-Intermediate", 5: "Intermediate", 6: "Upper-Intermediate", 7: "Advanced", 8: "Expert", 9: "Master", 10: "Champion" };
 const GOAL_KEYS = { toeic: "goal.toeic", csat: "goal.csat", conversation: "goal.conversation", elementary: "goal.elementary", middle_high: "goal.middle_high" };
@@ -42,12 +44,13 @@ export default function LearnerDashboard() {
     enabled: !!user?.id,
   });
 
-  // 숙제 데이터
+  // 숙제 데이터 — 진행 중 숙제 전체(게임 숙제는 게임 이력으로 자동 판정)
   const { data: homeworks = [] } = useQuery({
     queryKey: ["my-homeworks", user?.id],
-    queryFn: () => base44.entities.Homework.filter({ status: "active" }, "-created_date", 5),
+    queryFn: () => base44.entities.Homework.list("-created_date", 200),
     enabled: !!user?.id,
   });
+  const { alerts: pendingAlerts = [] } = useHomeworkAlerts(user);
 
   // 숙제 완료 데이터
   const { data: homeworkCompletions = [] } = useQuery({
@@ -127,7 +130,10 @@ export default function LearnerDashboard() {
   }, [profile, learningResults, diaries]);
 
   // 미완료 숙제 확인
-  const pendingHomeworkCount = homeworks.filter(hw => hw.status === "active").length;
+  const pendingHomeworkCount = pendingAlerts.length;
+  const activeHomeworks = homeworks.filter(
+    (hw) => hw.is_deleted !== true && (!hw.status || hw.status === "active") && hw.is_active !== false
+  );
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -154,6 +160,41 @@ export default function LearnerDashboard() {
           </div>
         </div>
       </div>
+
+      {/* 밀린 숙제 — 알림 벨과 같은 판정, 누르면 바로 그 게임으로 */}
+      {pendingAlerts.length > 0 && (
+        <Card className="mb-6 p-5 rounded-2xl border-2 border-accent/40 bg-accent/5">
+          <div className="flex items-center gap-2 mb-3">
+            <Bell className="w-5 h-5 text-accent" />
+            <h3 className="font-bold text-primary">
+              {t("hw.dash.title")}{" "}
+              <span className="ml-1 px-2 py-0.5 bg-accent text-white text-xs rounded-full">{pendingHomeworkCount}</span>
+            </h3>
+          </div>
+          <div className="space-y-2">
+            {pendingAlerts.slice(0, 4).map((a) => (
+              <div key={a.id} className="flex items-center gap-3 p-3 bg-white rounded-xl border border-border/60">
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold text-primary truncate">{a.title}</div>
+                  <div className="text-xs text-muted-foreground truncate">
+                    {a.games.length ? a.games.map((g) => gameLabel(g)).join(" · ") : t("hw.bell.generic")}
+                    {" · "}
+                    {a.dueDate ? t("hw.dueAt", { date: String(a.dueDate).slice(0, 10) }) : t("hw.noDue")}
+                  </div>
+                </div>
+                {a.overdue && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-600 flex-shrink-0">
+                    {t("hw.bell.overdue")}
+                  </span>
+                )}
+                <Button asChild size="sm" className="rounded-xl bg-accent hover:bg-accent/90 text-white text-xs flex-shrink-0">
+                  <Link to={a.path || "/games"}>{t("hw.dash.go")}</Link>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* 오늘의 표현 */}
       <Card className="mb-6 p-5 rounded-2xl bg-gradient-to-r from-primary to-[#0d2240] text-white shadow-xl">
@@ -255,14 +296,14 @@ export default function LearnerDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         {/* 진행 중 숙제 */}
-        {homeworks.length > 0 && (
+        {activeHomeworks.length > 0 && (
           <Card className="p-6 rounded-2xl">
             <div className="flex items-center gap-2 mb-4">
               <Calendar className="w-5 h-5 text-accent" />
               <h3 className="font-bold text-primary">{t("dash.hwTitle")} {pendingHomeworkCount > 0 && <span className="ml-1 px-2 py-0.5 bg-red-500 text-white text-xs rounded-full">{pendingHomeworkCount}</span>}</h3>
             </div>
             <div className="space-y-2">
-              {homeworks.slice(0, 3).map(hw => (
+              {activeHomeworks.slice(0, 3).map(hw => (
                 <div key={hw.id} className="flex items-center gap-3 p-3 bg-muted rounded-xl">
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-primary">{hw.title}</div>

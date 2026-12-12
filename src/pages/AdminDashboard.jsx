@@ -8,25 +8,27 @@ import AdminOverview, { maskEmail } from "@/components/admin/AdminOverview";
 import ListenRepeatAnalytics from "@/components/admin/listen-repeat/ListenRepeatAnalytics";
 import WebzineListeningAnalytics from "@/components/admin/webzine-listening/WebzineListeningAnalytics";
 import NotificationSender from "@/components/admin/NotificationSender";
+import HomeworkStatusPanel from "@/components/admin/HomeworkStatusPanel";
+import GrowthChart from "@/components/reports/GrowthChart";
+import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Users, UserCheck, Gamepad2, BookOpen, Shield, Search,
-  ChevronRight, Star, AlertCircle, BarChart2, Settings,
+  Users, UserCheck, Gamepad2, BookOpen, Shield,
+  ChevronRight, Star, AlertCircle, BarChart2,
   GraduationCap, CheckCircle2, XCircle, Clock, Heart,
-  ChevronDown, ChevronUp, Eye, Phone, Award, Bell,
-  TrendingUp, Flame, Trophy, Target, Send, Calendar, Video,
-  RefreshCw, LayoutDashboard, Activity, FileText, Brain, Headphones
+  ChevronDown, ChevronUp, Eye, Phone, Bell,
+  TrendingUp, Trophy, Target, Video,
+  RefreshCw, LayoutDashboard, Activity, FileText, Brain, Headphones, ClipboardList, BookOpenCheck
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useI18n } from "@/lib/i18n";
 // AdminDashboard
 
 // ─── 상수 ────────────────────────────────────────────────────────────────────
@@ -79,6 +81,7 @@ function EmptyState({ icon: Icon, message }) {
 // ─── 메인 ────────────────────────────────────────────────────────────────────
 export default function AdminDashboard() {
   const { user } = useOutletContext();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -109,7 +112,7 @@ export default function AdminDashboard() {
   const parentProfiles = profiles.filter(p => p.primary_role === "parent");
 
   // 탭 클릭 시에만 로드
-  const needsHeavy    = ["overview","students","ranking","gamestats"].includes(activeTab);
+  const needsHeavy    = ["overview","students","ranking","gamestats","growth"].includes(activeTab);
   const needsBuddy    = ["instructors"].includes(activeTab);
   const needsReviews  = activeTab === "reviews" || activeTab === "gamestats";
   const needsHw       = activeTab === "students";
@@ -120,7 +123,6 @@ export default function AdminDashboard() {
   const { data: hwCompletions  = [] } = useQuery({ queryKey:["admin-hw-completions"], queryFn:()=>base44.entities.HomeworkCompletion.list("-completed_at",200), enabled: needsHw && profiles.length > 0,      ...Q });
   const { data: gameReviews    = [] } = useQuery({ queryKey:["admin-reviews"],        queryFn:()=>base44.entities.GameReview.list("-played_at",200),            enabled: needsReviews,                         ...Q });
   const { data: attendances    = [] } = useQuery({ queryKey:["admin-attendances"],    queryFn:()=>base44.entities.Attendance.list("-class_date",200),           enabled: needsAtt && profiles.length > 0,     ...Q });
-  const allHomeworks = [];
 
   // 새로고침: 관리자 데이터 다시 조회
   const handleRefresh = () => {
@@ -565,6 +567,9 @@ export default function AdminDashboard() {
           <TabsTrigger value="listen-analytics" className="gap-2 justify-start w-full whitespace-nowrap"><BarChart2        className="w-4 h-4"/> 듣기 학습 분석</TabsTrigger>
           <TabsTrigger value="webzine-listening-analytics" className="gap-2 justify-start w-full whitespace-nowrap"><BookOpen className="w-4 h-4"/> 교재 듣기 분석</TabsTrigger>
           <TabsTrigger value="students"     className="gap-2 justify-start w-full whitespace-nowrap"><BookOpen         className="w-4 h-4"/> 학생 관리</TabsTrigger>
+          <TabsTrigger value="homework"     className="gap-2 justify-start w-full whitespace-nowrap"><ClipboardList   className="w-4 h-4"/> {t("hw.tab")}</TabsTrigger>
+          <TabsTrigger value="growth"       className="gap-2 justify-start w-full whitespace-nowrap"><TrendingUp      className="w-4 h-4"/> {t("growth.tab")}</TabsTrigger>
+          <TabsTrigger value="textbooks"    className="gap-2 justify-start w-full whitespace-nowrap"><BookOpenCheck   className="w-4 h-4"/> {t("tbk.tab")}</TabsTrigger>
           <TabsTrigger value="instructors"  className="gap-2 justify-start w-full whitespace-nowrap"><GraduationCap    className="w-4 h-4"/> 강사 관리</TabsTrigger>
           <TabsTrigger value="ranking"      className="gap-2 justify-start w-full whitespace-nowrap"><Trophy           className="w-4 h-4"/> 랭킹 관리</TabsTrigger>
           <TabsTrigger value="gamestats"    className="gap-2 justify-start w-full whitespace-nowrap"><Gamepad2         className="w-4 h-4"/> 게임 통계</TabsTrigger>
@@ -698,6 +703,21 @@ export default function AdminDashboard() {
               {learners.length===0 && <EmptyState icon={Users} message="등록된 학생이 없습니다"/>}
             </div>
           </Card>
+        </TabsContent>
+
+        {/* ── 숙제 현황 ── */}
+        <TabsContent value="homework">
+          <HomeworkStatusPanel learners={learners} senderName={user?.full_name || "선생님"} />
+        </TabsContent>
+
+        {/* ── 학습 상승 그래프 ── */}
+        <TabsContent value="growth">
+          <GrowthChart results={learningResults} learners={learners} />
+        </TabsContent>
+
+        {/* ── 교재 학습 ── */}
+        <TabsContent value="textbooks">
+          <TextbookStudyPanel mode="admin" learners={learners} />
         </TabsContent>
 
         {/* ── 랭킹 ── */}

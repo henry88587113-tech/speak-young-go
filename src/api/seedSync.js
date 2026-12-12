@@ -71,3 +71,34 @@ export async function syncWebzineSeed() {
   applyRemote({ Webzine: merged });
   return { pushed: pending.length };
 }
+
+/**
+ * syncDemoBuddyLinks — 데모 강사(김지은)와 데모 학생의 연결을 한 번 채워 둔다.
+ *
+ * 정적 이식판에는 '학생 초대 수락' 화면이 없어서, 서버에 연결 문서가 하나도 없으면
+ * 강사 대시보드(담당 학생·숙제 미완료·학습 상승 그래프)가 영원히 빈 화면이 된다.
+ * 그래서 서버에 같은 연결이 하나도 없을 때만 시드의 데모 연결 3건을 올린다.
+ * (실제 강사·학생 연결 문서는 건드리지 않는다.)
+ */
+export async function syncDemoBuddyLinks() {
+  if (!isCloud()) return { skipped: 'local-mode' };
+
+  let seedRows = [];
+  try {
+    seedRows = buildSeed().BuddyStudentLink || [];
+  } catch (e) {
+    return { skipped: 'seed-error' };
+  }
+  if (!seedRows.length) return { skipped: 'no-seed' };
+
+  const db = getDb();
+  const serverRows = getServerRows('BuddyStudentLink');
+  const current = serverRows.length ? serverRows : Array.isArray(db.BuddyStudentLink) ? db.BuddyStudentLink : [];
+  const exists = new Set(current.map((r) => `${r.buddy_id}|${r.learner_id}`));
+  const missing = seedRows.filter((r) => !exists.has(`${r.buddy_id}|${r.learner_id}`));
+  if (!missing.length) return { pushed: 0 };
+
+  for (const row of missing) await cloudUpsert('BuddyStudentLink', row);
+  applyRemote({ BuddyStudentLink: [...current, ...missing] });
+  return { pushed: missing.length };
+}

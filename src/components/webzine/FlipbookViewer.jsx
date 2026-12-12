@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 import { speakText, isSpeechSupported } from "@/lib/webzineListening/speech";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/AuthContext";
+import { createTextbookTracker, CONTENT_TYPES } from "@/lib/textbookTracking";
 
 const PAPER = "#fffdf6";
 const FLIP_MS = 720;
@@ -28,8 +30,10 @@ const KEYFRAMES = `
  */
 export default function FlipbookViewer({ webzine, open, onOpenChange }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const pages = Array.isArray(webzine?.pages) ? webzine.pages : [];
   const total = pages.length;
+  const trackerRef = useRef(null);
 
   const [isNarrow, setIsNarrow] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
@@ -68,12 +72,47 @@ export default function FlipbookViewer({ webzine, open, onOpenChange }) {
 
   // 열 때마다 표지부터
   useEffect(() => {
-    if (!open) return;
+    if (!open || !webzine?.id) return;
     clearTimers();
     setSpread(0);
     setFlip(null);
     setAudioMsg("");
   }, [open, webzine?.id, clearTimers]);
+
+  // 교재 공부 이력 — 플립북을 연 동안 읽은 쪽과 시간을 기록한다.
+  useEffect(() => {
+    if (!open || !user?.id || !webzine?.id || !total) return;
+    trackerRef.current = createTextbookTracker({
+      userId: user.id,
+      userName: user.full_name || user.display_name || "",
+      contentType: CONTENT_TYPES.webzine,
+      contentId: webzine.id,
+      title: webzine.title,
+      level: webzine.level || "",
+      totalPages: total,
+    });
+    trackerRef.current.openPage(1);
+    const onVis = () => {
+      if (document.hidden) trackerRef.current?.pause();
+      else trackerRef.current?.resume();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      trackerRef.current?.finish();
+      trackerRef.current = null;
+    };
+  }, [open, user?.id, webzine?.id, webzine?.title, webzine?.level, total]);
+
+  // 펼친 쪽을 읽은 것으로 남긴다. 마지막 쪽에 닿으면 완독 표시.
+  useEffect(() => {
+    if (!open || !trackerRef.current) return;
+    const shown = spreads[spread] || [];
+    shown.forEach((i) => {
+      if (i !== null && i !== undefined) trackerRef.current?.openPage(i + 1);
+    });
+    if (total > 0 && spread === spreads.length - 1) trackerRef.current?.complete();
+  }, [open, spread, spreads, total]);
 
   const go = useCallback(
     (dir) => {

@@ -637,9 +637,26 @@ export function buildSeed() {
     created_date: iso(20 - i),
   }));
 
+  // 강사-학생 연결 (데모) — 김지은 선생님이 이하늘·김민준·박서연을 담당
+  const buddyLinks = [
+    { learner_id: 'u_demo_learner' },
+    { learner_id: 'u_l02' },
+    { learner_id: 'u_l03' },
+  ].map((row, i) => ({
+    id: `bsl_${String(i + 1).padStart(3, '0')}`,
+    buddy_id: 'u_demo_instructor',
+    buddy_name: '김지은 선생님',
+    learner_id: row.learner_id,
+    learner_email: row.learner_id === 'u_demo_learner' ? 'haneul@younggo.kr' : `${row.learner_id}@younggo.kr`,
+    status: 'accepted',
+    accepted_at: iso(18 - i),
+    created_date: iso(20 - i),
+  }));
+
   return {
     User: users,
     UserProfile: profiles,
+    BuddyStudentLink: buddyLinks,
     ListeningTextbook: listeningBooks,
     WebzineListening: webzineListenings,
     WebzineGrant: webzineGrants,
