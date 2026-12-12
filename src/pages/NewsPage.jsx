@@ -168,6 +168,7 @@ export default function NewsPage() {
 }
 
 function NewsDetail({ news }) {
+  const { t, tCategory } = useI18n();
   const images = getAllImages(news);
   const embedUrl = getEmbedUrl(news);
   const [imageError, setImageError] = useState(false);

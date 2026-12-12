@@ -101,6 +101,7 @@ function buildQuestions(words) {
 //   stage 1: loremflickr 키워드 이미지
 //   stage 2: 한국어 gradient fallback
 function WordImage({ word, ko, pronunciation, imageUrl, fromDB }) {
+  const { t } = useI18n();
   const [stage, setStage] = useState(imageUrl ? 0 : 2);
 
   useEffect(() => {

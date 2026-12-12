@@ -51,8 +51,8 @@ function getCountryFlag(profile) {
   return null;
 }
 
-function getDisplayName(profile) {
-  if (!profile) return t("rankb.anonymous");
+function getDisplayName(profile, t) {
+  if (!profile) return t ? t("rankb.anonymous") : "?";
   if (profile.nickname) return profile.nickname;
   return maskName(profile);
 }
@@ -100,7 +100,7 @@ export default function Ranking() {
     .sort((a, b) => (b.total_score || 0) - (a.total_score || 0))
     .slice(0, 100)
     .map(p => ({
-      name: getDisplayName(p),
+      name: getDisplayName(p, t),
       school: getSchoolLabel(p),
       value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }),
       uid: p.user_id,
@@ -141,7 +141,7 @@ export default function Ranking() {
     .slice(0, 100)
     .map(([uid, count]) => {
       const p = publicLearners.find(l => l.user_id === uid);
-      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: t("rankb.plays", { n: count }), uid, profile: p };
+      return { name: getDisplayName(p, t), school: p ? getSchoolLabel(p) : null, value: t("rankb.plays", { n: count }), uid, profile: p };
     });
 
   // 게임별
@@ -158,7 +158,7 @@ export default function Ranking() {
     .slice(0, 100)
     .map(([uid, score]) => {
       const p = publicLearners.find(l => l.user_id === uid);
-      return { name: getDisplayName(p), school: p ? getSchoolLabel(p) : null, value: t("rankb.points", { n: score.toLocaleString() }), uid, profile: p };
+      return { name: getDisplayName(p, t), school: p ? getSchoolLabel(p) : null, value: t("rankb.points", { n: score.toLocaleString() }), uid, profile: p };
     });
 
   // 일반인
@@ -166,7 +166,7 @@ export default function Ranking() {
     .filter(p => ADULT_TYPES.includes(p.school_type))
     .sort((a, b) => (b.total_score || 0) - (a.total_score || 0))
     .slice(0, 100)
-    .map(p => ({ name: getDisplayName(p), school: p.school_type, value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }), uid: p.user_id, profile: p }));
+    .map(p => ({ name: getDisplayName(p, t), school: p.school_type, value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }), uid: p.user_id, profile: p }));
 
   const realRankMap = { total: totalRank, school: schoolRank, weekly: weeklyRank, game: gameRank, adult: adultRank };
   const realRank = realRankMap[activeTab] || [];
@@ -200,7 +200,7 @@ export default function Ranking() {
         <div className="mb-6 p-4 rounded-2xl bg-primary text-white flex items-center gap-4 shadow-lg">
           <Trophy className="w-6 h-6 text-amber-300 flex-shrink-0" />
           <div className="flex-1">
-            <div className="font-bold text-sm">{getDisplayName(myProfile)}</div>
+            <div className="font-bold text-sm">{getDisplayName(myProfile, t)}</div>
             <div className="text-xs opacity-80">{getSchoolLabel(myProfile)}</div>
           </div>
           <div className="text-right">

@@ -16,6 +16,7 @@ import {
   ClipboardList,
   MessageCircle,
   Info,
+  TrendingUp,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
