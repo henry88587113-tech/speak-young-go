@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { Download, X, Users, RotateCcw, Check, Smartphone } from 'lucide-react';
+import { Download, X, Users, RotateCcw, Check, Smartphone, Cloud, CloudOff } from 'lucide-react';
+import { subscribeCloud } from '@/api/cloudSync';
 import '@/lib/installux';
 
 /**
@@ -17,6 +18,9 @@ export default function StandaloneDock() {
   const [open, setOpen] = useState(false);
   const [roleKey, setRoleKey] = useState(() => base44.__demo.getDemoRoleKey());
   const [resetting, setResetting] = useState(false);
+  const [cloud, setCloud] = useState({ mode: 'local', records: 0, ready: false });
+
+  useEffect(() => subscribeCloud(setCloud), []);
 
   useEffect(() => {
     setRoleKey(base44.__demo.getDemoRoleKey());
@@ -93,6 +97,22 @@ export default function StandaloneDock() {
             </div>
 
             <div className="pt-2 border-t border-border">
+              <div className="flex items-center gap-1.5 text-[11px] mb-1">
+                {cloud.mode === 'cloud' ? (
+                  <>
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="font-bold text-emerald-700">실서버 연결됨</span>
+                    <span className="text-muted-foreground">· Firestore {cloud.records}건</span>
+                  </>
+                ) : (
+                  <>
+                    <CloudOff className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span className="font-bold text-muted-foreground">로컬 저장</span>
+                    {cloud.error ? <span className="text-[10px] text-red-500 truncate max-w-[120px]">{cloud.error}</span> : null}
+                    <span className="text-muted-foreground">(서버 연결 대기)</span>
+                  </>
+                )}
+              </div>
               <div className="text-[11px] text-muted-foreground mb-1">
                 현재 로그인: {user?.full_name || user?.email || '게스트'}
               </div>

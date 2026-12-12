@@ -13,6 +13,7 @@
  * 서버가 없으므로 모든 사용자는 이 브라우저의 데이터 한 벌을 함께 쓴다.
  */
 import { buildSeed } from './seedData.js';
+import { cloudUpsert, cloudDelete } from './cloudSync.js';
 
 const SEED_VERSION = 4;
 export const DB_STORAGE_KEY = `younggo_local_db_v${SEED_VERSION}`;
@@ -381,6 +382,7 @@ export function createEntityApi(name, getActor) {
       };
       collection().push(row);
       schedulePersist();
+      cloudUpsert(name, row);
       return { ...row };
     },
 
@@ -395,6 +397,7 @@ export function createEntityApi(name, getActor) {
       }));
       collection().push(...rows);
       schedulePersist();
+      for (const r of rows) cloudUpsert(name, r);
       return rows.map((r) => ({ ...r }));
     },
 
@@ -413,13 +416,18 @@ export function createEntityApi(name, getActor) {
         updated_date: nowIso(),
       };
       schedulePersist();
+      cloudUpsert(name, rows[idx]);
       return { ...rows[idx] };
     },
 
     async delete(id) {
       const rows = collection();
       const idx = rows.findIndex((r) => r.id === id);
-      if (idx >= 0) rows.splice(idx, 1);
+      if (idx >= 0) {
+        const [removed] = rows.splice(idx, 1);
+        cloudDelete(name, id);
+        if (!removed) return { success: true };
+      }
       schedulePersist();
       return { success: true };
     },
@@ -451,6 +459,25 @@ export function createEntityProxy(getActor) {
       },
     }
   );
+}
+
+/** 서버 스냅숏을 로컬 캐시에 반영 (서버가 우선) */
+export function applyRemote(groupedRows) {
+  if (!groupedRows) return;
+  const db = getDb();
+  let touched = 0;
+  for (const [entity, rows] of Object.entries(groupedRows)) {
+    if (!ENTITY_NAMES.includes(entity) && !db[entity]) continue;
+    if (!Array.isArray(rows)) continue;
+    db[entity] = rows;
+    touched += rows.length;
+  }
+  if (touched > 0) persistNow();
+}
+
+/** 현재 로컬 캐시 전체 (최초 시드 업로드용) */
+export function dumpAll() {
+  return getDb();
 }
 
 export function dbStats() {

@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import { registerNavigator } from '@/api/localSession'
+import { initCloud } from '@/api/cloudSync'
+import { dumpAll, applyRemote } from '@/api/localDb'
 import '@/index.css'
 
 // 데모 역할 전환 등에서 react-router 밖에서도 화면을 옮길 수 있게 연결한다.
@@ -11,8 +13,30 @@ registerNavigator((path) => {
   else window.location.assign(path)
 })
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>
-)
+const root = ReactDOM.createRoot(document.getElementById('root'))
+
+function renderApp() {
+  root.render(
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
+  )
+}
+
+/**
+ * 영고 전용 Firebase(Firestore)에서 최신 데이터를 먼저 받아온 뒤 화면을 그린다.
+ * 네트워크가 느리거나 막히면 6초 뒤 로컬 데이터로 그대로 시작한다. (앱은 항상 열린다)
+ */
+async function boot() {
+  try {
+    await Promise.race([
+      initCloud({ localRowsByEntity: dumpAll(), applyRemote }),
+      new Promise((resolve) => setTimeout(resolve, 6000)),
+    ])
+  } catch (e) {
+    /* 로컬 모드로 계속 */
+  }
+  renderApp()
+}
+
+boot()
