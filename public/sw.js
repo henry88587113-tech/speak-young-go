@@ -1,6 +1,6 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
-   빌드 결과물 파일 이름은 매번 바뀌므로, 네트워크 우선 + 실패 시 캐시/앱 셸로 대체한다. */
-const CACHE = 'younggo-v1';
+   모든 HTML/JS/CSS는 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다. */
+const CACHE = 'younggo-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -25,15 +25,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate') {
+  if (req.mode === 'navigate' || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.html')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((r) => r || fetch(req)))
+        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
     );
     return;
   }
