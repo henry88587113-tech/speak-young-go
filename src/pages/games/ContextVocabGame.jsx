@@ -1,0 +1,314 @@
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import GameComplete from "../../components/games/GameComplete";
+import { ref, set, remove, onValue, off } from "firebase/database";
+import { db } from "@/lib/firebase";
+import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
+
+const TIME_LIMIT = 15;
+
+const CONTEXT_DATA = {
+  elem34: [
+    { sentence: "I ___ an apple every day.", answer: "eat", options: ["eat", "run", "sleep", "swim"], ko: "나는 매일 사과를 먹어." },
+    { sentence: "She ___ to school by bus.", answer: "goes", options: ["goes", "runs", "flies", "swims"], ko: "그녀는 버스로 학교에 가." },
+    { sentence: "The ___ is shining brightly.", answer: "sun", options: ["sun", "rain", "snow", "wind"], ko: "태양이 밝게 빛나고 있어." },
+    { sentence: "I like to read ___.", answer: "books", options: ["books", "cars", "dogs", "milk"], ko: "나는 책 읽기를 좋아해." },
+    { sentence: "My ___ is very cute.", answer: "cat", options: ["cat", "bus", "pen", "rain"], ko: "내 고양이는 아주 귀여워." },
+    { sentence: "We drink ___ every morning.", answer: "milk", options: ["milk", "snow", "book", "fire"], ko: "우리는 매일 아침 우유를 마셔." },
+    { sentence: "He lives in a big ___.", answer: "house", options: ["house", "star", "bird", "fish"], ko: "그는 큰 집에 살아." },
+    { sentence: "The ___ is singing in the tree.", answer: "bird", options: ["bird", "fish", "milk", "pen"], ko: "새가 나무에서 노래하고 있어." },
+    { sentence: "I write with a ___.", answer: "pen", options: ["pen", "egg", "milk", "star"], ko: "나는 펜으로 써." },
+    { sentence: "The ___ is in the pond.", answer: "fish", options: ["fish", "book", "bus", "snow"], ko: "물고기가 연못에 있어." },
+  ],
+  elem56: [
+    { sentence: "She loves to ___ new places.", answer: "discover", options: ["discover", "forget", "ignore", "avoid"], ko: "그녀는 새로운 곳을 발견하는 것을 좋아해." },
+    { sentence: "We must protect the ___.", answer: "environment", options: ["environment", "homework", "weather", "schedule"], ko: "우리는 환경을 보호해야 해." },
+    { sentence: "They will ___ the new year together.", answer: "celebrate", options: ["celebrate", "ignore", "forget", "cancel"], ko: "그들은 함께 새해를 축하할 거야." },
+    { sentence: "Learning a new ___ is fun.", answer: "language", options: ["language", "animal", "color", "season"], ko: "새로운 언어를 배우는 건 재미있어." },
+    { sentence: "Everyone deserves ___.", answer: "freedom", options: ["freedom", "danger", "mistake", "silence"], ko: "모든 사람은 자유를 누릴 자격이 있어." },
+    { sentence: "He has a lot of ___.", answer: "knowledge", options: ["knowledge", "weather", "color", "sound"], ko: "그는 많은 지식을 가지고 있어." },
+    { sentence: "She can ___ a perfect future.", answer: "imagine", options: ["imagine", "ignore", "break", "drop"], ko: "그녀는 완벽한 미래를 상상할 수 있어." },
+    { sentence: "It was a great ___.", answer: "adventure", options: ["adventure", "problem", "mistake", "silence"], ko: "그것은 멋진 모험이었어." },
+    { sentence: "Life is a long ___.", answer: "journey", options: ["journey", "color", "number", "season"], ko: "인생은 긴 여행이야." },
+    { sentence: "Music brings ___ to people.", answer: "harmony", options: ["harmony", "danger", "problem", "mistake"], ko: "음악은 사람들에게 조화를 가져다줘." },
+  ],
+  mid1: [
+    { sentence: "She wants to ___ her dream.", answer: "achieve", options: ["achieve", "ignore", "forget", "cancel"], ko: "그녀는 꿈을 이루고 싶어해." },
+    { sentence: "He always tries to ___ others.", answer: "encourage", options: ["encourage", "ignore", "disturb", "confuse"], ko: "그는 항상 다른 사람을 격려하려 해." },
+    { sentence: "It is ___ to study every day.", answer: "important", options: ["important", "strange", "optional", "boring"], ko: "매일 공부하는 것은 중요해." },
+    { sentence: "She is always ___ about her work.", answer: "honest", options: ["honest", "lazy", "noisy", "careless"], ko: "그녀는 항상 일에 대해 정직해." },
+    { sentence: "We ___ that he will succeed.", answer: "believe", options: ["believe", "ignore", "forget", "deny"], ko: "우리는 그가 성공할 것을 믿어." },
+    { sentence: "He is ___ for her help.", answer: "grateful", options: ["grateful", "angry", "bored", "confused"], ko: "그는 그녀의 도움에 감사해." },
+    { sentence: "This game is ___.", answer: "fantastic", options: ["fantastic", "boring", "terrible", "ugly"], ko: "이 게임은 환상적이야." },
+    { sentence: "She will ___ her skills.", answer: "develop", options: ["develop", "destroy", "forget", "lose"], ko: "그녀는 기술을 발전시킬 거야." },
+    { sentence: "This is a big ___.", answer: "challenge", options: ["challenge", "color", "sound", "weather"], ko: "이것은 큰 도전이야." },
+    { sentence: "Life is a long ___.", answer: "journey", options: ["journey", "color", "number", "season"], ko: "인생은 긴 여정이야." },
+  ],
+  mid2: [
+    { sentence: "She ___ her goals every year.", answer: "accomplish", options: ["accomplish", "ignore", "avoid", "cancel"], ko: "그녀는 매년 목표를 성취해." },
+    { sentence: "He showed great ___ for the project.", answer: "enthusiasm", options: ["enthusiasm", "laziness", "silence", "anger"], ko: "그는 프로젝트에 큰 열정을 보였어." },
+    { sentence: "The result was a ___ of their actions.", answer: "consequence", options: ["consequence", "color", "season", "schedule"], ko: "그 결과는 그들의 행동의 결과야." },
+    { sentence: "Her performance was ___.", answer: "brilliant", options: ["brilliant", "terrible", "boring", "plain"], ko: "그녀의 공연은 훌륭했어." },
+    { sentence: "He tried to ___ his decision.", answer: "justify", options: ["justify", "hide", "ignore", "cancel"], ko: "그는 자신의 결정을 정당화하려 했어." },
+    { sentence: "The new design is very ___.", answer: "innovative", options: ["innovative", "old", "plain", "boring"], ko: "새 디자인은 매우 혁신적이야." },
+    { sentence: "She ___ the key point in the essay.", answer: "highlight", options: ["highlight", "erase", "forget", "ignore"], ko: "그녀는 에세이의 핵심을 강조했어." },
+    { sentence: "The story was ___.", answer: "fascinating", options: ["fascinating", "boring", "plain", "dull"], ko: "그 이야기는 매혹적이었어." },
+    { sentence: "He is always ___ to others.", answer: "generous", options: ["generous", "selfish", "rude", "cold"], ko: "그는 항상 다른 사람에게 관대해." },
+    { sentence: "She will ___ the new system.", answer: "demonstrate", options: ["demonstrate", "hide", "ignore", "cancel"], ko: "그녀는 새 시스템을 증명할 거야." },
+  ],
+  mid3: [
+    { sentence: "The situation is quite ___.", answer: "ambiguous", options: ["ambiguous", "clear", "simple", "obvious"], ko: "상황은 꽤 모호해." },
+    { sentence: "Climate change is ___.", answer: "inevitable", options: ["inevitable", "optional", "unlikely", "avoidable"], ko: "기후변화는 불가피해." },
+    { sentence: "She has a unique ___ on life.", answer: "perspective", options: ["perspective", "schedule", "color", "sound"], ko: "그녀는 삶에 대한 독특한 관점을 가지고 있어." },
+    { sentence: "The flood was ___ in scale.", answer: "overwhelming", options: ["overwhelming", "tiny", "mild", "gentle"], ko: "홍수는 규모가 압도적이었어." },
+    { sentence: "Trust is ___ in any relationship.", answer: "fundamental", options: ["fundamental", "optional", "extra", "minor"], ko: "신뢰는 모든 관계에서 근본적이야." },
+    { sentence: "The criminal was ___.", answer: "notorious", options: ["notorious", "praised", "unknown", "loved"], ko: "그 범죄자는 악명높았어." },
+    { sentence: "It was a ___ act.", answer: "deliberate", options: ["deliberate", "accidental", "sudden", "random"], ko: "그것은 의도적인 행동이었어." },
+    { sentence: "She gave a very ___ answer.", answer: "elaborate", options: ["elaborate", "simple", "plain", "short"], ko: "그녀는 매우 정교한 답변을 했어." },
+    { sentence: "This is a ___ work of art.", answer: "magnificent", options: ["magnificent", "plain", "ordinary", "small"], ko: "이것은 장엄한 예술 작품이야." },
+    { sentence: "___ art often reflects current events.", answer: "contemporary", options: ["contemporary", "ancient", "old", "past"], ko: "현대 미술은 종종 현재 사건을 반영해." },
+  ],
+  high: [
+    { sentence: "The ___ can be attributed to various factors.", answer: "phenomenon", options: ["phenomenon", "schedule", "color", "number"], ko: "그 현상은 다양한 요인에 기인할 수 있다." },
+    { sentence: "She remained ___ about the new theory.", answer: "skeptical", options: ["skeptical", "excited", "happy", "confident"], ko: "그녀는 새 이론에 대해 회의적이었다." },
+    { sentence: "His argument was based on ___ evidence.", answer: "empirical", options: ["empirical", "imaginary", "theoretical", "random"], ko: "그의 주장은 경험적 증거에 기반했다." },
+    { sentence: "The scientist proposed a new ___.", answer: "hypothesis", options: ["hypothesis", "color", "season", "schedule"], ko: "과학자는 새로운 가설을 제안했다." },
+    { sentence: "The painting has a very ___ style.", answer: "abstract", options: ["abstract", "realistic", "simple", "plain"], ko: "그 그림은 매우 추상적인 스타일이다." },
+    { sentence: "The judge made an ___ decision.", answer: "arbitrary", options: ["arbitrary", "planned", "logical", "fair"], ko: "판사는 임의적인 결정을 내렸다." },
+    { sentence: "The brain's ___ functions are complex.", answer: "cognitive", options: ["cognitive", "physical", "social", "emotional"], ko: "뇌의 인지 기능은 복잡하다." },
+    { sentence: "He faced a serious ___.", answer: "dilemma", options: ["dilemma", "solution", "answer", "color"], ko: "그는 심각한 딜레마에 직면했다." },
+    { sentence: "She used ___ to convince the audience.", answer: "rhetoric", options: ["rhetoric", "silence", "anger", "force"], ko: "그녀는 수사학을 사용해 청중을 설득했다." },
+    { sentence: "His argument contained a logical ___.", answer: "paradox", options: ["paradox", "agreement", "solution", "fact"], ko: "그의 주장에는 논리적 역설이 있었다." },
+  ],
+  toeic: [
+    { sentence: "___ the difficulty, she finished the project.", answer: "Despite", options: ["Despite", "Because", "Since", "While"], ko: "어려움에도 불구하고, 그녀는 프로젝트를 완성했다." },
+    { sentence: "He was tired; ___, he kept working.", answer: "however", options: ["however", "because", "since", "so"], ko: "그는 피곤했지만, 그럼에도 계속 일했다." },
+    { sentence: "She studied hard; ___, she passed.", answer: "therefore", options: ["therefore", "however", "but", "although"], ko: "그녀는 열심히 공부했다; 따라서 합격했다." },
+    { sentence: "He is kind ___ strict.", answer: "whereas", options: ["whereas", "because", "since", "so"], ko: "그는 친절한 반면 엄격하다." },
+    { sentence: "I don't know ___ she is coming.", answer: "whether", options: ["whether", "although", "despite", "unless"], ko: "나는 그녀가 올지 모르겠다." },
+    { sentence: "The meeting was ___ she was absent.", answer: "while", options: ["while", "because", "so", "thus"], ko: "회의는 그녀가 없는 동안 진행됐다." },
+    { sentence: "___, the project was a success.", answer: "Nevertheless", options: ["Nevertheless", "Because", "Since", "So"], ko: "그럼에도 불구하고, 프로젝트는 성공이었다." },
+    { sentence: "Study hard, ___ you will fail.", answer: "otherwise", options: ["otherwise", "therefore", "however", "moreover"], ko: "열심히 공부해, 그렇지 않으면 실패할 거야." },
+    { sentence: "The result was good; ___, we were happy.", answer: "moreover", options: ["moreover", "but", "although", "unless"], ko: "결과가 좋았다; 더욱이 우리는 행복했다." },
+    { sentence: "___ hard work leads to success.", answer: "Although", options: ["Although", "So", "Since", "Thus"], ko: "비록 노력이 성공으로 이어지긴 하지만." },
+  ],
+};
+
+function getData(id) { return CONTEXT_DATA[id] || CONTEXT_DATA.mid1; }
+
+export default function ContextVocabGame() {
+  const outletContext = useOutletContext() || {};
+  const user = outletContext.user || null;
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const curriculumId = searchParams.get("curriculum") || "mid1";
+  const mode = searchParams.get("mode") || "study";
+  const isTeamMode = mode === "team";
+  const isSoloMode = mode === "solo";
+  const roomId = searchParams.get("room") || "";
+  const myId   = user?.id || "";
+
+  const [queue, setQueue] = useState([]);
+  const [current, setCurrent] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [score, setScore] = useState(0);
+  const scoreRef = useRef(0);
+  const correctRef = useRef(0);
+  const sessionIdRef = useRef("");
+  const answersRef = useRef([]);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [round, setRound] = useState(0);
+  const [total] = useState(10);
+  const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
+  const [finished, setFinished] = useState(false);
+  const [wrongWords, setWrongWords] = useState([]);
+  const [opponentLeft, setOpponentLeft] = useState(false);
+
+  const gameStartTimeRef = useRef(Date.now());
+
+  useEffect(() => {
+    sessionIdRef.current = generateGameSessionId(user?.id || "anon", "context_vocab");
+    answersRef.current = [];
+    if (user) {
+      startGameSession({ userId: user.id, gameType: "context_vocab", sessionId: sessionIdRef.current, userName: user?.full_name || "", team: isTeamMode ? "team" : "solo", roomId });
+    }
+  }, [user?.id]);
+
+  // 팀전/개인전: 내 점수 Firebase 업데이트
+  useEffect(() => {
+    if ((!isTeamMode && !isSoloMode) || !roomId || !myId) return;
+    set(ref(db, `rooms/${roomId}/players/${myId}/score`), scoreRef.current);
+  }, [score]);
+
+  // 팀전: 상대방 나갔는지 감지
+  useEffect(() => {
+    if (!isTeamMode || !roomId) return;
+    const playersRef = ref(db, `rooms/${roomId}/players`);
+    onValue(playersRef, (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      if (Object.values(data).length < 2) setOpponentLeft(true);
+    });
+    return () => off(playersRef);
+  }, [roomId, myId]);
+
+  // 팀전: 나가기
+  const handleTeamLeave = async () => {
+    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    try { await remove(ref(db, `rooms/${roomId}/players/${myId}`)); } catch(e) { console.error(e); }
+    navigate(-1);
+  };
+
+  const loadNext = useCallback((q) => {
+    if (q.length === 0) { setFinished(true); return; }
+    const next = q[0];
+    setCurrent(next);
+    setSelected(null);
+    setTimeLeft(TIME_LIMIT);
+    setQueue(q.slice(1));
+  }, []);
+
+  useEffect(() => {
+    const data = getData(curriculumId);
+    const shuffled = [...data].sort(() => Math.random() - 0.5).slice(0, total);
+    setCurrent(shuffled[0]);
+    setQueue(shuffled.slice(1));
+    setRound(1);
+  }, []);
+
+  useEffect(() => {
+    if (!current || selected !== null || finished) return;
+    if (timeLeft <= 0) {
+      setSelected("__timeout__");
+      answersRef.current.push({
+        question_index: round - 1,
+        user_answer: "",
+        response_time_ms: TIME_LIMIT * 1000,
+        word: current?.answer || "",
+      });
+      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: "시간초과", explanation: current.ko }]);
+      setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
+      return;
+    }
+    const t = setTimeout(() => setTimeLeft(p => p - 1), 1000);
+    return () => clearTimeout(t);
+  }, [timeLeft, current, selected, finished]);
+
+  const handleSelect = (opt) => {
+    if (selected !== null) return;
+    setSelected(opt);
+    if (opt === current.answer) {
+      const newScore = score + 100 + timeLeft * 5;
+      scoreRef.current = newScore;
+      correctRef.current += 1;
+      setScore(newScore);
+      setCorrectCount(c => c + 1);
+    } else {
+      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: opt, explanation: current.ko }]);
+    }
+    answersRef.current.push({
+      question_index: round - 1,
+      user_answer: opt,
+      response_time_ms: (TIME_LIMIT - timeLeft) * 1000,
+      word: current?.answer || "",
+    });
+    setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
+  };
+
+  useEffect(() => {
+    if (!finished) return;
+    const totalTime = Math.round((Date.now() - gameStartTimeRef.current) / 1000);
+    if (user) {
+      saveGameResult({
+        userId: user.id, gameType: "context_vocab", score: scoreRef.current,
+        correctCount: correctRef.current, totalCount: total,
+        wrongWords, timeSpentSeconds: totalTime,
+        level: user?.level ? String(user.level) : "",
+        sessionId: sessionIdRef.current, answers: answersRef.current,
+      });
+    }
+    if ((isTeamMode || isSoloMode) && roomId && myId) {
+      set(ref(db, `rooms/${roomId}/players/${myId}/score`), scoreRef.current);
+      set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalTime);
+    }
+  }, [finished]);
+
+  if (finished) {
+    return (
+      <GameComplete
+        score={score} correct={correctCount} total={total}
+        wrongWords={wrongWords} gameType="context-vocab"
+        onRestart={() => window.location.reload()}
+      />
+    );
+  }
+
+  if (!current) return null;
+
+  const parts = current.sentence.split("___");
+
+  return (
+    <div className="min-h-screen bg-background">
+      {isTeamMode && opponentLeft && (
+        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
+          ⚠️ 상대방이 게임을 나갔습니다!
+        </div>
+      )}
+      <div className="max-w-md mx-auto px-4 py-8">
+        <div className="flex items-center justify-between mb-6">
+          {isTeamMode ? (
+            <button onClick={handleTeamLeave}
+              style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
+              ← 팀전 나가기
+            </button>
+          ) : (
+            <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">← 나가기</button>
+          )}
+          <span className="font-black text-primary">{round}/{total}</span>
+          <span className="font-black text-secondary">{score.toLocaleString()}점</span>
+        </div>
+        <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
+          <motion.div
+            className={`h-3 rounded-full ${timeLeft <= 4 ? "bg-red-500" : "bg-blue-500"}`}
+            animate={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }}
+            transition={{ duration: 0.3 }}
+          />
+        </div>
+        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 4 ? "text-red-500" : "text-muted-foreground"}`}>{timeLeft}초</p>
+        <AnimatePresence mode="wait">
+          <motion.div key={current.sentence} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
+            className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6">
+            <p className="text-xs font-bold text-muted-foreground mb-4 uppercase">빈칸에 알맞은 단어를 고르세요</p>
+            <p className="text-xl font-black text-primary leading-relaxed">
+              {parts[0]}
+              <span className={`inline-block min-w-16 border-b-4 mx-1 px-2 ${selected && selected === current.answer ? "border-green-500 text-green-600" : selected ? "border-red-300" : "border-primary"}`}>
+                {selected && selected !== "__timeout__" ? selected : "___"}
+              </span>
+              {parts[1]}
+            </p>
+            <p className="text-sm text-muted-foreground mt-3">{current.ko}</p>
+          </motion.div>
+        </AnimatePresence>
+        <div className="grid grid-cols-2 gap-3">
+          {current.options.map((opt) => {
+            const isCorrect = opt === current.answer;
+            const isSelected = selected === opt;
+            let cls = "bg-white border-2 border-border";
+            if (selected !== null) {
+              if (isCorrect) cls = "bg-green-50 border-2 border-green-400";
+              else if (isSelected) cls = "bg-red-50 border-2 border-red-400";
+            }
+            return (
+              <motion.button key={opt} whileTap={{ scale: 0.97 }} onClick={() => handleSelect(opt)}
+                className={`${cls} rounded-2xl p-4 text-center font-black text-primary text-sm transition-all`}>
+                {opt}
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

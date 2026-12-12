@@ -1,0 +1,173 @@
+import React, { useState, useCallback } from "react";
+import { useOutletContext, useNavigate } from "react-router-dom";
+import { LEVEL_TEST_QUESTIONS } from "../lib/gameData";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { motion, AnimatePresence } from "framer-motion";
+import { base44 } from "@/api/base44Client";
+import confetti from "canvas-confetti";
+
+const PARTS = ["part1", "part2", "part3", "part4", "part5"];
+const PART_NAMES = ["기초단어", "단어뜻", "빈칸채우기", "문장나열", "패턴변환"];
+const TOTAL = 50;
+
+function calculateTestLevel(correctByPart) {
+  const total = Object.values(correctByPart).reduce((a, b) => a + b, 0);
+  const pct = (total / TOTAL) * 100;
+  if (pct >= 90) return 10;
+  if (pct >= 80) return 8;
+  if (pct >= 70) return 7;
+  if (pct >= 60) return 6;
+  if (pct >= 50) return 5;
+  if (pct >= 40) return 4;
+  if (pct >= 30) return 3;
+  if (pct >= 20) return 2;
+  return 1;
+}
+
+export default function LevelTest() {
+  const { user, setUser } = useOutletContext();
+  const navigate = useNavigate();
+  const [partIdx, setPartIdx] = useState(0);
+  const [qIdx, setQIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [correctByPart, setCorrectByPart] = useState({ part1: 0, part2: 0, part3: 0, part4: 0, part5: 0 });
+  const [showResult, setShowResult] = useState(false);
+  const [resultLevel, setResultLevel] = useState(1);
+
+  const globalIdx = partIdx * 10 + qIdx + 1;
+  const currentPart = PARTS[partIdx];
+  const questions = LEVEL_TEST_QUESTIONS[currentPart];
+  const q = questions?.[qIdx];
+
+  const handleSelect = (option) => {
+    if (selected) return;
+    setSelected(option);
+    const isCorrect = option === q.answer;
+    if (isCorrect) {
+      setCorrectByPart(prev => ({ ...prev, [currentPart]: prev[currentPart] + 1 }));
+    }
+
+    setTimeout(() => {
+      if (qIdx + 1 >= 10) {
+        if (partIdx + 1 >= 5) {
+          finishTest();
+        } else {
+          setPartIdx(p => p + 1);
+          setQIdx(0);
+        }
+      } else {
+        setQIdx(qi => qi + 1);
+      }
+      setSelected(null);
+    }, 600);
+  };
+
+  const finishTest = async () => {
+    const level = calculateTestLevel(correctByPart);
+    setResultLevel(level);
+    setShowResult(true);
+    confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+
+    if (user) {
+      // 1. UserProfile.level 저장 (영고클릭 실제 레벨 source)
+      const profiles = await base44.entities.UserProfile.filter({ user_id: user.id });
+      if (profiles.length > 0) {
+        await base44.entities.UserProfile.update(profiles[0].id, { level });
+      }
+      // 2. 기존 auth User 완료 상태 저장 (유지)
+      const toeic = Math.min(990, Math.round(level * 99));
+      await base44.auth.updateMe({
+        level,
+        level_test_completed: true,
+        onboarding_completed: true,
+        toeic_estimated: toeic,
+        toeic_lc: Math.round(toeic * 0.5),
+        toeic_rc: Math.round(toeic * 0.5),
+        accuracy_word: (correctByPart.part1 / 10) * 100,
+        accuracy_sentence: (correctByPart.part4 / 10) * 100,
+        accuracy_pattern: (correctByPart.part5 / 10) * 100,
+      });
+      const updatedUser = await base44.auth.me();
+      setUser(updatedUser);
+    }
+  };
+
+  if (showResult) {
+    const totalCorrect = Object.values(correctByPart).reduce((a, b) => a + b, 0);
+    const strengths = [];
+    const weaknesses = [];
+    PARTS.forEach((p, i) => {
+      if (correctByPart[p] >= 7) strengths.push(PART_NAMES[i]);
+      else if (correctByPart[p] <= 4) weaknesses.push(PART_NAMES[i]);
+    });
+
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16 text-center">
+        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl p-10 shadow-lg border border-border">
+          <h2 className="text-2xl font-black text-primary mb-6">레벨테스트 결과</h2>
+          <div className="w-32 h-32 mx-auto rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center mb-6">
+            <span className="text-4xl font-black text-white">Lv.{resultLevel}</span>
+          </div>
+          <p className="text-lg text-muted-foreground mb-2">{totalCorrect}/50 정답</p>
+          <div className="bg-muted rounded-2xl p-5 mb-6 text-left">
+            <p className="text-sm font-bold text-primary mb-1">토익 예상점수</p>
+            <p className="text-3xl font-black text-secondary">{Math.min(990, resultLevel * 99)}점</p>
+          </div>
+          {strengths.length > 0 && (
+            <div className="bg-green-50 rounded-xl p-4 mb-3 text-left">
+              <p className="text-sm font-bold text-green-700 mb-1">💪 강점</p>
+              <p className="text-sm text-green-600">{strengths.join(", ")}</p>
+            </div>
+          )}
+          {weaknesses.length > 0 && (
+            <div className="bg-red-50 rounded-xl p-4 mb-6 text-left">
+              <p className="text-sm font-bold text-red-600 mb-1">📌 약점</p>
+              <p className="text-sm text-red-500">{weaknesses.join(", ")}</p>
+            </div>
+          )}
+          <Button onClick={() => navigate("/games")} size="lg" className="w-full rounded-2xl bg-secondary hover:bg-secondary/90 text-white text-lg py-6 font-bold">
+            학습 시작하기 🚀
+          </Button>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-lg mx-auto px-4 py-10">
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-sm font-bold text-primary">파트 {partIdx + 1}: {PART_NAMES[partIdx]}</span>
+          <span className="text-sm text-muted-foreground">{globalIdx}/{TOTAL}</span>
+        </div>
+        <Progress value={(globalIdx / TOTAL) * 100} className="h-3" />
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div key={globalIdx} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }}>
+          <div className="bg-white rounded-2xl p-8 border border-border shadow-sm mb-6">
+            <p className="text-sm text-muted-foreground mb-3">문제 {qIdx + 1}/10</p>
+            <p className="text-xl font-bold text-primary">{q?.question}</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3">
+            {q?.options.map(opt => {
+              let cls = "bg-white border-2 border-border hover:border-secondary text-primary text-left";
+              if (selected) {
+                if (opt === q.answer) cls = "bg-green-50 border-2 border-green-500 text-green-700 text-left";
+                else if (opt === selected) cls = "bg-red-50 border-2 border-red-400 text-red-600 text-left";
+              }
+              return (
+                <button key={opt} onClick={() => handleSelect(opt)} disabled={!!selected}
+                  className={`${cls} rounded-2xl p-5 font-semibold transition-all`}
+                >
+                  {opt}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}

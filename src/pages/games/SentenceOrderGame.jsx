@@ -1,0 +1,412 @@
+import React, { useState, useCallback, useRef, useEffect } from "react";
+import { useOutletContext, useSearchParams } from "react-router-dom";
+import { SENTENCES, shuffleArray } from "../../lib/gameData";
+import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
+import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
+import NoContentMessage from "../../components/games/NoContentMessage";
+import GameHeader from "../../components/games/GameHeader";
+import GameComplete from "../../components/games/GameComplete";
+import { Button } from "@/components/ui/button";
+import { RotateCcw, Check } from "lucide-react";
+import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
+import { ref, set } from "firebase/database";
+import { db } from "@/lib/firebase";
+
+const TOTAL = 8;
+const EXAM_TIME_LIMIT = 30;
+
+export default function SentenceOrderGame() {
+  const { user } = useOutletContext();
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get('mode') || 'study';
+  const isExamMode = mode === 'exam';
+  const isTeamMode = mode === 'team';
+  const isSoloMode = mode === 'solo';
+  const roomId = searchParams.get("room") || "";
+  const myId = user?.id || "";
+  const category = searchParams.get("category") || "english";
+  const grade = searchParams.get("grade") || "";
+  const gameStartTimeRef = useRef(Date.now());
+  const sessionIdRef = useRef("");
+  const answersRef = useRef([]);
+
+  // ✅ 모든 게임 상태를 하나의 객체로 관리
+  const [noContent, setNoContent] = useState(false);
+  const [gameState, setGameState] = useState({
+    questions: [],
+    current: 0,
+    available: [],
+    placed: [],
+    score: 0,
+    correct: 0,
+    incorrect: 0,
+    feedback: null, // null | "correct" | "wrong"
+    isComplete: false,
+    timer: EXAM_TIME_LIMIT,
+    wrongWords: [],
+    processing: false,
+  });
+
+  const timerRef = useRef(null);
+  const nextTimerRef = useRef(null);
+
+  // 문제 초기화
+  const initQuestion = (questions, idx) => {
+    const q = questions[idx];
+    if (!q) return {};
+    return {
+      available: shuffleArray(q.words.map((w, i) => ({ word: w, id: `${idx}_${i}` }))),
+      placed: [],
+      feedback: null,
+      processing: false,
+      timer: EXAM_TIME_LIMIT,
+    };
+  };
+
+  // 게임 시작
+  const startGame = useCallback(async () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+
+    const level = user?.level || 1;
+    const dbContents = await loadGameContent({
+      gameType: "sentence-order",
+      userLevel: level,
+      category, grade,
+      minCount: TOTAL,
+    });
+    if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
+    let questions;
+    if (dbContents) {
+      questions = dbContents.slice(0, TOTAL).map(c => ({
+        question_id: c.question_id || "",
+        level: dbLevelToGameLevel(c.level),
+        words: (c.answer || "").split(" ").filter(w => w),
+        ko: c.question || "",
+      }));
+    } else {
+      const pool = SENTENCES.filter(s => s.level <= Math.min(level, 4));
+      questions = shuffleArray(pool).slice(0, TOTAL);
+    }
+
+    setGameState({
+      questions,
+      current: 0,
+      ...initQuestion(questions, 0),
+      score: 0,
+      correct: 0,
+      incorrect: 0,
+      isComplete: false,
+      wrongWords: [],
+    });
+  }, [user?.level, category, grade]);
+
+  useEffect(() => { startGame(); }, [startGame]);
+
+  useEffect(() => {
+    sessionIdRef.current = generateGameSessionId(user?.id || "anon", "sentence_order");
+    answersRef.current = [];
+    if (user) {
+      startGameSession({ userId: user.id, gameType: "sentence_order", sessionId: sessionIdRef.current, userName: user?.full_name || "", team: isTeamMode ? "team" : "solo", roomId });
+    }
+  }, [user?.id]);
+
+  // 타이머
+  useEffect(() => {
+    if (!isExamMode) return;
+    if (gameState.isComplete) return;
+    if (!gameState.questions.length) return;
+
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    timerRef.current = setInterval(() => {
+      setGameState(prev => {
+        if (prev.processing || prev.feedback) return prev;
+        if (prev.timer <= 1) {
+          clearInterval(timerRef.current);
+          // 시간초과 처리
+          const curQ = prev.questions[prev.current];
+          const newWrong = curQ ? [{
+            word: curQ.words.join(" "),
+            ko: curQ.ko,
+            emoji: "📋",
+            userAnswer: "시간초과",
+            correct: curQ.words.join(" "),
+            explanation: `정답: ${curQ.words.join(" ")}`,
+            example: curQ.ko
+          }] : [];
+
+          const updatedWrongWords = [...prev.wrongWords, ...newWrong];
+
+          // 다음 문제로
+          if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+          nextTimerRef.current = setTimeout(() => {
+            setGameState(g => {
+              const nextIdx = g.current + 1;
+              if (nextIdx >= g.questions.length) {
+                return { ...g, isComplete: true };
+              }
+              return {
+                ...g,
+                current: nextIdx,
+                ...initQuestion(g.questions, nextIdx),
+              };
+            });
+          }, 1000);
+
+          return {
+            ...prev,
+            timer: 0,
+            feedback: "wrong",
+            incorrect: prev.incorrect + 1,
+            wrongWords: updatedWrongWords,
+            processing: true,
+          };
+        }
+        return { ...prev, timer: prev.timer - 1 };
+      });
+    }, 1000);
+
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [gameState.current, gameState.isComplete, gameState.questions.length, isExamMode]);
+
+  const addWord = (item) => {
+    if (gameState.processing || gameState.feedback) return;
+    setGameState(prev => ({
+      ...prev,
+      placed: [...prev.placed, item],
+      available: prev.available.filter(x => x.id !== item.id),
+    }));
+  };
+
+  const removeWord = (item) => {
+    if (gameState.processing || gameState.feedback) return;
+    setGameState(prev => ({
+      ...prev,
+      available: [...prev.available, item],
+      placed: prev.placed.filter(x => x.id !== item.id),
+    }));
+  };
+
+  const resetCurrent = () => {
+    if (gameState.processing || gameState.feedback) return;
+    const q = gameState.questions[gameState.current];
+    if (!q) return;
+    setGameState(prev => ({
+      ...prev,
+      ...initQuestion(prev.questions, prev.current),
+    }));
+  };
+
+  const checkAnswer = () => {
+    if (gameState.processing) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    const q = gameState.questions[gameState.current];
+    if (!q) return;
+
+    const answer = gameState.placed.map(p => p.word).join(" ");
+    const correctAnswer = q.words.join(" ");
+    const isCorrect = answer === correctAnswer;
+    answersRef.current.push({
+      question_id: q.question_id || "",
+      question_index: gameState.current,
+      user_answer: answer,
+      response_time_ms: 0,
+      word: correctAnswer,
+    });
+
+    const newWrongWords = isCorrect ? gameState.wrongWords : [
+      ...gameState.wrongWords,
+      {
+        word: correctAnswer,
+        ko: q.ko,
+        emoji: "📋",
+        userAnswer: answer,
+        correct: correctAnswer,
+        explanation: `정답: ${correctAnswer}`,
+        example: q.ko
+      }
+    ];
+
+    setGameState(prev => ({
+      ...prev,
+      feedback: isCorrect ? "correct" : "wrong",
+      score: isCorrect ? prev.score + 150 : prev.score,
+      correct: isCorrect ? prev.correct + 1 : prev.correct,
+      incorrect: isCorrect ? prev.incorrect : prev.incorrect + 1,
+      wrongWords: newWrongWords,
+      processing: true,
+    }));
+
+    // ✅ 핵심: setTimeout에서 state 직접 안쓰고 함수형 업데이트 사용
+    if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+    nextTimerRef.current = setTimeout(() => {
+      setGameState(prev => {
+        const nextIdx = prev.current + 1;
+        if (nextIdx >= prev.questions.length) {
+          // Firebase 저장 (팀전/개인전)
+          if ((isTeamMode || isSoloMode) && roomId && myId) {
+            const totalSeconds = Math.round((Date.now() - gameStartTimeRef.current) / 1000);
+            const finalScore = prev.score + (isCorrect ? 150 : 0);
+            set(ref(db, `rooms/${roomId}/players/${myId}/score`), finalScore);
+            set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalSeconds);
+          }
+          // 점수 저장
+          if (user) {
+            const finalScore = prev.score + (isCorrect ? 150 : 0);
+            const finalCorrect = prev.correct + (isCorrect ? 1 : 0);
+            saveGameResult({
+              userId: user.id, gameType: "sentence_order",
+              score: finalScore, correctCount: finalCorrect, totalCount: TOTAL,
+              wrongWords: prev.wrongWords, timeSpentSeconds: 0,
+              isExam: isExamMode, sessionId: sessionIdRef.current,
+              answers: answersRef.current,
+            }).catch(console.error);
+          }
+          return { ...prev, isComplete: true };
+        }
+        return {
+          ...prev,
+          current: nextIdx,
+          ...initQuestion(prev.questions, nextIdx),
+        };
+      });
+    }, isCorrect ? 1000 : 1500);
+  };
+
+  const restart = () => { startGame(); };
+
+  // 완료 화면
+  if (noContent) return <NoContentMessage gameName="문장 순서 맞추기" />;
+
+  if (gameState.isComplete) {
+    return (
+      <GameComplete
+        score={gameState.score}
+        correct={gameState.correct}
+        total={gameState.questions.length}
+        wrongWords={gameState.wrongWords}
+        gameType="sentence_order"
+        onRestart={restart}
+      />
+    );
+  }
+
+  // 로딩
+  if (!gameState.questions.length) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-gray-400">로딩중...</div>
+      </div>
+    );
+  }
+
+  const q = gameState.questions[gameState.current];
+  if (!q) return null;
+
+  return (
+    <div>
+      <GameHeader
+        title="문장 나열"
+        emoji="📋"
+        score={gameState.score}
+        combo={0}
+        current={gameState.current + 1}
+        total={gameState.questions.length}
+        correctCount={gameState.correct}
+        incorrectCount={gameState.incorrect}
+        timer={isExamMode ? gameState.timer : undefined}
+        isExamMode={isExamMode}
+      />
+
+      <div className="max-w-lg mx-auto px-4 py-10">
+        <div key={`q-${gameState.current}`} className="text-center">
+
+          {/* 한국어 문장 */}
+          <div className="bg-white rounded-2xl p-6 border border-gray-200 mb-6 shadow-sm">
+            <p className="text-sm text-gray-400 mb-1">이 문장을 만들어보세요</p>
+            <p className="text-lg font-bold text-blue-900">{q.ko}</p>
+          </div>
+
+          {/* 배열 영역 */}
+          <div className={`min-h-[60px] flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 p-4 mb-4 transition-all ${
+            gameState.feedback === "correct" ? "border-green-500 bg-green-50" :
+            gameState.feedback === "wrong" ? "border-red-400 bg-red-50" :
+            "border-gray-200 bg-gray-50"
+          }`}>
+            {gameState.placed.map(item => (
+              <button
+                key={item.id}
+                onClick={() => removeWord(item)}
+                className={`px-4 py-2 rounded-xl font-semibold text-sm transition-colors ${
+                  gameState.feedback === "correct" ? "bg-green-500 text-white" :
+                  gameState.feedback === "wrong" ? "bg-red-400 text-white" :
+                  "bg-blue-900 text-white hover:bg-blue-800"
+                }`}
+              >
+                {item.word}
+              </button>
+            ))}
+            {gameState.placed.length === 0 && (
+              <span className="text-gray-400 text-sm">단어를 클릭하여 배열하세요</span>
+            )}
+          </div>
+
+          {/* 피드백 */}
+          {gameState.feedback === "correct" && (
+            <div className="text-green-600 font-bold text-lg mb-4">
+              ✅ 정답! 훌륭해요!
+            </div>
+          )}
+          {gameState.feedback === "wrong" && (
+            <div className="text-red-500 font-bold text-sm mb-4">
+              ❌ 정답: <span className="text-blue-900 font-black">{q.words.join(" ")}</span>
+            </div>
+          )}
+
+          {/* 단어 블록 */}
+          <div className="flex flex-wrap justify-center gap-2 mb-8">
+            {gameState.available.map(item => (
+              <button
+                key={item.id}
+                onClick={() => addWord(item)}
+                disabled={!!gameState.feedback || gameState.processing}
+                className={`px-5 py-3 rounded-xl border-2 font-semibold transition-colors ${
+                  gameState.feedback || gameState.processing
+                    ? "bg-gray-100 border-gray-200 text-gray-300 cursor-not-allowed"
+                    : "bg-white border-gray-200 hover:border-blue-400 text-blue-900 cursor-pointer"
+                }`}
+              >
+                {item.word}
+              </button>
+            ))}
+          </div>
+
+          {/* 버튼 */}
+          <div className="flex gap-3 justify-center">
+            <Button
+              variant="outline"
+              onClick={resetCurrent}
+              disabled={!!gameState.feedback || gameState.processing}
+              className="rounded-xl"
+            >
+              <RotateCcw className="w-4 h-4 mr-1" /> 초기화
+            </Button>
+            <Button
+              onClick={checkAnswer}
+              disabled={
+                gameState.placed.length !== q.words.length ||
+                !!gameState.feedback ||
+                gameState.processing
+              }
+              className="rounded-xl bg-green-500 hover:bg-green-600 text-white"
+            >
+              <Check className="w-4 h-4 mr-1" /> 확인
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

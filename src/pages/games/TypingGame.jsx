@@ -1,0 +1,392 @@
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
+import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import GameHeader from "../../components/games/GameHeader";
+import GameComplete from "../../components/games/GameComplete";
+import { motion, AnimatePresence } from "framer-motion";
+import { Input } from "@/components/ui/input";
+import { saveGameResult } from "../../lib/saveGameResult";
+import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
+import NoContentMessage from "../../components/games/NoContentMessage";
+import { base44 } from "@/api/base44Client";
+import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
+import { loadTextbookGameContent } from "../../lib/textbookLoader";
+import { ref, set, remove, onValue, off } from "firebase/database";
+import { db } from "@/lib/firebase";
+
+const TOTAL           = 10;
+const EXAM_TIME_LIMIT = 15;
+
+const EMOJI_MAP = {
+  apple:"🍎", banana:"🍌", orange:"🍊", food:"🍽️", milk:"🥛", water:"💧",
+  bread:"🍞", rice:"🍚", egg:"🥚", cake:"🎂", pizza:"🍕", fish:"🐟",
+  cat:"🐱", dog:"🐶", bird:"🐦", rabbit:"🐰", tiger:"🐯", lion:"🦁",
+  flower:"🌸", tree:"🌳", sun:"☀️", moon:"🌙", star:"⭐", rain:"🌧️",
+  snow:"❄️", house:"🏠", book:"📚", pencil:"✏️", phone:"📱", car:"🚗",
+  bus:"🚌", train:"🚆", bike:"🚲", school:"🏫", music:"🎵", love:"❤️",
+  happy:"😊", sad:"😢", family:"👨‍👩‍👧‍👦", mother:"👩", father:"👨",
+  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🪞",
+  door:"🚪", window:"🪟", bag:"👜", eat:"🍴",
+  drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴", read:"📖", write:"✍️",
+  time:"⏰", morning:"🌅", night:"🌃", today:"📅", money:"💰",
+};
+
+function getEmoji(word) {
+  if (!word) return "📚";
+  const lower = word.toLowerCase().trim();
+  if (EMOJI_MAP[lower]) return EMOJI_MAP[lower];
+  const defaults = ["📚","🎯","✨","🌟","💡","🎪","🎨","🎭"];
+  return defaults[lower.charCodeAt(0) % defaults.length];
+}
+
+async function loadQuestions(userId, userLevel, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel) {
+  if (textbookId) {
+    const tbContents = await loadTextbookGameContent('typing', textbookId, tbLevel, TOTAL);
+    if (tbContents.length === 0) return null;
+    return tbContents.map(c => ({
+      en: c.answer, ko: c.question, emoji: getEmoji(c.answer),
+      hint: c.hint || "", example: c.example || "",
+      example_translation: c.example_translation || "",
+      korean_pronunciation: c.korean_pronunciation || "",
+      fromDB: true, id: 'tb-' + (c.id || ''),
+    }));
+  }
+  if (testPrivateMode) {
+    const privateContents = await loadPrivateGameContent('typing', 10, null, testLevel);
+    if (privateContents.length === 0) return null;
+    return privateContents.map(c => ({
+      en: c.answer, ko: c.question, emoji: getEmoji(c.answer),
+      hint: c.hint || "", example: c.example || "",
+      example_translation: c.example_translation || "",
+      korean_pronunciation: c.korean_pronunciation || "",
+      fromDB: true, id: 'private-' + (c.id || ''),
+    }));
+  }
+  if (testDataMode) {
+    const drafts = await loadTestDrafts('typing', 10, null, testLevel);
+    if (drafts.length === 0) return null;
+    return drafts.map(d => ({
+      en: d.answer, ko: d.question, emoji: getEmoji(d.answer),
+      hint: d.hint || "", example: d.example || "",
+      example_translation: d.example_translation || "",
+      korean_pronunciation: d.korean_pronunciation || "",
+      fromDB: true, id: 'test-' + (d.id || ''),
+    }));
+  }
+  try {
+    const levelMap = {
+      1: "beginner", 2: "beginner", 3: "beginner",
+      4: "intermediate", 5: "intermediate", 6: "intermediate",
+      7: "advanced", 8: "advanced", 9: "advanced", 10: "advanced",
+    };
+    const dbLevel = levelMap[userLevel] || "beginner";
+    const query = { game_type: "typing", level: dbLevel, is_active: true };
+    if (category === "school" && grade) query.grade = grade;
+    else query.category = category || "english";
+    const dbContents = await base44.entities.GameContent.filter(query);
+    if (dbContents.length >= TOTAL) {
+      const recentResults = await base44.entities.LearningResult.filter({ user_id: userId, game_type: "typing" }, "-played_at", 50);
+      const recentAnswers = new Set();
+      recentResults.forEach(r => (r.wrong_words || []).forEach(w => recentAnswers.add(w)));
+      const unseen = dbContents.filter(c => !recentAnswers.has(c.answer));
+      const pool   = unseen.length >= TOTAL ? unseen : dbContents;
+      const picked = shuffleArray(pool).slice(0, TOTAL);
+      return picked.map(c => ({
+        en: c.answer, ko: c.question, emoji: getEmoji(c.answer),
+        hint: c.hint || "", example: c.example || "",
+        example_translation: c.example_translation || "",
+        korean_pronunciation: c.korean_pronunciation || "",
+        fromDB: true, id: c.id,
+      }));
+    }
+  } catch (e) {
+    console.warn("DB 문제 로드 실패, 기존 데이터 사용:", e);
+  }
+  if (isPdfOnlyMode()) return null;
+  return shuffleArray(getWordsForLevel(userLevel || 1)).slice(0, TOTAL);
+}
+
+export default function TypingGame() {
+  const { user }       = useOutletContext();
+  const [searchParams] = useSearchParams();
+  const navigate       = useNavigate();
+  const mode           = searchParams.get("mode")       || "study";
+  const isTeamMode     = mode === "team";
+  const isSoloMode     = mode === "solo";
+  const roomId         = searchParams.get("room")       || "";
+  const myTeam         = searchParams.get("team")       || "A";
+  const category       = searchParams.get("category")   || "english";
+  const grade          = searchParams.get("grade")      || "";
+  const isExamMode     = mode === "exam";
+  const myId           = user?.id || "";
+  const isAdmin        = user?.role === 'admin';
+  const testDataMode   = isAdmin && searchParams.get('test_data') === '1';
+  const testPrivateMode = isAdmin && searchParams.get('test_private') === '1';
+  const testLevel       = isAdmin ? (parseInt(searchParams.get('test_level')) || null) : null;
+  const textbookId       = searchParams.get('textbook') || '';
+  const tbLevel          = textbookId ? (parseInt(searchParams.get('tb_level')) || null) : null;
+  const isTextbookMode   = !!textbookId;
+  const isTestMode      = testDataMode || testPrivateMode;
+
+  const [questions,  setQuestions]  = useState([]);
+  const [loading,    setLoading]    = useState(true);
+  const [current,    setCurrent]    = useState(0);
+  const [input,      setInput]      = useState("");
+  const [score,      setScore]      = useState(0);
+  const scoreRef                     = useRef(0);
+  const [correct,    setCorrect]    = useState(0);
+  const correctRef                   = useRef(0);
+  const [incorrect,  setIncorrect]  = useState(0);
+  const [combo,      setCombo]      = useState(0);
+  const [feedback,   setFeedback]   = useState(null);
+  const [isComplete, setIsComplete] = useState(false);
+  const [timer,      setTimer]      = useState(EXAM_TIME_LIMIT);
+  const [wrongWords, setWrongWords] = useState([]);
+  const [noContent, setNoContent] = useState(false);
+  const [opponentLeft, setOpponentLeft] = useState(false);
+  const responseTimesRef             = useRef([]);
+  const wrongWordsRef                = useRef([]);
+  const inputRef                     = useRef(null);
+  const timerRef                     = useRef(null);
+  const questionStartTime            = useRef(Date.now());
+  const gameStartTime                = useRef(Date.now());
+  const savedRef                     = useRef(false);
+
+  // 팀전/개인전: 내 점수 Firebase에 실시간 업데이트
+  useEffect(() => {
+    if (isTestMode) return;
+    if ((!isTeamMode && !isSoloMode) || !roomId || !myId) return;
+    set(ref(db, `rooms/${roomId}/players/${myId}/score`), scoreRef.current);
+  }, [score, isTestMode]);
+
+  // 팀전: 상대방 나갔는지 감지
+  useEffect(() => {
+    if (!isTeamMode || !roomId) return;
+    const playersRef = ref(db, `rooms/${roomId}/players`);
+    onValue(playersRef, (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      const players = Object.values(data);
+      const opponent = players.find(p => p.user_id !== myId);
+      if (!opponent && players.length < 2) {
+        setOpponentLeft(true);
+      }
+    });
+    return () => off(playersRef);
+  }, [roomId, myId]);
+
+  // 팀전: 나가기
+  const handleTeamLeave = async () => {
+    if (!window.confirm("게임을 나가면 상대방에게 알림이 갑니다. 나가시겠어요?")) return;
+    try {
+      await remove(ref(db, `rooms/${roomId}/players/${myId}`));
+    } catch(e) { console.error(e); }
+    navigate(-1);
+  };
+
+  const generate = useCallback(async () => {
+    setLoading(true);
+    setNoContent(false);
+    const words = await loadQuestions(user?.id, user?.level || 1, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel);
+    if (!words) { setNoContent(true); setLoading(false); return; }
+    setQuestions(words);
+    setCurrent(0); setScore(0); setCorrect(0); setIncorrect(0); setCombo(0);
+    setInput(""); setFeedback(null); setIsComplete(false);
+    setTimer(EXAM_TIME_LIMIT); setWrongWords([]);
+    scoreRef.current = 0; correctRef.current = 0;
+    responseTimesRef.current = []; wrongWordsRef.current = [];
+    savedRef.current = false; gameStartTime.current = Date.now();
+    setLoading(false);
+  }, [user?.id, user?.level, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel]);
+
+  useEffect(() => { generate(); }, [generate]);
+  useEffect(() => {
+    if (!loading) {
+      const t = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(t);
+    }
+  }, [current, loading]);
+
+  useEffect(() => {
+    if (!isExamMode || isComplete || questions.length === 0 || loading) return;
+    setTimer(EXAM_TIME_LIMIT);
+    questionStartTime.current = Date.now();
+    timerRef.current = setInterval(() => {
+      setTimer(prev => {
+        if (prev <= 1) { handleTimeUp(); return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [current, isExamMode, isComplete, loading]);
+
+  const saveResult = useCallback(() => {
+    if (savedRef.current || !user) return;
+    if (isTestMode) return;
+    savedRef.current = true;
+    const times        = responseTimesRef.current;
+    const totalSeconds = Math.round((Date.now() - gameStartTime.current) / 1000);
+    const avgRT        = times.length > 0 ? Math.round(times.reduce((s,t)=>s+t,0)/times.length) : 0;
+    saveGameResult({
+      userId: user.id, gameType: "typing", score: scoreRef.current,
+      correctCount: correctRef.current, totalCount: TOTAL,
+      wrongWords: wrongWordsRef.current.map(w => w.word),
+      timeSpentSeconds: totalSeconds, isExam: isExamMode,
+      level: String(user?.level || 1), avgResponseTime: avgRT,
+    });
+  }, [user, isExamMode, isTestMode]);
+
+  const saveFirebaseResult = useCallback(() => {
+    if (isTestMode) return;
+    if ((!isTeamMode && !isSoloMode) || !roomId || !myId) return;
+    const totalSeconds = Math.round((Date.now() - gameStartTime.current) / 1000);
+    set(ref(db, `rooms/${roomId}/players/${myId}/score`), scoreRef.current);
+    set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalSeconds);
+  }, [isTeamMode, isSoloMode, roomId, myId, isTestMode]);
+
+  const goNext = useCallback((nextIdx) => {
+    if (nextIdx >= TOTAL) { setIsComplete(true); saveResult(); saveFirebaseResult(); }
+    else { setCurrent(nextIdx); setInput(""); setFeedback(null); }
+  }, [saveResult, saveFirebaseResult]);
+
+  const handleTimeUp = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    setCombo(0); setIncorrect(ic => ic + 1);
+    responseTimesRef.current = [...responseTimesRef.current, EXAM_TIME_LIMIT];
+    setFeedback("wrong");
+    setTimeout(() => goNext(current + 1), 1200);
+  }, [current, goNext]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (feedback || !questions[current]) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    const responseTime = (Date.now() - questionStartTime.current) / 1000;
+    responseTimesRef.current = [...responseTimesRef.current, responseTime];
+    const q         = questions[current];
+    const isCorrect = input.trim().toLowerCase() === q.en.toLowerCase();
+    setFeedback(isCorrect ? "correct" : "wrong");
+    if (isCorrect) {
+      const bonus = combo >= 2 ? 50 : 0;
+      scoreRef.current   += 100 + bonus;
+      correctRef.current += 1;
+      setScore(scoreRef.current);
+      setCorrect(correctRef.current);
+      setCombo(c => c + 1);
+    } else {
+      setCombo(0); setIncorrect(ic => ic + 1);
+      const newWrong = {
+        word: q.en, ko: q.ko, emoji: q.emoji || "📚", userAnswer: input, correct: q.en,
+        explanation: q.explanation || `${q.en}은/는 ${q.ko}이라는 뜻입니다.`,
+        example: q.example || `I like ${q.en}.`,
+      };
+      wrongWordsRef.current = [...wrongWordsRef.current, newWrong];
+      setWrongWords([...wrongWordsRef.current]);
+    }
+    setTimeout(() => goNext(current + 1), isCorrect ? 1200 : 1500);
+  };
+
+  const restart = () => { generate(); };
+
+  const restartWrongOnly = () => {
+    if (wrongWordsRef.current.length === 0) return;
+    const ww = wrongWordsRef.current.map(w => ({
+      en: w.word, ko: w.ko, emoji: w.emoji || "📚",
+      explanation: w.explanation, example: w.example,
+    }));
+    setQuestions(ww);
+    setCurrent(0); setScore(0); setCorrect(0); setIncorrect(0); setCombo(0);
+    setInput(""); setFeedback(null); setIsComplete(false); setTimer(EXAM_TIME_LIMIT);
+    setWrongWords([]);
+    wrongWordsRef.current = []; responseTimesRef.current = [];
+    savedRef.current = false; scoreRef.current = 0; correctRef.current = 0;
+    gameStartTime.current = Date.now();
+  };
+
+  if (noContent) return <NoContentMessage gameName="타이핑 연습" levelInfo={(testLevel || tbLevel) ? `Lv.${testLevel || tbLevel} 레벨에 사용 가능한 타이핑 문제가 없습니다.` : (isTextbookMode ? "선택한 교재·레벨에 사용 가능한 타이핑 문제가 없습니다." : undefined)} />;
+
+  if (loading) return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="text-center">
+        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        <p className="text-muted-foreground text-sm">문제를 불러오는 중...</p>
+      </div>
+    </div>
+  );
+
+  if (isComplete) return (
+    <GameComplete
+      score={scoreRef.current} correct={correctRef.current} total={TOTAL}
+      wrongWords={wrongWords} gameType="typing"
+      onRestart={restart} onRestartWrongOnly={restartWrongOnly}
+    />
+  );
+  if (!questions.length) return null;
+
+  const q = questions[current];
+  return (
+    <div>
+      {/* 팀전: 상대방 나감 알림 */}
+      {isTeamMode && opponentLeft && (
+        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
+          ⚠️ 상대방이 게임을 나갔습니다!
+        </div>
+      )}
+
+      <GameHeader
+        title="타이핑 연습" emoji="⌨️" score={score} combo={combo}
+        current={current + 1} total={TOTAL}
+        correctCount={correct} incorrectCount={incorrect}
+        timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+        teamMode={isTeamMode}
+      />
+
+      {/* 팀전 나가기 버튼 */}
+      {isTeamMode && (
+        <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
+          <button
+            onClick={handleTeamLeave}
+            style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+          >
+            ← 팀전 나가기
+          </button>
+        </div>
+      )}
+
+      <div className="max-w-lg mx-auto px-4 py-10">
+        <AnimatePresence mode="wait">
+          <motion.div key={current} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
+            <div className="text-8xl mb-3">{q.emoji || getEmoji(q.en)}</div>
+            <p className="text-2xl font-bold text-primary mb-8">{q.ko}</p>
+            {q.korean_pronunciation && (
+              <p className="text-lg text-primary/60 font-semibold mb-6">🔊 {q.korean_pronunciation}</p>
+            )}
+            {q.hint && (
+              <p className="text-sm text-muted-foreground mb-4">💡 힌트: {q.hint}</p>
+            )}
+            <form onSubmit={handleSubmit}>
+              <Input
+                ref={inputRef}
+                value={input}
+                onChange={e => setInput(e.target.value)}
+                placeholder="영어 단어를 입력하세요..."
+                className={`text-center text-xl rounded-2xl py-6 font-bold ${
+                  feedback === "correct" ? "border-green-500 bg-green-50 text-green-700" :
+                  feedback === "wrong"   ? "border-red-400 bg-red-50 text-red-600" : ""
+                }`}
+                disabled={!!feedback}
+              />
+            </form>
+            {feedback === "wrong" && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
+                <p className="text-red-500 font-bold">정답: {q.en}</p>
+                {q.example && <p className="text-sm text-muted-foreground mt-1">예문: {q.example}</p>}
+              </motion.div>
+            )}
+            <p className="mt-6 text-sm text-muted-foreground">Enter 키를 눌러 제출하세요</p>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

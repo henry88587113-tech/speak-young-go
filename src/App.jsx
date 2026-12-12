@@ -1,0 +1,210 @@
+import { Toaster } from "@/components/ui/toaster"
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClientInstance } from '@/lib/query-client'
+import { HashRouter as Router, Route, Routes, useNavigate, useLocation } from 'react-router-dom';
+import PageNotFound from './lib/PageNotFound';
+import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import { useEffect, useState, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import RoleGuard from './components/RoleGuard';
+import StandaloneDock from './components/system/StandaloneDock';
+
+import AppLayout from './components/layout/AppLayout';
+import Landing from './pages/Landing';
+import GameHub from './pages/GameHub';
+import LevelTest from './pages/LevelTest';
+import ImageClickGame from './pages/games/ImageClickGame';
+import CardFlipGame from './pages/games/CardFlipGame';
+import TypingGame from './pages/games/TypingGame';
+import SpellingGame from './pages/games/SpellingGame';
+import FillBlankGame from './pages/games/FillBlankGame';
+import SentenceOrderGame from './pages/games/SentenceOrderGame';
+import PatternGame from './pages/games/PatternGame';
+import TimedQuizGame from './pages/games/TimedQuizGame';
+import PatternTrainingGame from './pages/games/PatternTrainingGame';
+import ShadowingGame from './pages/games/ShadowingGame';
+import SchoolGames from './pages/SchoolGames';
+import ParentDashboard from './pages/ParentDashboard';
+import DiaryPage from './pages/DiaryPage';
+import LearnerDashboard from './pages/LearnerDashboard';
+import InstructorDashboard from './pages/InstructorDashboard';
+import LearningReport from './pages/LearningReport';
+import AdminDashboard from './pages/AdminDashboard';
+import ContentAdmin from './pages/admin/ContentAdmin';
+import AboutPage from './pages/AboutPage';
+import AuthPage from './pages/AuthPage';
+import KoreanClickStory from './pages/KoreanClickStory';
+import NewsPage from './pages/NewsPage';
+import NewsAdmin from './pages/admin/NewsAdmin';
+import RoleSelect from './pages/RoleSelect';
+import InstructorProfileSetup from './pages/InstructorProfileSetup';
+import AdminInstructorApproval from './pages/AdminInstructorApproval';
+import LearnerReport from './pages/LearnerReport';
+import StudentReport from './pages/StudentReport';
+import SettingsPage from './pages/SettingsPage';
+import Ranking from './pages/Ranking';
+import GameContentManager from './pages/GameContentManager';
+import AIContentGenerator from './pages/admin/AIContentGenerator';
+import PatternExpansionGame from './pages/games/PatternExpansionGame';
+import VocabMatchGame from './pages/games/VocabMatchGame';
+import SynonymHuntGame from './pages/games/SynonymHuntGame';
+import ContextVocabGame from './pages/games/ContextVocabGame';
+import MockExamGame from './pages/games/MockExamGame';
+import TeamBattle from './pages/TeamBattle';
+import CurriculumPage from './pages/CurriculumPage';
+import ZoomGuidePage from './pages/ZoomGuidePage';
+import CompanyIntroPage from './pages/CompanyIntroPage';
+import WebzineLibraryPage from './pages/WebzineLibraryPage';
+import AdminWebzinePage from './pages/AdminWebzinePage';
+import YoungGoTVPage from './pages/YoungGoTVPage';
+import TextbookLearn from './pages/TextbookLearn';
+import ListenAndRepeat from './pages/ListenAndRepeat';
+import ListeningTextbooks from './pages/ListeningTextbooks';
+import ListeningTextbookDetail from './pages/ListeningTextbookDetail';
+import ListeningTextbookAdmin from './pages/admin/ListeningTextbookAdmin';
+import WebzineListeningStudy from './pages/WebzineListeningStudy';
+import WebzineListeningPlayer from './pages/WebzineListeningPlayer';
+import TermsPage from './pages/TermsPage';
+import PrivacyPage from './pages/PrivacyPage';
+
+const ROLE_SELECT_EXEMPT = ['/role-select', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy'];
+
+const RoleSelectGuard = ({ user }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const checkedRef = useRef(false);
+
+  useEffect(() => {
+    if (!user) return;
+    if (checkedRef.current) return;
+    if (ROLE_SELECT_EXEMPT.some(p => location.pathname.startsWith(p))) return;
+
+    checkedRef.current = true;
+    base44.entities.UserProfile.filter({ user_id: user.id })
+      .then(profiles => {
+        if (profiles.length === 0) {
+          navigate('/role-select', { replace: true });
+        }
+      });
+  }, [user, location.pathname]);
+
+  return null;
+};
+
+const AuthenticatedApp = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, user } = useAuth();
+
+  // PWA 서비스 워커 등록 (GitHub Pages 하위 경로에서도 동작하도록 상대 경로 사용)
+  useEffect(() => {
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      const swUrl = new URL('sw.js', document.baseURI).toString();
+      navigator.serviceWorker.register(swUrl).catch(() => {
+        /* 서비스 워커를 등록하지 못해도 앱은 그대로 동작한다 */
+      });
+    }
+  }, []);
+
+  // 알림(FCM)은 서버 푸시 발송이 필요하므로 정적 배포판에서는 자동 권한 요청을 하지 않는다.
+
+  if (isLoadingPublicSettings || isLoadingAuth) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <div className="text-center">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-primary flex items-center justify-center mb-3">
+            <span className="text-white font-black text-lg">YG</span>
+          </div>
+          <div className="w-8 h-8 mx-auto border-4 border-muted border-t-secondary rounded-full animate-spin"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    if (authError.type === 'user_not_registered') {
+      return <UserNotRegisteredError />;
+    } else if (authError.type === 'auth_required') {
+      navigateToLogin();
+      return null;
+    }
+  }
+
+  return (
+    <Routes>
+      <Route element={<><RoleSelectGuard user={user} /><AppLayout /></>}>
+        <Route path="/" element={<Landing />} />
+        <Route path="/games" element={<GameHub />} />
+        <Route path="/level-test" element={<LevelTest />} />
+        <Route path="/game/image-click" element={<ImageClickGame />} />
+        <Route path="/game/card-flip" element={<CardFlipGame />} />
+        <Route path="/game/typing" element={<TypingGame />} />
+        <Route path="/game/spelling" element={<SpellingGame />} />
+        <Route path="/game/fill-blank" element={<FillBlankGame />} />
+        <Route path="/game/sentence-order" element={<SentenceOrderGame />} />
+        <Route path="/game/pattern" element={<PatternGame />} />
+        <Route path="/game/timed-quiz" element={<TimedQuizGame />} />
+        <Route path="/game/pattern-training" element={<PatternTrainingGame />} />
+        <Route path="/game/shadowing" element={<ShadowingGame />} />
+        <Route path="/school-games" element={<SchoolGames />} />
+        <Route path="/parent" element={<RoleGuard allowedRoles={["parent", "admin"]}><ParentDashboard /></RoleGuard>} />
+        <Route path="/diary" element={<DiaryPage />} />
+        <Route path="/dashboard" element={<RoleGuard allowedRoles={["learner", "admin"]}><LearnerDashboard /></RoleGuard>} />
+        <Route path="/instructor" element={<RoleGuard allowedRoles={["instructor", "admin"]}><InstructorDashboard /></RoleGuard>} />
+        <Route path="/report" element={<StudentReport />} />
+        <Route path="/admin" element={<RoleGuard allowedRoles={["admin"]}><AdminDashboard /></RoleGuard>} />
+        <Route path="/admin/news" element={<RoleGuard allowedRoles={["admin"]}><NewsAdmin /></RoleGuard>} />
+        <Route path="/admin/content" element={<RoleGuard allowedRoles={["admin"]}><ContentAdmin /></RoleGuard>} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/koreanclick" element={<KoreanClickStory />} />
+        <Route path="/news" element={<NewsPage />} />
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="/role-select" element={<RoleSelect />} />
+        <Route path="/instructor/profile-setup" element={<InstructorProfileSetup />} />
+        <Route path="/admin/instructor-approval" element={<RoleGuard allowedRoles={["admin"]}><AdminInstructorApproval /></RoleGuard>} />
+        <Route path="/my-report" element={<LearnerReport />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/ranking" element={<Ranking />} />
+        <Route path="/admin/game-content" element={<RoleGuard allowedRoles={["admin"]}><GameContentManager /></RoleGuard>} />
+        <Route path="/admin/ai-content" element={<RoleGuard allowedRoles={["admin"]}><AIContentGenerator /></RoleGuard>} />
+        <Route path="/admin/listening-textbooks" element={<RoleGuard allowedRoles={["admin"]}><ListeningTextbookAdmin /></RoleGuard>} />
+        <Route path="/admin/webzines" element={<RoleGuard allowedRoles={["admin"]}><AdminWebzinePage /></RoleGuard>} />
+        <Route path="/game/pattern-expansion" element={<PatternExpansionGame />} />
+        <Route path="/game/vocab-match" element={<VocabMatchGame />} />
+        <Route path="/game/synonym-hunt" element={<SynonymHuntGame />} />
+        <Route path="/game/context-vocab" element={<ContextVocabGame />} />
+        <Route path="/game/mock-exam" element={<MockExamGame />} />
+        <Route path="/team-battle" element={<TeamBattle />} />
+        <Route path="/curriculum" element={<CurriculumPage />} />
+        <Route path="/zoom-guide" element={<ZoomGuidePage />} />
+        <Route path="/company" element={<CompanyIntroPage />} />
+        <Route path="/webzine" element={<WebzineLibraryPage />} />
+        <Route path="/younggo-tv" element={<YoungGoTVPage />} />
+        <Route path="/textbook-learn" element={<TextbookLearn />} />
+        <Route path="/listen-and-repeat" element={<ListenAndRepeat />} />
+        <Route path="/listening-textbooks" element={<ListeningTextbooks />} />
+        <Route path="/listening-textbook/:id" element={<ListeningTextbookDetail />} />
+        <Route path="/webzine-listening/:id" element={<WebzineListeningStudy />} />
+        <Route path="/webzine-listening/:id/study" element={<WebzineListeningPlayer />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+      </Route>
+      <Route path="*" element={<PageNotFound />} />
+    </Routes>
+  );
+};
+
+function App() {
+  return (
+    <AuthProvider>
+      <QueryClientProvider client={queryClientInstance}>
+        <Router>
+          <AuthenticatedApp />
+          <StandaloneDock />
+        </Router>
+        <Toaster />
+      </QueryClientProvider>
+    </AuthProvider>
+  )
+}
+
+export default App
