@@ -1,47 +1,52 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bell, ChevronDown, LayoutDashboard, Users, GraduationCap, BookOpen, BarChart2, Settings, LogOut, FileText, Globe, Shield } from "lucide-react";
+import {
+  ChevronDown, LayoutDashboard, Users, GraduationCap, BookOpen, BarChart2,
+  Settings, LogOut, FileText, Globe, Shield, Smartphone,
+} from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { useI18n } from "@/lib/i18n";
+import "@/lib/installux";
 import NotificationBell from "./NotificationBell";
 
-// 상단 메뉴 그룹 (5개). path가 있으면 직접 링크, items가 있으면 드롭다운/아코디언.
-// comingSoon: true 항목은 신규 페이지 미생성으로 임의 URL 연결 없이 비활성 "준비중" 표시.
+// 상단 메뉴 그룹 (4개). path가 있으면 직접 링크, items가 있으면 드롭다운/아코디언.
+// labelKey 는 화면 언어(i18n) 키 — 언어를 바꾸면 메뉴 이름도 함께 바뀐다.
 const MENU_GROUPS = [
   {
-    label: "영고 소개",
+    labelKey: "nav.about",
     path: "/about",
     items: [
-      { label: "영고클릭 소개", path: "/about" },
-      { label: "학습 시스템 및 교육 소개", path: "/koreanclick" },
-      { label: "학습과정", path: "/curriculum" },
-      { label: "Zoom 수업 안내", path: "/zoom-guide" },
-      { label: "회사소개", path: "/company" },
+      { labelKey: "nav.aboutClick", path: "/about" },
+      { labelKey: "nav.learnSystem", path: "/koreanclick" },
+      { labelKey: "nav.curriculum", path: "/curriculum" },
+      { labelKey: "nav.zoomGuide", path: "/zoom-guide" },
+      { labelKey: "nav.company", path: "/company" },
     ],
   },
   {
-    label: "학습하기",
+    labelKey: "nav.learning",
     items: [
-      { label: "영어 학습", path: "/dashboard" },
-      { label: "게임학습", path: "/games" },
-      { label: "웹교재실", path: "/webzine" },
-      { label: "🎧 듣고 따라 말하기 교재", path: "/listening-textbooks" },
-      { label: "📄 내 이미지/PDF로 듣기", path: "/listen-and-repeat" },
+      { labelKey: "nav.englishLearning", path: "/dashboard" },
+      { labelKey: "nav.gameLearning", path: "/games" },
+      { labelKey: "nav.webzine", path: "/webzine" },
+      { labelKey: "nav.listeningTextbook", path: "/listening-textbooks" },
+      { labelKey: "nav.myPdf", path: "/listen-and-repeat" },
     ],
   },
   {
-  label: "커뮤니티",
-  items: [
-    { label: "공지사항", path: "/news" },
-    { label: "영고클릭 TV", path: "/younggo-tv" },
-    { label: "랭킹", path: "/ranking" },
-  ],
+    labelKey: "nav.community",
+    items: [
+      { labelKey: "nav.notice", path: "/news" },
+      { labelKey: "nav.younggoTv", path: "/younggo-tv" },
+      { labelKey: "nav.ranking", path: "/ranking" },
+    ],
   },
   {
-    label: "마이페이지",
+    labelKey: "nav.mypage",
     items: [
-      { label: "내 학습기록", path: "/my-report" },
-      { label: "일기장", path: "/diary" },
-      { label: "설정", path: "/settings" },
+      { labelKey: "nav.myReport", path: "/my-report" },
+      { labelKey: "nav.diary", path: "/diary" },
+      { labelKey: "nav.settings", path: "/settings" },
     ],
   },
 ];
@@ -49,10 +54,10 @@ const MENU_GROUPS = [
 const ADMIN_EMAILS = ["henry7113@gmail.com"];
 
 export default function Navbar({ user }) {
+  const { t, lang, langMeta, setLang, languages } = useI18n();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
-  const [lang, setLang] = useState("KO");
   const [openGroup, setOpenGroup] = useState(null);
   const [openMobileGroup, setOpenMobileGroup] = useState(null);
   const dropdownRef = useRef(null);
@@ -99,8 +104,16 @@ export default function Navbar({ user }) {
     };
   }, []);
 
+  // 앱 다운로드 — InstallUX 가 네이티브 설치창 또는 브라우저별 안내를 띄운다(무반응 없음)
+  const installApp = () => {
+    if (window.InstallUX?.start) window.InstallUX.start();
+  };
+
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-border shadow-sm" style={{ paddingRight: "env(safe-area-inset-right)" }}>
+    <nav
+      className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-border shadow-sm"
+      style={{ paddingRight: "env(safe-area-inset-right)" }}
+    >
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
         <div className="flex items-center h-16 gap-2 sm:gap-4 min-w-0">
 
@@ -114,13 +127,13 @@ export default function Navbar({ user }) {
             <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">영고클릭</span>
           </Link>
 
-          {/* 가운데: 메뉴 (데스크톱) — 5개 그룹 드롭다운 */}
+          {/* 가운데: 메뉴 (데스크톱) — 그룹 드롭다운 */}
           <div ref={menuRef} className="hidden lg:flex flex-1 items-center justify-center gap-1 xl:gap-2">
             {MENU_GROUPS.map((group) => {
               if (group.path && !group.items) {
                 return (
                   <Link
-                    key={group.label}
+                    key={group.labelKey}
                     to={group.path}
                     className={`relative px-3 xl:px-5 py-2.5 text-[15px] font-bold transition-all whitespace-nowrap rounded-xl ${
                       isActive(group.path)
@@ -128,17 +141,17 @@ export default function Navbar({ user }) {
                         : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
                     }`}
                   >
-                    {group.label}
+                    {t(group.labelKey)}
                     {isActive(group.path) && (
                       <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-1 bg-secondary rounded-full" />
                     )}
                   </Link>
                 );
               }
-              const isOpen = openGroup === group.label;
+              const isOpen = openGroup === group.labelKey;
               const hasActive = group.items.some((it) => it.path && isActive(it.path));
               return (
-                <div key={group.label} className="relative flex items-center">
+                <div key={group.labelKey} className="relative flex items-center">
                   {group.path ? (
                     <>
                       <Link
@@ -150,7 +163,7 @@ export default function Navbar({ user }) {
                             : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
                         }`}
                       >
-                        {group.label}
+                        {t(group.labelKey)}
                         {((group.path && isActive(group.path)) || hasActive) && !isOpen && (
                           <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-1 bg-secondary rounded-full" />
                         )}
@@ -159,8 +172,8 @@ export default function Navbar({ user }) {
                         type="button"
                         aria-expanded={isOpen}
                         aria-haspopup="true"
-                        aria-controls={`megamenu-${group.label}`}
-                        onClick={() => setOpenGroup(isOpen ? null : group.label)}
+                        aria-controls={`megamenu-${group.labelKey}`}
+                        onClick={() => setOpenGroup(isOpen ? null : group.labelKey)}
                         className={`px-2 py-2.5 rounded-r-xl text-[15px] font-bold transition-all ${
                           isOpen || hasActive
                             ? "text-primary bg-primary/5"
@@ -175,15 +188,15 @@ export default function Navbar({ user }) {
                       type="button"
                       aria-expanded={isOpen}
                       aria-haspopup="true"
-                      aria-controls={`megamenu-${group.label}`}
-                      onClick={() => setOpenGroup(isOpen ? null : group.label)}
+                      aria-controls={`megamenu-${group.labelKey}`}
+                      onClick={() => setOpenGroup(isOpen ? null : group.labelKey)}
                       className={`relative px-3 xl:px-5 py-2.5 rounded-xl text-[15px] font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         isOpen || hasActive
                           ? "text-primary bg-primary/5"
                           : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
                       }`}
                     >
-                      {group.label}
+                      {t(group.labelKey)}
                       <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                       {hasActive && !isOpen && (
                         <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-1 bg-secondary rounded-full" />
@@ -191,24 +204,26 @@ export default function Navbar({ user }) {
                     </button>
                   )}
                   {isOpen && (
-                    <div id={`megamenu-${group.label}`} className="absolute left-0 top-full pt-3 z-50">
+                    <div id={`megamenu-${group.labelKey}`} className="absolute left-0 top-full pt-3 z-50">
                       <div className="w-72 bg-white rounded-2xl shadow-2xl border border-border overflow-hidden">
                         <div className="px-5 pt-4 pb-2 bg-gradient-to-r from-primary/5 to-transparent">
-                          <span className="text-xs font-bold text-primary uppercase tracking-wider">{group.label}</span>
+                          <span className="text-xs font-bold text-primary uppercase tracking-wider">{t(group.labelKey)}</span>
                         </div>
                         <div className="p-2">
                           {group.items.map((item) =>
                             item.comingSoon ? (
                               <div
-                                key={item.label}
+                                key={item.labelKey}
                                 className="flex items-center justify-between px-4 py-3 rounded-xl text-[15px] font-semibold text-muted-foreground/50 cursor-not-allowed"
                               >
-                                <span>{item.label}</span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">준비중</span>
+                                <span>{t(item.labelKey)}</span>
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                                  {t("nav.comingSoon")}
+                                </span>
                               </div>
                             ) : (
                               <Link
-                                key={item.label}
+                                key={item.labelKey}
                                 to={item.path}
                                 onClick={() => setOpenGroup(null)}
                                 className={`flex items-center px-4 py-3 rounded-xl text-[15px] font-semibold transition-all ${
@@ -217,7 +232,7 @@ export default function Navbar({ user }) {
                                     : "text-foreground/80 hover:bg-muted hover:text-primary"
                                 }`}
                               >
-                                {item.label}
+                                {t(item.labelKey)}
                               </Link>
                             )
                           )}
@@ -233,24 +248,39 @@ export default function Navbar({ user }) {
           {/* 오른쪽 */}
           <div className="flex items-center gap-1 ml-auto shrink-0">
 
-            {/* 언어 선택 */}
+            {/* 앱 다운로드 — 상단에서 바로 보이는 설치 버튼 */}
+            <button
+              onClick={installApp}
+              title={t("app.installTitle")}
+              className="flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-secondary text-white text-sm font-bold shadow-sm hover:bg-secondary/90 transition-colors whitespace-nowrap"
+            >
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span className="hidden md:inline">{t("app.install")}</span>
+            </button>
+
+            {/* 언어 선택 — 한국어·영어·일본어·중국어·스페인어·베트남어 */}
             <div className="relative" ref={langRef}>
               <button
                 onClick={() => setLangOpen(!langOpen)}
+                aria-label={t("nav.languageLabel")}
                 className="flex items-center gap-1 px-2 py-2 sm:px-3 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Globe className="w-4 h-4 shrink-0" />
-                <span className="hidden min-[400px]:inline text-sm font-semibold">{lang}</span>
+                <span className="hidden min-[400px]:inline text-sm font-semibold">{langMeta.short}</span>
                 <ChevronDown className={`hidden min-[400px]:block w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
               </button>
               {langOpen && (
-                <div className="absolute right-0 top-full mt-2 w-28 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">
-                  {["KO", "EN"].map(l => (
-                    <button key={l} onClick={() => { setLang(l); setLangOpen(false); }}
-                      className={`flex items-center w-full px-4 py-2 text-sm font-semibold transition-colors ${
-                        lang === l ? "text-primary bg-primary/5" : "text-foreground/70 hover:bg-muted"
-                      }`}>
-                      {l === "KO" ? "한국어" : "English"}
+                <div className="absolute right-0 top-full mt-2 w-40 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">
+                  {languages.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => { setLang(l.code); setLangOpen(false); }}
+                      className={`flex items-center justify-between w-full px-4 py-2 text-sm font-semibold transition-colors ${
+                        lang === l.code ? "text-primary bg-primary/5" : "text-foreground/70 hover:bg-muted"
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                      <span className="text-[10px] font-bold text-muted-foreground">{l.short}</span>
                     </button>
                   ))}
                 </div>
@@ -267,10 +297,10 @@ export default function Navbar({ user }) {
                   <Link
                     to="/admin"
                     className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-primary border border-primary/20 hover:bg-primary/5 transition-colors whitespace-nowrap"
-                    title="관리자 모드"
+                    title={t("nav.adminMode")}
                   >
                     <Shield className="w-4 h-4" />
-                    관리자 모드
+                    {t("nav.adminMode")}
                   </Link>
                 )}
 
@@ -295,31 +325,31 @@ export default function Navbar({ user }) {
                         <div className="font-bold text-sm text-foreground truncate">{user.full_name}</div>
                         <div className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</div>
                         <div className="mt-1.5 inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
-                          {isAdmin ? "관리자" : isInstructor ? "강사" : isParent ? "학부모" : "학습자"}
+                          {isAdmin ? t("nav.admin") : isInstructor ? t("nav.instructor") : isParent ? t("nav.parent") : t("nav.learner")}
                         </div>
                       </div>
                       <div className="py-1.5">
-                        <DropItem icon={<LayoutDashboard className="w-4 h-4" />} label="대시보드" to={dashboardPath} onClick={() => setDropdownOpen(false)} />
-                        <DropItem icon={<FileText className="w-4 h-4" />} label="결과지" to="/report" onClick={() => setDropdownOpen(false)} />
+                        <DropItem icon={<LayoutDashboard className="w-4 h-4" />} label={t("nav.dashboard")} to={dashboardPath} onClick={() => setDropdownOpen(false)} />
+                        <DropItem icon={<FileText className="w-4 h-4" />} label={t("nav.report")} to="/report" onClick={() => setDropdownOpen(false)} />
                         {isAdmin && (
                           <>
                             <div className="px-4 pt-2 pb-1">
-                              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">관리자</span>
+                              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{t("nav.admin")}</span>
                             </div>
-                            <DropItem icon={<Users className="w-4 h-4" />} label="사용자관리" to="/admin" onClick={() => setDropdownOpen(false)} />
-                            <DropItem icon={<GraduationCap className="w-4 h-4" />} label="강사관리" to="/admin" onClick={() => setDropdownOpen(false)} />
-                            <DropItem icon={<BookOpen className="w-4 h-4" />} label="콘텐츠" to="/admin/content" onClick={() => setDropdownOpen(false)} />
-                            <DropItem icon={<BarChart2 className="w-4 h-4" />} label="통계" to="/admin" onClick={() => setDropdownOpen(false)} />
+                            <DropItem icon={<Users className="w-4 h-4" />} label={t("nav.users")} to="/admin" onClick={() => setDropdownOpen(false)} />
+                            <DropItem icon={<GraduationCap className="w-4 h-4" />} label={t("nav.instructors")} to="/admin" onClick={() => setDropdownOpen(false)} />
+                            <DropItem icon={<BookOpen className="w-4 h-4" />} label={t("nav.content")} to="/admin/content" onClick={() => setDropdownOpen(false)} />
+                            <DropItem icon={<BarChart2 className="w-4 h-4" />} label={t("nav.stats")} to="/admin" onClick={() => setDropdownOpen(false)} />
                           </>
                         )}
                         <div className="mx-3 my-1.5 border-t border-border" />
-                        <DropItem icon={<Settings className="w-4 h-4" />} label="설정" to="/settings" onClick={() => setDropdownOpen(false)} />
+                        <DropItem icon={<Settings className="w-4 h-4" />} label={t("nav.settings")} to="/settings" onClick={() => setDropdownOpen(false)} />
                         <button
                           onClick={() => { setDropdownOpen(false); base44.auth.logout(); }}
                           className="flex items-center gap-3 w-full px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/5 transition-colors"
                         >
                           <LogOut className="w-4 h-4" />
-                          로그아웃
+                          {t("nav.logout")}
                         </button>
                       </div>
                     </div>
@@ -332,13 +362,13 @@ export default function Navbar({ user }) {
                   onClick={() => base44.auth.redirectToLogin()}
                   className="text-sm font-semibold text-foreground/70 hover:text-foreground px-3 py-2 rounded-xl hover:bg-muted transition-colors"
                 >
-                  로그인
+                  {t("nav.login")}
                 </button>
                 <button
                   onClick={() => base44.auth.redirectToLogin()}
                   className="text-sm font-bold bg-secondary text-white px-4 py-2 rounded-xl hover:bg-secondary/90 transition-colors"
                 >
-                  회원가입
+                  {t("nav.signup")}
                 </button>
               </>
             )}
@@ -347,7 +377,7 @@ export default function Navbar({ user }) {
             <button
               className="lg:hidden p-2 rounded-xl hover:bg-muted text-muted-foreground shrink-0 relative z-10"
               onClick={() => { setMobileOpen(!mobileOpen); setOpenMobileGroup(null); }}
-              aria-label="메뉴 열기"
+              aria-label={t("nav.menuOpen")}
             >
               <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${mobileOpen ? "rotate-45 translate-y-2" : ""}`} />
               <div className={`w-5 h-0.5 bg-current mb-1 transition-all ${mobileOpen ? "opacity-0" : ""}`} />
@@ -360,25 +390,50 @@ export default function Navbar({ user }) {
       {/* 모바일 메뉴 */}
       <div className={`lg:hidden border-t border-border bg-white transition-all duration-300 ease-in-out overflow-hidden ${mobileOpen ? "max-h-[80vh] overflow-y-auto opacity-100" : "max-h-0 opacity-0"}`}>
         <div className="px-4 py-3 space-y-1.5">
+          {/* 모바일 앱 다운로드 */}
+          <button
+            onClick={() => { setMobileOpen(false); installApp(); }}
+            className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-secondary text-white text-[15px] font-bold"
+          >
+            <Smartphone className="w-4 h-4" /> {t("app.install")}
+          </button>
+
+          {/* 모바일 언어 선택 */}
+          <div className="flex flex-wrap gap-1.5 py-1">
+            {languages.map((l) => (
+              <button
+                key={l.code}
+                onClick={() => setLang(l.code)}
+                className={`px-2.5 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  lang === l.code
+                    ? "bg-primary text-white border-primary"
+                    : "bg-muted text-muted-foreground border-transparent"
+                }`}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+
           {MENU_GROUPS.map((group) => {
             if (group.path && !group.items) {
               return (
                 <Link
-                  key={group.label}
+                  key={group.labelKey}
                   to={group.path}
                   onClick={() => setMobileOpen(false)}
                   className={`flex items-center px-4 py-3.5 rounded-xl text-[15px] font-bold transition-colors ${
                     isActive(group.path) ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-muted"
                   }`}
                 >
-                  {group.label}
+                  {t(group.labelKey)}
                 </Link>
               );
             }
-            const isOpen = openMobileGroup === group.label;
+            const isOpen = openMobileGroup === group.labelKey;
             const hasActive = group.items.some((it) => it.path && isActive(it.path));
             return (
-              <div key={group.label}>
+              <div key={group.labelKey}>
                 {group.path ? (
                   <div className="flex items-center">
                     <Link
@@ -388,12 +443,12 @@ export default function Navbar({ user }) {
                         (group.path && isActive(group.path)) || isOpen || hasActive ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-muted"
                       }`}
                     >
-                      {group.label}
+                      {t(group.labelKey)}
                     </Link>
                     <button
                       type="button"
                       aria-expanded={isOpen}
-                      onClick={() => setOpenMobileGroup(isOpen ? null : group.label)}
+                      onClick={() => setOpenMobileGroup(isOpen ? null : group.labelKey)}
                       className={`px-4 py-3.5 rounded-r-xl text-[15px] font-bold transition-colors ${
                         isOpen || hasActive ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-muted"
                       }`}
@@ -405,12 +460,12 @@ export default function Navbar({ user }) {
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenMobileGroup(isOpen ? null : group.label)}
+                    onClick={() => setOpenMobileGroup(isOpen ? null : group.labelKey)}
                     className={`flex items-center justify-between w-full px-4 py-3.5 rounded-xl text-[15px] font-bold transition-colors ${
                       isOpen || hasActive ? "bg-primary/10 text-primary" : "text-foreground/70 hover:bg-muted"
                     }`}
                   >
-                    {group.label}
+                    {t(group.labelKey)}
                     <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
                   </button>
                 )}
@@ -419,22 +474,22 @@ export default function Navbar({ user }) {
                     {group.items.map((item) =>
                       item.comingSoon ? (
                         <div
-                          key={item.label}
+                          key={item.labelKey}
                           className="flex items-center justify-between px-4 py-3 rounded-xl text-[15px] font-semibold text-muted-foreground/50 cursor-not-allowed"
                         >
-                          <span>{item.label}</span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">준비중</span>
+                          <span>{t(item.labelKey)}</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{t("nav.comingSoon")}</span>
                         </div>
                       ) : (
                         <Link
-                          key={item.label}
+                          key={item.labelKey}
                           to={item.path}
                           onClick={() => { setMobileOpen(false); setOpenMobileGroup(null); }}
                           className={`flex items-center px-4 py-3 rounded-xl text-[15px] font-semibold transition-colors ${
                             isActive(item.path) ? "text-primary bg-primary/5" : "text-foreground/70 hover:bg-muted"
                           }`}
                         >
-                          {item.label}
+                          {t(item.labelKey)}
                         </Link>
                       )
                     )}
@@ -446,18 +501,18 @@ export default function Navbar({ user }) {
           {user ? (
             <div className="border-t border-border pt-3 mt-2 space-y-1">
               <Link to={dashboardPath} onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-foreground/70 hover:bg-muted">
-                <LayoutDashboard className="w-4 h-4" /> 대시보드
+                <LayoutDashboard className="w-4 h-4" /> {t("nav.dashboard")}
               </Link>
               {isAdmin && (
                 <Link to="/admin" onClick={() => setMobileOpen(false)} className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-primary hover:bg-primary/5">
-                  <Shield className="w-4 h-4" /> 관리자 모드
+                  <Shield className="w-4 h-4" /> {t("nav.adminMode")}
                 </Link>
               )}
               <button
                 onClick={() => { setMobileOpen(false); base44.auth.logout(); }}
                 className="flex items-center gap-2 w-full px-4 py-3 rounded-xl text-sm font-semibold text-destructive hover:bg-destructive/5"
               >
-                <LogOut className="w-4 h-4" /> 로그아웃
+                <LogOut className="w-4 h-4" /> {t("nav.logout")}
               </button>
             </div>
           ) : (
@@ -466,13 +521,13 @@ export default function Navbar({ user }) {
                 onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(); }}
                 className="w-full px-4 py-3 rounded-xl text-sm font-semibold text-foreground/70 hover:bg-muted"
               >
-                로그인
+                {t("nav.login")}
               </button>
               <button
                 onClick={() => { setMobileOpen(false); base44.auth.redirectToLogin(); }}
                 className="w-full px-4 py-3 rounded-xl text-sm font-bold bg-secondary text-white hover:bg-secondary/90"
               >
-                회원가입
+                {t("nav.signup")}
               </button>
             </div>
           )}

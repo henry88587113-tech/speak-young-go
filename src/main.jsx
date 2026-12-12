@@ -5,6 +5,7 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { registerNavigator } from '@/api/localSession'
 import { initCloud } from '@/api/cloudSync'
 import { dumpAll, applyRemote } from '@/api/localDb'
+import { syncWebzineSeed } from '@/api/seedSync'
 import '@/index.css'
 
 // 데모 역할 전환 등에서 react-router 밖에서도 화면을 옮길 수 있게 연결한다.
@@ -35,6 +36,12 @@ async function boot() {
     ])
   } catch (e) {
     /* 로컬 모드로 계속 */
+  }
+  // 서버에 있던 옛 교재 문서(책 내용 없음)를 최신 시드로 갱신한다. 학습 기록은 건드리지 않는다.
+  try {
+    await syncWebzineSeed()
+  } catch (e) {
+    /* 교재 시드 갱신 실패는 화면 동작을 막지 않는다 */
   }
   renderApp()
 }

@@ -7,7 +7,13 @@
  * 관리자 화면에서 자유롭게 추가·수정·삭제할 수 있다.
  */
 
+import { getWebzinePages, WEBZINE_SEED_REV } from './webzinePages.js';
+
 const DAY = 24 * 60 * 60 * 1000;
+
+// 내장 웹진 6권의 쪽 수 (표지 1 + 학습 7)
+const WEBZINE_PAGE_COUNT = { 'a1-1': 8, 'a1-2': 8, 'a2-1': 8, 'a2-2': 8, 'b1-1': 8, 'b2-1': 8 };
+const webzinePageCount = (slug) => WEBZINE_PAGE_COUNT[slug] || 8;
 
 function iso(daysAgo, hour = 19, minute = 10) {
   const d = new Date();
@@ -293,22 +299,55 @@ export function buildSeed() {
   // 웹교재 목록 (표지·원문 링크는 관리자 화면에서 등록)
   const COVER_BASE = 'https://henry88587113-tech.github.io/speak-young-go/covers/';
   const webzines = [
-    { slug: 'a1-1', title: '영고 잉글리시 A1-1 · 기초 문장 만들기', level: 'A1', sublevel: 'A1-1', category: '문장', access_type: 'free' },
-    { slug: 'a1-2', title: '영고 잉글리시 A1-2 · 일상 단어 300', level: 'A1', sublevel: 'A1-2', category: '단어', access_type: 'free' },
-    { slug: 'a2-1', title: '영고 잉글리시 A2-1 · 짧은 대화 익히기', level: 'A2', sublevel: 'A2-1', category: '회화', access_type: 'sample' },
-    { slug: 'a2-2', title: '영고 잉글리시 A2-2 · 시제와 문장 패턴', level: 'A2', sublevel: 'A2-2', category: '문법', access_type: 'sample' },
-    { slug: 'b1-1', title: '영고 잉글리시 B1-1 · 독해 첫걸음', level: 'B1', sublevel: 'B1-1', category: '독해', access_type: 'paid' },
-    { slug: 'b2-1', title: '영고 잉글리시 B2-1 · 긴 문장 읽기', level: 'B2', sublevel: 'B2-1', category: '독해', access_type: 'paid' },
+    {
+      slug: 'a1-1', title: '영고 잉글리시 A1-1 · 기초 문장 만들기', level: 'A1', sublevel: 'A1-1', category: '문장', access_type: 'free',
+      description: '나를 소개하고, 묻고 답하고, 어제와 내일을 말하는 21문장. be동사부터 미래 표현까지 한 권으로 익힙니다.',
+    },
+    {
+      slug: 'a1-2', title: '영고 잉글리시 A1-2 · 일상 단어 300', level: 'A1', sublevel: 'A1-2', category: '단어', access_type: 'free',
+      description: '가족·음식·학교·집·날씨·감정·시간, 하루에 쓰는 단어를 예문과 함께 익히는 기초 어휘 교재입니다.',
+    },
+    {
+      slug: 'a2-1', title: '영고 잉글리시 A2-1 · 짧은 대화 익히기', level: 'A2', sublevel: 'A2-1', category: '회화', access_type: 'sample',
+      description: '인사·길 묻기·가게·전화·약속·부탁·사과까지, 실제로 주고받는 짧은 대화 21장면을 익힙니다.',
+    },
+    {
+      slug: 'a2-2', title: '영고 잉글리시 A2-2 · 시제와 문장 패턴', level: 'A2', sublevel: 'A2-2', category: '문법', access_type: 'sample',
+      description: '현재·진행·과거·미래·현재완료와 조동사·비교까지, 시간을 바꿔 말하는 문장 패턴을 정리합니다.',
+    },
+    {
+      slug: 'b1-1', title: '영고 잉글리시 B1-1 · 독해 첫걸음', level: 'B1', sublevel: 'B1-1', category: '독해', access_type: 'paid',
+      description: '중심 생각·원인과 결과·지시어·사실과 의견·요약까지, 글을 읽는 일곱 가지 열쇠를 배웁니다.',
+    },
+    {
+      slug: 'b2-1', title: '영고 잉글리시 B2-1 · 긴 문장 읽기', level: 'B2', sublevel: 'B2-1', category: '독해', access_type: 'paid',
+      description: '관계대명사·분사구문·수동태·가정법으로 길어진 문장을 덩어리로 끊어 읽는 힘을 기릅니다.',
+    },
+    {
+      // 실제 Heyzine 플립북으로 바로 열리는 교재 (원본 저장소 문서에서 확인된 링크)
+      slug: 'beginner2', title: '영고잉글리시 Beginner 2 (개정판)', level: 'A1', sublevel: 'Beginner 2', category: '회화', access_type: 'free',
+      description: 'Daily Speaking Patterns — 일상에서 쓰는 말하기 패턴을 그림과 함께 익히는 기초 회화 교재입니다. (원본 웹진 48쪽)',
+      full_url: 'https://heyzine.com/flip-book/88007cd81f.html',
+      total_pages: 48,
+      no_cover_image: true,
+    },
   ].map((w, i) => ({
     id: `wz_${String(i + 1).padStart(3, '0')}`,
     title: w.title,
-    description: `${w.level} 단계 · ${w.category} 교재입니다.`,
+    description: w.description || `${w.level} 단계 · ${w.category} 교재입니다.`,
     level: w.level,
     sublevel: w.sublevel,
     category: w.category,
     keywords: [w.level, w.sublevel, w.category, '영어', '영고'],
     access_type: w.access_type,
-    cover_image_url: `${COVER_BASE}${w.slug}.png`,
+    // 표지는 관리자 등록 이미지 → Heyzine 자동 썸네일 → 그라데이션 순서로 쓰인다.
+    cover_image_url: w.no_cover_image ? '' : `${COVER_BASE}${w.slug}.png`,
+    // 실제 Heyzine 링크가 있는 교재만 full_url 을 갖는다 (카드의 '교재 열기' → Heyzine 플립북)
+    full_url: w.full_url || '',
+    total_pages: w.total_pages || (webzinePageCount(w.slug) || 8),
+    // 내장 교재의 책 속 페이지 (플립북 뷰어가 좌우로 펼쳐 보여 준다)
+    pages: getWebzinePages(`wz_${String(i + 1).padStart(3, '0')}`) || [],
+    seed_rev: WEBZINE_SEED_REV,
     is_published: true,
     is_deleted: false,
     sort_order: i + 1,

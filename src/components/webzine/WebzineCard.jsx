@@ -2,10 +2,12 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BookOpen, Lock, Sparkles, ExternalLink, UserCheck, Eye, Headphones } from "lucide-react";
+import { BookOpen, Lock, Sparkles, ExternalLink, UserCheck, Eye, Headphones, BookOpenCheck } from "lucide-react";
 import { parseHeyzineUrl } from "@/lib/heyzineValidator";
+import { useI18n } from "@/lib/i18n";
 import SampleViewerDialog from "./SampleViewerDialog";
 import FullViewerDialog from "./FullViewerDialog";
+import FlipbookViewer from "./FlipbookViewer";
 
 const isValidUrl = (url) => {
   if (!url || typeof url !== "string") return false;
@@ -17,20 +19,24 @@ const isValidUrl = (url) => {
   }
 };
 
-// 접근 유형 라벨 — access_type enum과 정확히 일치
+// 접근 유형 라벨 — access_type enum과 정확히 일치 (문구는 화면 언어를 따른다)
 const ACCESS_LABELS = {
-  paid: { label: "유료", icon: Lock, className: "bg-primary text-white" },
-  free: { label: "무료", icon: BookOpen, className: "bg-secondary text-white" },
-  sample: { label: "샘플", icon: Sparkles, className: "bg-secondary text-white" },
-  assigned: { label: "개별 지정", icon: UserCheck, className: "bg-accent text-white" },
+  paid: { key: "webzine.accessPaid", icon: Lock, className: "bg-primary text-white" },
+  free: { key: "webzine.accessFree", icon: BookOpen, className: "bg-secondary text-white" },
+  sample: { key: "webzine.accessSample", icon: Sparkles, className: "bg-secondary text-white" },
+  assigned: { key: "webzine.accessAssigned", icon: UserCheck, className: "bg-accent text-white" },
 };
 
 // hasListening — 이 교재에 공개된 듣기 학습 데이터가 있고 열람 권한이 있을 때만 버튼 표시
 export default function WebzineCard({ webzine, hasListening = false }) {
+  const { t } = useI18n();
   const [imgError, setImgError] = useState(false);
   const [autoThumbError, setAutoThumbError] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [fullViewerOpen, setFullViewerOpen] = useState(false);
+  const [flipOpen, setFlipOpen] = useState(false);
+
+  const hasPages = Array.isArray(webzine.pages) && webzine.pages.length > 0;
   const hasSample = webzine.sample_enabled === true && isValidUrl(webzine.sample_url);
   const sampleParsed = hasSample ? parseHeyzineUrl(webzine.sample_url) : null;
   const canEmbedSample = sampleParsed !== null;
@@ -50,23 +56,49 @@ export default function WebzineCard({ webzine, hasListening = false }) {
     }
   };
 
+  // 표지를 눌러도 책이 열린다 — 내장 교재는 플립북, Heyzine 교재는 Heyzine 뷰어
+  const openFromCover = () => {
+    if (hasPages) setFlipOpen(true);
+    else if (canEmbedFull) setFullViewerOpen(true);
+    else if (canEmbedSample) setViewerOpen(true);
+  };
+  const coverClickable = hasPages || canEmbedFull || canEmbedSample;
+
   return (
     <div className="bg-card rounded-2xl border border-border overflow-hidden flex flex-col h-full shadow-sm hover:shadow-md transition-shadow">
       {/* Cover — 큰 세로형 표지, object-contain으로 원본 비율 유지, 통일 높이 */}
-      <div className="aspect-[3/4] bg-gradient-to-br from-muted to-muted/30 relative overflow-hidden flex items-center justify-center p-3">
+      <div
+        role={coverClickable ? "button" : undefined}
+        tabIndex={coverClickable ? 0 : undefined}
+        aria-label={coverClickable ? t("webzine.coverAria") : undefined}
+        onClick={coverClickable ? openFromCover : undefined}
+        onKeyDown={
+          coverClickable
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openFromCover();
+                }
+              }
+            : undefined
+        }
+        className={`aspect-[3/4] bg-gradient-to-br from-muted to-muted/30 relative overflow-hidden flex items-center justify-center p-3 group ${
+          coverClickable ? "cursor-pointer" : ""
+        }`}
+      >
         {hasCover ? (
           <img
             src={webzine.cover_image_url}
-            alt={webzine.title || "교재 표지"}
-            className="w-full h-full object-contain"
+            alt={webzine.title || t("webzine.title")}
+            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
             loading="lazy"
             onError={() => setImgError(true)}
           />
         ) : hasAutoCover ? (
           <img
             src={autoThumbnail}
-            alt={webzine.title || "교재 표지"}
-            className="w-full h-full object-contain"
+            alt={webzine.title || t("webzine.title")}
+            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
             loading="lazy"
             onError={() => setAutoThumbError(true)}
           />
@@ -79,7 +111,7 @@ export default function WebzineCard({ webzine, hasListening = false }) {
         <div className="absolute top-2 right-2">
           <Badge className={`${accessInfo.className} gap-1 shadow-sm`}>
             <AccessIcon className="w-3 h-3" />
-            {accessInfo.label}
+            {t(accessInfo.key)}
           </Badge>
         </div>
         {/* 공개 샘플 배지 */}
@@ -87,8 +119,15 @@ export default function WebzineCard({ webzine, hasListening = false }) {
           <div className="absolute top-2 left-2">
             <Badge className="bg-white/90 text-secondary gap-1 shadow-sm border border-secondary/20">
               <Sparkles className="w-3 h-3" />
-              샘플
+              {t("webzine.badgeSample")}
             </Badge>
+          </div>
+        )}
+        {/* 표지 위 책 열기 안내 — 눌러서 여는 교재에만 표시 */}
+        {coverClickable && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-gradient-to-t from-black/55 to-transparent py-2 text-[11px] font-bold text-white opacity-90">
+            <BookOpenCheck className="w-3.5 h-3.5" />
+            {t("webzine.btnFlip")}
           </div>
         )}
       </div>
@@ -119,17 +158,28 @@ export default function WebzineCard({ webzine, hasListening = false }) {
         {/* 조회수 표시 — 항상 렌더링, 위치 고정 */}
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Eye className="w-3.5 h-3.5" />
-          <span>{webzine.view_count || 0}회 열람</span>
+          <span>{t("webzine.views", { n: webzine.view_count || 0 })}</span>
         </div>
 
-        {/* Actions — 무료 전체 열람 또는 공개 샘플 연결, 유료는 비활성 */}
+        {/* Actions — 책 넘겨보기 / Heyzine 열기 / 공개 샘플 / 유료 잠금 */}
         <div className="mt-auto pt-2 flex flex-col gap-2">
           {hasListening && (
             <Button size="sm" className="w-full rounded-xl" asChild>
               <Link to={`/webzine-listening/${webzine.id}`}>
                 <Headphones className="w-3.5 h-3.5 mr-1" />
-                듣기 학습
+                {t("webzine.listenStudy")}
               </Link>
+            </Button>
+          )}
+          {hasPages && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="w-full rounded-xl"
+              onClick={() => setFlipOpen(true)}
+            >
+              <BookOpenCheck className="w-3.5 h-3.5 mr-1" />
+              {t("webzine.btnFlip")}
             </Button>
           )}
           {canEmbedFull && (
@@ -140,7 +190,7 @@ export default function WebzineCard({ webzine, hasListening = false }) {
               onClick={() => setFullViewerOpen(true)}
             >
               <BookOpen className="w-3.5 h-3.5 mr-1" />
-              교재 열기
+              {t("webzine.btnOpen")}
             </Button>
           )}
           {canEmbedSample && (
@@ -151,7 +201,7 @@ export default function WebzineCard({ webzine, hasListening = false }) {
               onClick={() => setViewerOpen(true)}
             >
               <BookOpen className="w-3.5 h-3.5 mr-1" />
-              사이트에서 보기
+              {t("webzine.btnSite")}
             </Button>
           )}
           <div className="flex gap-2">
@@ -163,19 +213,19 @@ export default function WebzineCard({ webzine, hasListening = false }) {
                 onClick={openSample}
               >
                 <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                샘플 보기
+                {t("webzine.btnSample")}
               </Button>
             )}
-            {!canEmbedFull && (
+            {!canEmbedFull && !hasPages && (
               <Button
                 size="sm"
                 variant={hasSample ? "ghost" : "outline"}
                 className="flex-1 rounded-xl"
                 disabled
-                title="전체 열람 기능은 준비 중입니다"
+                title={t("webzine.lockedTitle")}
               >
                 <Lock className="w-3.5 h-3.5 mr-1" />
-                전체 보기
+                {t("webzine.btnFullLocked")}
               </Button>
             )}
           </div>
@@ -194,6 +244,9 @@ export default function WebzineCard({ webzine, hasListening = false }) {
           open={fullViewerOpen}
           onOpenChange={setFullViewerOpen}
         />
+      )}
+      {hasPages && (
+        <FlipbookViewer webzine={webzine} open={flipOpen} onOpenChange={setFlipOpen} />
       )}
     </div>
   );

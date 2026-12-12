@@ -15,7 +15,7 @@
 import { buildSeed } from './seedData.js';
 import { cloudUpsert, cloudDelete } from './cloudSync.js';
 
-const SEED_VERSION = 4;
+const SEED_VERSION = 5;
 export const DB_STORAGE_KEY = `younggo_local_db_v${SEED_VERSION}`;
 
 export const ENTITY_NAMES = [
@@ -469,6 +469,18 @@ export function applyRemote(groupedRows) {
   for (const [entity, rows] of Object.entries(groupedRows)) {
     if (!ENTITY_NAMES.includes(entity) && !db[entity]) continue;
     if (!Array.isArray(rows)) continue;
+    if (entity === 'Webzine') {
+      // 교재는 콘텐츠 판번호(seed_rev)가 더 높은 쪽을 남긴다.
+      // (새 시드를 서버에 올린 직후 도착한 옛 스냅숏이 책 페이지를 지우지 않도록)
+      const local = new Map((db.Webzine || []).map((r) => [r.id, r]));
+      db.Webzine = rows.map((r) => {
+        const l = local.get(r.id);
+        if (l && Number(l.seed_rev || 0) > Number(r.seed_rev || 0)) return l;
+        return r;
+      });
+      touched += db.Webzine.length;
+      continue;
+    }
     db[entity] = rows;
     touched += rows.length;
   }

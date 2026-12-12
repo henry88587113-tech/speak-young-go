@@ -6,10 +6,12 @@ import { BookOpen, Search, RotateCcw, AlertCircle, Loader2, Library } from "luci
 import { motion } from "framer-motion";
 import WebzineCard from "@/components/webzine/WebzineCard";
 import { useAuth } from "@/lib/AuthContext";
+import { useI18n } from "@/lib/i18n";
 import { loadListenableWebzineIds } from "@/lib/webzineListening/access";
 
 export default function WebzineLibraryPage() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const [webzines, setWebzines] = useState([]);
   const [listeningIds, setListeningIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
@@ -112,8 +114,8 @@ export default function WebzineLibraryPage() {
       <section className="bg-gradient-to-br from-primary via-[#162d50] to-[#0d2240] text-white py-12 px-4">
         <div className="max-w-6xl mx-auto text-center">
           <Library className="w-12 h-12 mx-auto mb-4 text-secondary" />
-          <h1 className="text-3xl sm:text-4xl font-black mb-2">웹교재실</h1>
-          <p className="text-white/80">영어 교재를 검색하고 나의 학습 수준에 맞는 교재를 찾아보세요</p>
+          <h1 className="text-3xl sm:text-4xl font-black mb-2">{t("webzine.title")}</h1>
+          <p className="text-white/80">{t("webzine.subtitle")}</p>
         </div>
       </section>
 
@@ -124,7 +126,7 @@ export default function WebzineLibraryPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="교재 제목, 설명, 키워드로 검색"
+            placeholder={t("webzine.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 rounded-xl"
@@ -143,7 +145,7 @@ export default function WebzineLibraryPage() {
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}
             >
-              {lvl}
+              {lvl === "전체" ? t("webzine.all") : lvl}
             </button>
           ))}
         </div>
@@ -157,7 +159,7 @@ export default function WebzineLibraryPage() {
           >
             {sublevels.map((s) => (
               <option key={s} value={s}>
-                {s === "전체" ? "세부단계: 전체" : `세부단계: ${s}`}
+                {s === "전체" ? `${t("webzine.sublevel")}: ${t("webzine.all")}` : `${t("webzine.sublevel")}: ${s}`}
               </option>
             ))}
           </select>
@@ -169,7 +171,7 @@ export default function WebzineLibraryPage() {
           >
             {categories.map((c) => (
               <option key={c} value={c}>
-                {c === "전체" ? "분류: 전체" : `분류: ${c}`}
+                {c === "전체" ? `${t("webzine.category")}: ${t("webzine.all")}` : `${t("webzine.category")}: ${c}`}
               </option>
             ))}
           </select>
@@ -179,9 +181,9 @@ export default function WebzineLibraryPage() {
             onChange={(e) => setSortBy(e.target.value)}
             className={selectClass}
           >
-            <option value="default">정렬: 기본순</option>
-            <option value="title">정렬: 제목순</option>
-            <option value="newest">정렬: 신규순</option>
+            <option value="default">{`${t("webzine.sort")}: ${t("webzine.sortDefault")}`}</option>
+            <option value="title">{`${t("webzine.sort")}: ${t("webzine.sortTitle")}`}</option>
+            <option value="newest">{`${t("webzine.sort")}: ${t("webzine.sortNew")}`}</option>
           </select>
         </div>
       </div>
@@ -191,28 +193,28 @@ export default function WebzineLibraryPage() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
             <Loader2 className="w-8 h-8 animate-spin mb-3" />
-            <p>교재를 불러오는 중...</p>
+            <p>{t("webzine.loading")}</p>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <AlertCircle className="w-12 h-12 text-red-400 mb-4" />
-            <p className="text-lg font-semibold text-primary mb-2">교재를 불러오지 못했어요</p>
-            <p className="text-sm text-muted-foreground mb-4">잠시 후 다시 시도해주세요</p>
+            <p className="text-lg font-semibold text-primary mb-2">{t("webzine.loadFailTitle")}</p>
+            <p className="text-sm text-muted-foreground mb-4">{t("webzine.loadFailBody")}</p>
             <Button onClick={loadWebzines} variant="outline" className="rounded-xl">
               <RotateCcw className="w-4 h-4 mr-2" />
-              다시 시도
+              {t("webzine.retry")}
             </Button>
           </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <BookOpen className="w-16 h-16 text-muted-foreground/40 mb-4" />
             <p className="text-lg font-semibold text-primary mb-2">
-              {webzines.length === 0 ? "등록된 교재가 아직 없습니다" : "검색 결과가 없습니다"}
+              {webzines.length === 0 ? t("webzine.emptyNone") : t("webzine.emptySearch")}
             </p>
             <p className="text-sm text-muted-foreground">
               {webzines.length === 0
-                ? "교재가 등록되면 이곳에 표시됩니다"
-                : "다른 검색어나 필터로 시도해보세요"}
+                ? t("webzine.emptyNoneBody")
+                : t("webzine.emptySearchBody")}
             </p>
           </div>
         ) : (

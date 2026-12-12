@@ -1,18 +1,26 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { ArrowRight, Gamepad2, BookOpen, Video, Sparkles } from "lucide-react";
+import { ArrowRight, Gamepad2, BookOpen, Video, Sparkles, Smartphone } from "lucide-react";
 import { motion } from "framer-motion";
 import HeroLearningPreview from "./HeroLearningPreview";
+import { useI18n } from "@/lib/i18n";
+import "@/lib/installux";
 
-const METHODS = [
-  { icon: Gamepad2, label: "영어 게임", sub: "재미있는 반복학습" },
-  { icon: BookOpen, label: "웹교재", sub: "단계별 자기주도 학습" },
-  { icon: Video, label: "외국인 수업", sub: "실제 영어회화 연습" },
+const METHOD_KEYS = [
+  { icon: Gamepad2, labelKey: "hero.game", subKey: "hero.gameSub" },
+  { icon: BookOpen, labelKey: "hero.book", subKey: "hero.bookSub" },
+  { icon: Video, labelKey: "hero.video", subKey: "hero.videoSub" },
 ];
 
 export default function HeroSection({ user }) {
+  const { t } = useI18n();
   const startHref = user ? "/games" : "/auth";
+
+  // 앱 다운로드 — InstallUX 네이티브 설치창 또는 브라우저별 안내
+  const installApp = () => {
+    if (window.InstallUX?.start) window.InstallUX.start();
+  };
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-primary via-[#163356] to-[#0d2240] text-white">
@@ -43,45 +51,47 @@ export default function HeroSection({ user }) {
           >
             <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-5 py-2 mb-7 text-sm font-semibold border border-white/10">
               <Sparkles className="w-4 h-4 text-secondary" />
-              원하는 방법으로 자유롭게 시작하는 영어 공부
+              {t("hero.badge")}
             </div>
 
             <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-black tracking-tight mb-6 leading-[1.25]">
-              영어를 <span className="text-secondary">보고</span>,<br />
-              <span className="text-secondary">듣고, 따라 말하세요!</span>
+              {t("hero.titleA")}
+              <span className="text-secondary">{t("hero.titleBold")}</span>
+              {t("hero.titleB")}
+              <br />
+              <span className="text-secondary">{t("hero.titleC")}</span>
             </h1>
 
             <p className="text-base sm:text-lg text-white/85 mb-8 max-w-xl leading-relaxed mx-auto lg:mx-0">
-              디지털 교재로 보면서, 페이지마다 준비된 영어 음성을 듣고, 문장을 반복해 따라 말하세요.
-              말한 문장과 학습 시간은 자동으로 기록되어 나의 학습기록에서 확인할 수 있습니다.
+              {t("hero.desc")}
             </p>
 
             {/* 학습 방식 간단 안내 */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mb-8">
-              {METHODS.map((m, i) => {
+              {METHOD_KEYS.map((m) => {
                 const Icon = m.icon;
                 return (
                   <div
-                    key={m.label}
+                    key={m.labelKey}
                     className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-4 py-2 border border-white/10"
                   >
                     <Icon className="w-4 h-4 text-secondary" />
-                    <span className="text-sm font-semibold">{m.label}</span>
-                    <span className="text-xs text-white/60 hidden sm:inline">— {m.sub}</span>
+                    <span className="text-sm font-semibold">{t(m.labelKey)}</span>
+                    <span className="text-xs text-white/60 hidden sm:inline">— {t(m.subKey)}</span>
                   </div>
                 );
               })}
             </div>
 
             {/* 버튼 */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center lg:justify-start">
               <Button
                 asChild
                 size="lg"
                 className="bg-secondary hover:bg-secondary/90 text-white text-base px-8 py-6 rounded-2xl font-bold shadow-xl shadow-secondary/20"
               >
                 <Link to={startHref}>
-                  게임학습 시작하기 <ArrowRight className="ml-2 w-5 h-5" />
+                  {t("hero.ctaStart")} <ArrowRight className="ml-2 w-5 h-5" />
                 </Link>
               </Button>
               <Button
@@ -91,9 +101,18 @@ export default function HeroSection({ user }) {
                 className="border-white/25 text-white hover:bg-white/10 text-base px-8 py-6 rounded-2xl font-bold bg-transparent"
               >
                 <Link to="/webzine">
-                  <BookOpen className="mr-2 w-5 h-5" /> 영어 교재 보기
+                  <BookOpen className="mr-2 w-5 h-5" /> {t("hero.ctaBook")}
                 </Link>
               </Button>
+              {/* 앱 다운로드 — 홈에서 바로 보이는 설치 버튼 */}
+              <button
+                type="button"
+                onClick={installApp}
+                className="inline-flex items-center justify-center gap-2 bg-white text-primary hover:bg-white/90 text-base px-8 py-6 rounded-2xl font-bold shadow-xl shadow-black/20 transition-colors"
+              >
+                <Smartphone className="w-5 h-5" />
+                {t("hero.ctaInstall")}
+              </button>
             </div>
 
             {/* 외국인 수업 안내 링크 */}
@@ -103,7 +122,7 @@ export default function HeroSection({ user }) {
                 className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-white/80 hover:text-secondary transition-colors"
               >
                 <Video className="w-4 h-4" />
-                외국인 수업 알아보기
+                {t("hero.zoom")}
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
