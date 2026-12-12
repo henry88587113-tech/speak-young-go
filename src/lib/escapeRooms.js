@@ -13,7 +13,7 @@
  *    records 문서에 그 문자열이 있을 때만 쓰기를 허용하기 때문이다(2026-12-13 실측).
  */
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { ensureYounggoApp } from '@/lib/younggoFirebase.js';
+import { ensureSignedIn } from '@/lib/younggoFirebase.js';
 
 const COLLECTION = 'records';
 const ENTITY = 'EscapeRoom';
@@ -26,7 +26,8 @@ export const ESCAPE_START_DELAY_MS = 4200; // 3·2·1 + GO
 
 export async function isRealtimeAvailable() {
   try {
-    const { db } = await ensureYounggoApp();
+    const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
     return !!db;
   } catch (e) {
     return false;
@@ -122,7 +123,8 @@ async function removeIfStale(db, code) {
 
 /** 방 만들기 (혼자 연습은 방을 만들지 않는다 — 이 기기에서만) */
 export async function createEscapeRoom({ level, capacity, mode, name, seed, doorTotal, hostPlays = true }) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = makeEscapeCode();
     if (await removeIfStale(db, code)) continue;
@@ -153,7 +155,8 @@ export async function createEscapeRoom({ level, capacity, mode, name, seed, door
 }
 
 export async function getEscapeRoom(code) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   return normalizeRoom(await readRaw(db, normalizeEscapeCode(code)));
 }
 
@@ -164,7 +167,8 @@ export async function getEscapeRoom(code) {
  *  30명 교실 게임에서 문제가 되지 않도록 소프트 정원으로 둔다.)
  */
 export async function joinEscapeRoom(code, name) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   const normalized = normalizeEscapeCode(code);
   const pid = getEscapePid();
   const raw = await readRaw(db, normalized);
@@ -192,7 +196,8 @@ export async function joinEscapeRoom(code, name) {
 
 /** 방장이 시작 — 모두 같은 start_ms 를 기준으로 3·2·1 뒤 출발한다 */
 export async function startEscapeRoom(code) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   const normalized = normalizeEscapeCode(code);
   const pid = getEscapePid();
   const room = await getEscapeRoom(normalized);
@@ -211,7 +216,8 @@ export async function startEscapeRoom(code) {
 
 /** 내 진행도만 갱신 (내 칸만 merge — 다른 참가자 기록은 그대로) */
 export async function updateEscapeProgress(code, pid, patch) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   const normalized = normalizeEscapeCode(code);
   const data = {};
   if (patch?.doors !== undefined) data.doors = Number(patch.doors) || 0;
@@ -238,7 +244,8 @@ export async function finishEscapePlayer(code, pid, patch) {
 
 /** 중계 대상 지정 (방장 전용) */
 export async function setEscapeWatch(code, pid) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   await setDoc(roomRef(db, normalizeEscapeCode(code)), {
     watch_pid: pid, __entity: ENTITY, __updated: Date.now(),
   }, { merge: true });
@@ -246,7 +253,8 @@ export async function setEscapeWatch(code, pid) {
 
 /** 나가기 — 방장이 나가면 방을 닫고(문서 삭제), 참가자는 left 표시 */
 export async function leaveEscapeRoom(code, pid) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   const normalized = normalizeEscapeCode(code);
   try {
     const room = await getEscapeRoom(normalized);
@@ -267,7 +275,8 @@ export async function leaveEscapeRoom(code, pid) {
 
 /** 방 닫기 (방장) */
 export async function closeEscapeRoom(code) {
-  const { db } = await ensureYounggoApp();
+  const { db, uid } = await ensureSignedIn();
+  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
   await deleteDoc(roomRef(db, normalizeEscapeCode(code))).catch(() => undefined);
 }
 

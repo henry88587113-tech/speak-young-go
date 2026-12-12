@@ -41,6 +41,11 @@ function saveBest(level, ms) {
 function buzz() {
   try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) { /* noop */ }
 }
+function isAuthError(e) {
+  const text = `${e?.code || ''} ${e?.message || ''}`;
+  return /auth_required|permission|insufficient|unauthenticated/i.test(text);
+}
+
 function levelKey(id) {
   return { 초등: 'elementary', 중등: 'middle', 고등: 'high', 수능: 'suneung' }[id] || 'middle';
 }
@@ -116,8 +121,10 @@ export default function EscapePage() {
 
   useEffect(() => {
     let alive = true;
-    isRealtimeAvailable().then((ok) => { if (alive) setRealtime(ok); });
-    return () => { alive = false; };
+    const check = () => isRealtimeAvailable().then((ok) => { if (alive) setRealtime(ok); });
+    check();
+    const tm = setInterval(check, 60000);
+    return () => { alive = false; clearInterval(tm); };
   }, []);
 
   useEffect(() => {
@@ -212,7 +219,7 @@ export default function EscapePage() {
       roomRef.current = created;
       setScreen('lobby');
     } catch (e) {
-      setNotice(e?.message || t('esc.err.create'));
+      setNotice(isAuthError(e) ? t('esc.err.auth') : (e?.message || t('esc.err.create')));
     }
     setBusy(false);
   };
@@ -248,7 +255,7 @@ export default function EscapePage() {
       roomRef.current = fresh;
       setScreen('lobby');
     } catch (e) {
-      setNotice(t('esc.err.join'));
+      setNotice(isAuthError(e) ? t('esc.err.auth') : t('esc.err.join'));
     }
     setBusy(false);
   };
@@ -261,7 +268,7 @@ export default function EscapePage() {
       if (res?.room) { setRoom(res.room); roomRef.current = res.room; }
       if (res?.error) setNotice(t('esc.err.start'));
     } catch (e) {
-      setNotice(t('esc.err.start'));
+      setNotice(isAuthError(e) ? t('esc.err.auth') : t('esc.err.start'));
     }
     setBusy(false);
   };

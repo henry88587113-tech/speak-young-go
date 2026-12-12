@@ -173,3 +173,20 @@ service cloud.firestore {
 - 1:1 방: 코드 발급 → 입장 2/2 → 동시 출발 → **양쪽 같은 문제 덱** → 호스트 1/5문이 게스트 순위표에 3.5초 내 반영
 - 다인원 방: 3/4 입장·전원 동시 출발
 - 캡처: `shots/live/01-home.png`, `02-tutor-conversation.png`, `03-escape-play.png`, `04-escape-result.png`, `05-escape-mobile.png`, `06-escape-room.png`, `07-escape-group.png`, `08-tutor-key-dialog.png`
+
+### 5-5. 실시간 방 로그인 제한 대응 (2026-12-13)
+
+- Firestore 보안 규칙이 `request.auth != null` 을 요구하므로, 방탈출 실시간 방은 익명 로그인이 필요하다.
+- 검증 중 같은 IP에서 익명 계정을 수십 개 만들자 Firebase Auth가 `400 TOO_MANY_ATTEMPTS_TRY_LATER`(기기·IP 단위 일시 차단)를 돌려주기 시작했다. 이때 Firestore 쓰기는 `Missing or insufficient permissions` 로 거절된다.
+- 그래서 앱을 이렇게 보강했다.
+  - `younggoFirebase.ensureSignedIn()` — 로그인 실패 시 60초 간격으로만 재시도(폭주 방지).
+  - `isRealtimeAvailable()` — 로그인 사용자가 없으면 false → 방 만들기/입장 버튼 비활성 + 한국어 안내.
+  - 방 생성·입장·시작의 권한 오류를 `esc.err.auth` 문구로 바꿔, 영어 원문 오류가 사용자에게 노출되지 않게 함.
+  - 혼자 연습·AI 튜터는 로그인 없이 그대로 동작.
+- 실제 사용자는 기기당 익명 계정 1개만 만들므로 정상 환경에서는 이 제한을 만나지 않는다. 다만 한 교실(같은 공인 IP)에서 30명이 한꺼번에 처음 접속하는 경우에도 같은 제한이 걸릴 수 있으니, 실제 학교 네트워크에서 한 번 시험할 것을 권장한다. 걸리면 잠시 뒤 다시 시도하거나 혼자 연습을 쓰면 된다.
+
+### 5-6. Gemini 키 저장·삭제 정책
+
+- 저장: `records/AppSetting:younggo_gemini` (모든 방문자 공용) + 이 브라우저 localStorage.
+- `키 지우기` 는 **이 브라우저에서만** 끈다(다른 방문자의 공용 키를 한 번에 지우지 않도록). 공용 키 교체는 새 키를 저장하는 방식으로 한다.
+- Firestore 규칙상 records 는 로그인 사용자에게 쓰기가 열려 있어, 방문자가 공용 키를 덮어쓸 수 있다. 운영 전 규칙을 관리자 전용으로 좁히는 것이 좋다.

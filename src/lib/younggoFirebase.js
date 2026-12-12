@@ -13,6 +13,7 @@ import { firebaseConfig } from '@/api/firebaseConfig.js';
 export const APP_NAME = 'younggo-live';
 
 let readyPromise = null;
+let lastSignInAttempt = 0;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,15 +32,28 @@ export async function ensureYounggoApp() {
       if (!app) app = initializeApp(firebaseConfig, APP_NAME);
       const db = getFirestore(app);
       const auth = getAuth(app);
-      if (!auth.currentUser) {
-        try {
-          await signInAnonymously(auth);
-        } catch (e) {
-          /* 로그인 실패 시 읽기만 가능 */
-        }
-      }
-      return { app, db, auth, uid: auth.currentUser?.uid || '' };
+      return { app, db, auth, uid: auth.currentUser?.uid || '', signInError: '' };
     })();
   }
   return readyPromise;
+}
+
+/**
+ * 익명 로그인 보장 — 실패(예: TOO_MANY_ATTEMPTS_TRY_LATER)하면 60초 간격으로만 다시 시도한다.
+ * @returns {{db:any, auth:any, uid:string, signInError:string}}
+ */
+export async function ensureSignedIn() {
+  const base = await ensureYounggoApp();
+  const auth = base.auth;
+  if (auth.currentUser) return { ...base, uid: auth.currentUser.uid, signInError: '' };
+  if (Date.now() - lastSignInAttempt < 60000) {
+    return { ...base, uid: '', signInError: 'recent_attempt' };
+  }
+  lastSignInAttempt = Date.now();
+  try {
+    await signInAnonymously(auth);
+    return { ...base, uid: auth.currentUser?.uid || '', signInError: '' };
+  } catch (e) {
+    return { ...base, uid: '', signInError: e?.code || e?.message || 'sign_in_failed' };
+  }
 }

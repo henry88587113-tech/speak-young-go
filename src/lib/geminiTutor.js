@@ -29,7 +29,7 @@ const STORAGE_KEY = 'younggo_gemini_tutor_v1';
 function sanitize(raw) {
   const apiKey = typeof raw?.api_key === 'string' ? raw.api_key.trim() : '';
   const model = typeof raw?.model === 'string' && raw.model.trim() ? raw.model.trim() : GEMINI_MODEL;
-  return { api_key: apiKey, model };
+  return { api_key: apiKey, model, cleared: raw?.cleared === true };
 }
 
 function readLocal() {
@@ -63,6 +63,10 @@ export function maskApiKey(apiKey) {
  */
 export async function loadGeminiSettings() {
   const local = readLocal();
+  // 이 브라우저에서 '키 끄기'를 누른 경우 — 공용 키가 있어도 이 기기에서는 내장 엔진을 쓴다.
+  if (local.cleared && !local.api_key) {
+    return { api_key: '', model: local.model || GEMINI_MODEL, source: 'cleared', connected: false, remote_error: '' };
+  }
   let remote = {};
   let remoteError = '';
   try {
@@ -90,7 +94,7 @@ export async function loadGeminiSettings() {
 /** 키 저장 — 브라우저에 먼저, Firestore 공용 설정에도 best-effort */
 export async function saveGeminiSettings(values) {
   const settings = sanitize(values);
-  const localSaved = writeLocal(settings);
+  const localSaved = writeLocal({ ...settings, cleared: false });
   let remoteSaved = false;
   let remoteError = '';
   if (settings.api_key) {
@@ -112,21 +116,13 @@ export async function saveGeminiSettings(values) {
   return { settings, local_saved: localSaved, remote_saved: remoteSaved, remote_error: remoteError };
 }
 
-/** 키 지우기 — 이 브라우저 + 공용 설정 모두 */
+/**
+ * 키 끄기 — 이 브라우저에서만 끈다.
+ * (공용 설정의 키를 다른 방문자까지 한 번에 지우지 않도록 서버는 건드리지 않는다.
+ *  공용 키 교체는 새 키를 저장하는 방식으로 한다.)
+ */
 export async function clearGeminiSettings() {
-  writeLocal({ api_key: '', model: GEMINI_MODEL });
-  try {
-    const { db } = await ensureYounggoApp();
-    await setDoc(doc(db, ...SETTINGS_DOC_PATH), {
-      __entity: 'AppSetting',
-      __updated: Date.now(),
-      api_key: '',
-      cleared: true,
-      updated_ms: Date.now(),
-    }, { merge: true });
-  } catch (e) {
-    /* 서버를 못 지워도 이 브라우저에서는 지워진다 */
-  }
+  writeLocal({ api_key: '', model: GEMINI_MODEL, cleared: true });
   return true;
 }
 
