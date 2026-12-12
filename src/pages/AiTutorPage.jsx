@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   Mic, MicOff, Square, Send, Volume2, VolumeX, RotateCcw, Sparkles,
   Phone, PhoneOff, Loader2, Wand2, AlertCircle, MessageSquare, Gamepad2, ChevronRight,
+  KeyRound, PlugZap, Eye, EyeOff, ShieldCheck, Zap, Trash2, ExternalLink,
 } from 'lucide-react';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from '@/components/ui/dialog';
 import TutorAvatarStage from '@/components/tutor/TutorAvatarStage';
 import {
   TUTOR_SCENARIOS, correctEnglish, buildTutorTurn, buildOpening, getScenario,
@@ -12,6 +16,13 @@ import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
   createRecognizer, ttsSupported,
 } from '@/lib/tutorSpeech';
+import {
+  loadGeminiSettings, saveGeminiSettings, clearGeminiSettings, requestGeminiTutor,
+  testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
+} from '@/lib/geminiTutor';
+import {
+  GUEST_TRIAL_LIMIT, getTrialUsed, addTrialTurn, resetTrial, onTrialChange,
+} from '@/lib/tutorTrial';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -51,6 +62,15 @@ export default function AiTutorPage() {
   const [callState, setCallState] = useState('idle'); // idle | speaking | listening | thinking | paused
   const [callHeard, setCallHeard] = useState('');
   const [callTip, setCallTip] = useState(() => readBool(CALL_TIP_KEY, true));
+  const [gemini, setGemini] = useState({ connected: false, api_key: '', model: GEMINI_MODEL, source: 'loading' });
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [keyReveal, setKeyReveal] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyResult, setKeyResult] = useState(null);
+  const [trialUsed, setTrialUsed] = useState(() => getTrialUsed());
+  const [engineNotice, setEngineNotice] = useState('');
+  const [lastEngine, setLastEngine] = useState('local');
 
   const energyRef = useRef(0);
   const speechRef = useRef(null);
@@ -66,6 +86,8 @@ export default function AiTutorPage() {
   const beginListeningRef = useRef(null);
   const endCallRef = useRef(null);
   const scenarioRef = useRef(scenarioId);
+  const historyRef = useRef([]);
+  const geminiRef = useRef(gemini);
 
   const micSupported = useMemo(() => recognitionSupported(), []);
   const voiceSupported = useMemo(() => ttsSupported(), []);
@@ -74,6 +96,28 @@ export default function AiTutorPage() {
   useEffect(() => { soundRef.current = soundOn; writeBool(SOUND_KEY, soundOn); }, [soundOn]);
   useEffect(() => { callTipRef.current = callTip; writeBool(CALL_TIP_KEY, callTip); }, [callTip]);
   useEffect(() => { scenarioRef.current = scenarioId; }, [scenarioId]);
+  useEffect(() => { geminiRef.current = gemini; }, [gemini]);
+
+  /* Gemini 키 불러오기 (Firestore 공용 설정 > 이 브라우저) */
+  useEffect(() => {
+    let alive = true;
+    loadGeminiSettings()
+      .then((settings) => {
+        if (!alive) return;
+        setGemini(settings);
+        if (settings.connected) setEngineNotice('');
+      })
+      .catch(() => {
+        if (alive) setGemini({ connected: false, api_key: '', model: GEMINI_MODEL, source: 'error' });
+      });
+    return () => { alive = false; };
+  }, []);
+
+  /* 체험 횟수 — 다른 탭에서 쓴 횟수도 즉시 따라간다 */
+  useEffect(() => {
+    setTrialUsed(getTrialUsed());
+    return onTrialChange(() => setTrialUsed(getTrialUsed()));
+  }, []);
 
   const setCallPhase = useCallback((phase) => {
     callStateRef.current = phase;
@@ -154,8 +198,10 @@ export default function AiTutorPage() {
     setScenarioId(id);
     scenarioRef.current = id;
     turnRef.current = 0;
+    historyRef.current = [];
     setStats({ turns: 0, corrections: 0 });
     setNotice('');
+    setEngineNotice('');
     setInput('');
     setCallHeard('');
     const opening = buildOpening(id);
@@ -200,8 +246,8 @@ export default function AiTutorPage() {
         if (isFinal && text) {
           const c = callRef.current;
           c.silentTurns = 0;
-          if (c.timer) clearTimeout(c.timer);
-          c.timer = null;
+          if (c.timer) { clearTimeout(c.timer); c.timer = null; }
+          setCallPhase('thinking');
           if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
           sendRef.current?.(text, { fromCall: true });
         }
@@ -209,14 +255,15 @@ export default function AiTutorPage() {
       onEnd: () => {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
-        if (callStateRef.current === 'listening' && !c.timer) {
-          // 말이 끝난 뒤 결과가 없으면 한 번 더 듣는다. 두 번 비면 잠시 멈춘다.
-          c.silentTurns += 1;
-          if (c.silentTurns >= 2) {
-            setCallPhase('paused');
-          } else {
-            c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, 700);
-          }
+        if (callStateRef.current !== 'listening') return;
+        if (c.timer) { clearTimeout(c.timer); c.timer = null; }
+        // 말이 끝난 뒤 결과가 없으면 한 번 더 듣는다. 두 번 비면 잠시 멈춘다.
+        c.silentTurns += 1;
+        setCallHeard('');
+        if (c.silentTurns >= 2) {
+          setCallPhase('paused');
+        } else {
+          c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, 600);
         }
       },
       onError: (message) => {
@@ -301,12 +348,48 @@ export default function AiTutorPage() {
 
     const turn = turnRef.current;
     turnRef.current = turn + 1;
-    const reply = buildTutorTurn({
-      scenarioId: scenarioRef.current,
-      turnIndex: turn,
-      studentText: text,
-      correction,
-    });
+
+    let reply = null;
+    let usedEngine = 'local';
+    const trialLeft = GUEST_TRIAL_LIMIT - getTrialUsed();
+    if (geminiRef.current.connected && geminiRef.current.api_key && trialLeft > 0) {
+      const g = await requestGeminiTutor({
+        apiKey: geminiRef.current.api_key,
+        model: geminiRef.current.model || GEMINI_MODEL,
+        history: historyRef.current,
+        studentText: text,
+        scenarioId: scenarioRef.current,
+        scenario: getScenario(scenarioRef.current),
+      });
+      if (g.ok) {
+        reply = {
+          english: g.english,
+          korean: g.korean,
+          chips: g.chips,
+          praise: g.praise,
+          coachTip: g.correction?.tips?.[0] || null,
+        };
+        usedEngine = 'gemini';
+      } else {
+        setEngineNotice(g.message || t('tutor.gemini.fallback'));
+      }
+    }
+    if (!reply) {
+      reply = buildTutorTurn({
+        scenarioId: scenarioRef.current,
+        turnIndex: turn,
+        studentText: text,
+        correction,
+      });
+    }
+    setLastEngine(usedEngine);
+    historyRef.current = [...historyRef.current, { role: 'student', text }, { role: 'tutor', text: reply.english }].slice(-12);
+
+    const usedNow = addTrialTurn();
+    setTrialUsed(usedNow);
+    if (usedNow >= GUEST_TRIAL_LIMIT) {
+      setEngineNotice(t('tutor.trial.overNotice'));
+    }
 
     const tutorMsgId = `t-${Date.now()}`;
     setMessages((prev) => [...prev, {
@@ -343,7 +426,7 @@ export default function AiTutorPage() {
     } else if (soundRef.current) {
       speak(reply.english, tutorMsgId);
     }
-  }, [busy, input, speak, speakTipKo, stopAllAudio, setCallPhase]);
+  }, [busy, input, speak, speakTipKo, stopAllAudio, setCallPhase, t]);
   sendRef.current = send;
 
   function correctionTipFallback(correction) {
@@ -378,6 +461,53 @@ export default function AiTutorPage() {
     try { rec.start(); } catch (e) { setListening(false); setNotice(t('tutor.micUnsupported')); }
   }, [listening, t]);
 
+  const handleTestKey = useCallback(async () => {
+    const key = keyDraft.trim() || gemini.api_key;
+    if (!key) { setKeyResult({ ok: false, message: t('tutor.gemini.needKey') }); return; }
+    setKeyBusy(true);
+    setKeyResult(null);
+    const res = await testGeminiKey(key, gemini.model || GEMINI_MODEL);
+    setKeyBusy(false);
+    setKeyResult(res.ok
+      ? { ok: true, message: t('tutor.gemini.testOk', { model: res.model || GEMINI_MODEL, ms: res.latency_ms || 0 }) }
+      : { ok: false, message: res.message });
+  }, [keyDraft, gemini, t]);
+
+  const handleSaveKey = useCallback(async () => {
+    const key = keyDraft.trim();
+    if (!key) { setKeyResult({ ok: false, message: t('tutor.gemini.needKey') }); return; }
+    setKeyBusy(true);
+    setKeyResult(null);
+    const saved = await saveGeminiSettings({ api_key: key, model: gemini.model || GEMINI_MODEL });
+    const next = {
+      api_key: saved.settings.api_key,
+      model: saved.settings.model,
+      connected: true,
+      source: saved.remote_saved ? 'firestore' : 'local',
+      remote_error: saved.remote_error,
+    };
+    setGemini(next);
+    setKeyDraft('');
+    setEngineNotice('');
+    setKeyResult({
+      ok: true,
+      message: saved.remote_saved ? t('tutor.gemini.savedBoth') : t('tutor.gemini.savedLocal'),
+    });
+    setKeyBusy(false);
+  }, [keyDraft, gemini.model, t]);
+
+  const handleClearKey = useCallback(async () => {
+    setKeyBusy(true);
+    await clearGeminiSettings();
+    setGemini({ connected: false, api_key: '', model: GEMINI_MODEL, source: 'none' });
+    setKeyDraft('');
+    setKeyResult({ ok: true, message: t('tutor.gemini.cleared') });
+    setKeyBusy(false);
+  }, [t]);
+
+  const trialRemaining = Math.max(0, GUEST_TRIAL_LIMIT - trialUsed);
+  const trialOver = trialRemaining <= 0;
+
   const avatarLabels = {
     speaking: t('tutor.status.speaking'),
     listening: t('tutor.status.listening'),
@@ -405,6 +535,19 @@ export default function AiTutorPage() {
           </span>
           <span className="rounded-full bg-primary/5 px-2.5 py-1 text-[11px] font-bold text-primary/70">
             {t('tutor.freeTag')}
+          </span>
+          <span
+            data-testid="tutor-trial-badge"
+            className={cn(
+              'rounded-full px-2.5 py-1 text-[11px] font-black ring-1 ring-inset',
+              trialOver
+                ? 'bg-rose-50 text-rose-600 ring-rose-200'
+                : trialRemaining <= 2
+                  ? 'bg-amber-50 text-amber-700 ring-amber-200'
+                  : 'bg-secondary/10 text-secondary ring-secondary/20'
+            )}
+          >
+            {trialOver ? t('tutor.trial.done') : t('tutor.trial.badge', { n: trialRemaining, all: GUEST_TRIAL_LIMIT })}
           </span>
         </div>
         <h1 className="mt-2 text-2xl font-black tracking-tight text-primary sm:text-3xl">{t('tutor.title')}</h1>
@@ -544,13 +687,37 @@ export default function AiTutorPage() {
             </div>
           </div>
 
-          {/* 엔진 상태 */}
+          {/* 엔진 상태 — 사실대로 표시 */}
           <div className="rounded-2xl border border-border bg-muted/40 p-3" data-testid="tutor-engine-status">
             <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-primary/80">
-              <Wand2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />
-              {t('tutor.engineLocal')}
+              {gemini.connected ? <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" /> : <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />}
+              {gemini.connected
+                ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
+                : t('tutor.engineLocal')}
             </p>
-            <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{t('tutor.engineDetail')}</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
+              {gemini.connected
+                ? t('tutor.gemini.detailConnected', { key: maskApiKey(gemini.api_key), n: GEMINI_FREE_QUOTA.requests_per_day })
+                : t('tutor.engineDetail')}
+            </p>
+            <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
+              {trialOver ? t('tutor.trial.engineNote') : t('tutor.trial.engineNoteLeft', { n: trialRemaining })}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button
+                type="button"
+                onClick={() => { setKeyOpen(true); setKeyResult(null); }}
+                className="inline-flex items-center gap-1 text-[10px] font-medium text-secondary underline decoration-secondary/30 underline-offset-2"
+                data-testid="tutor-open-key"
+              >
+                <KeyRound className="h-3 w-3" /> {t('tutor.gemini.keyBtn')}
+              </button>
+              {lastEngine === 'gemini' && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-secondary">
+                  <PlugZap className="h-3 w-3" /> {t('tutor.gemini.lastGemini')}
+                </span>
+              )}
+            </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
               <span className={cn('rounded-full px-2 py-0.5', voiceSupported ? 'bg-white text-primary/70' : 'bg-amber-50 text-amber-700')}>
                 {voiceSupported ? t('tutor.ttsOn') : t('tutor.ttsUnsupported')}
@@ -626,6 +793,11 @@ export default function AiTutorPage() {
                 <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> {notice}
               </p>
             )}
+            {engineNotice && (
+              <p className="mb-2 flex items-start gap-1 rounded-lg bg-primary/5 px-2.5 py-1.5 text-[11px] text-primary/80" data-testid="tutor-engine-notice">
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-secondary" /> {engineNotice}
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -675,6 +847,115 @@ export default function AiTutorPage() {
           </div>
         </div>
       </div>
+
+      {/* Gemini 키 설정 */}
+      <Dialog open={keyOpen} onOpenChange={setKeyOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <KeyRound className="h-4 w-4 text-secondary" /> {t('tutor.gemini.dialogTitle')}
+            </DialogTitle>
+            <DialogDescription className="text-[12px] leading-relaxed">
+              {t('tutor.gemini.dialogDesc')}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 text-sm text-slate-600">
+            <p
+              className={cn(
+                'rounded-lg px-3 py-2 text-[12px] font-medium',
+                gemini.connected ? 'bg-secondary/10 text-primary' : 'bg-muted text-muted-foreground'
+              )}
+              data-testid="tutor-key-state"
+            >
+              {gemini.connected
+                ? t('tutor.gemini.connectedState', { model: gemini.model || GEMINI_MODEL, key: maskApiKey(gemini.api_key), src: gemini.source === 'firestore' ? t('tutor.gemini.srcRemote') : t('tutor.gemini.srcLocal') })
+                : t('tutor.gemini.noKey')}
+            </p>
+
+            <div>
+              <label className="text-[11px] font-semibold text-primary" htmlFor="gemini-key-input">
+                {t('tutor.gemini.keyLabel')}
+              </label>
+              <div className="mt-1 flex items-center gap-1.5">
+                <input
+                  id="gemini-key-input"
+                  type={keyReveal ? 'text' : 'password'}
+                  value={keyDraft}
+                  onChange={(e) => { setKeyDraft(e.target.value); setKeyResult(null); }}
+                  placeholder={gemini.connected ? t('tutor.gemini.keyPhReplace') : t('tutor.gemini.keyPh')}
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-testid="tutor-key-input"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-white px-2.5 font-mono text-[12px] text-primary outline-none focus:border-secondary/60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setKeyReveal((v) => !v)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-white text-primary/60"
+                  aria-label={keyReveal ? t('tutor.gemini.hide') : t('tutor.gemini.show')}
+                >
+                  {keyReveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                {t('tutor.gemini.getKey')}
+                <a href={GEMINI_STUDIO_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-secondary underline underline-offset-2">
+                  aistudio.google.com/apikey <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleTestKey}
+                disabled={keyBusy}
+                data-testid="tutor-key-test"
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1.5 text-[11.5px] font-bold text-primary hover:border-secondary/50 disabled:opacity-40"
+              >
+                {keyBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />} {t('tutor.gemini.test')}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveKey}
+                disabled={keyBusy || !keyDraft.trim()}
+                data-testid="tutor-key-save"
+                className="rounded-lg bg-secondary px-3 py-1.5 text-[11.5px] font-bold text-white disabled:opacity-40"
+              >
+                {t('tutor.gemini.save')}
+              </button>
+              {gemini.connected && (
+                <button
+                  type="button"
+                  onClick={handleClearKey}
+                  disabled={keyBusy}
+                  data-testid="tutor-key-clear"
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11.5px] font-bold text-rose-600 disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> {t('tutor.gemini.clear')}
+                </button>
+              )}
+            </div>
+
+            {keyResult && (
+              <p
+                className={cn('rounded-lg px-3 py-2 text-[11px] leading-relaxed', keyResult.ok ? 'bg-secondary/10 text-primary' : 'bg-rose-50 text-rose-700')}
+                data-testid="tutor-key-result"
+              >
+                {keyResult.message}
+              </p>
+            )}
+
+            <ul className="space-y-1 rounded-lg bg-muted px-3 py-2 text-[10.5px] leading-relaxed text-muted-foreground">
+              <li>· {t('tutor.gemini.noteBundle')}</li>
+              <li>· {t('tutor.gemini.noteQuota', { n: GEMINI_FREE_QUOTA.requests_per_day })}</li>
+              <li>· {t('tutor.gemini.noteExposure')}</li>
+              <li>· {t('tutor.gemini.noteTrial', { n: GUEST_TRIAL_LIMIT })}</li>
+            </ul>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

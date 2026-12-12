@@ -685,7 +685,7 @@ export default function EscapePage() {
                   <Timer className="h-3.5 w-3.5" /> {formatEscapeClock(elapsedMs)}
                 </span>
                 <span data-testid="escape-hud-score" className="rounded-lg bg-emerald-400/15 px-2 py-1 text-[11.5px] font-black text-emerald-200">
-                  {score}
+                  {t('esc.points', { s: score })}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -724,7 +724,8 @@ export default function EscapePage() {
             </div>
 
             {/* 조이스틱 + 방향 버튼 */}
-            <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center justify-between gap-3 sm:justify-start">
               <div
                 ref={padRef}
                 data-testid="escape-joystick"
@@ -754,7 +755,8 @@ export default function EscapePage() {
                 <DpadButton dir="s" onMove={move} label={t('esc.down')}><ArrowDown className="h-5 w-5" /></DpadButton>
                 <DpadButton dir="e" onMove={move} label={t('esc.right')}><ArrowRight className="h-5 w-5" /></DpadButton>
               </div>
-              <div className="flex-1 text-right">
+              </div>
+              <div className="text-center sm:flex-1 sm:text-right">
                 <p className="text-[11px] leading-relaxed text-white/45">{t('esc.moveHint')}</p>
                 <button type="button" onClick={exitToSetup} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-white/40 hover:text-rose-300">
                   <LogOut className="h-3 w-3" /> {t('esc.leave')}
@@ -848,7 +850,7 @@ export default function EscapePage() {
               {[
                 { label: t('esc.result.time'), value: formatEscapeClock(ms), id: 'escape-result-time' },
                 { label: t('esc.result.doors'), value: `${doorsDone}/${totalDoors}`, id: 'escape-result-doors' },
-                { label: t('esc.result.score'), value: `${score}`, id: 'escape-result-score' },
+                { label: t('esc.result.score'), value: t('esc.points', { s: score }), id: 'escape-result-score' },
               ].map((card) => (
                 <div key={card.label} className="rounded-xl bg-white px-3 py-2 shadow-sm">
                   <p className="text-[10px] font-bold text-muted-foreground">{card.label}</p>

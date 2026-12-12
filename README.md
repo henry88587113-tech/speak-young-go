@@ -22,6 +22,7 @@ Base44 프로젝트(`speak-young-go`)를 **Base44 의존성 없이 독립 실행
 
 - 공개: `/` `/about` `/news` `/koreanclick` `/curriculum` `/terms` `/privacy` `/company` `/zoom-guide`
 - 학습: `/games` `/level-test` `/dashboard` `/my-report` `/ranking` `/school-games` `/team-battle` `/diary`
+- 새 기능: `/ai-tutor` (AI 영어 아바타 대화 · 음성 통화 · 체험 5회) `/escape` (영어 미로 방탈출 · 180문항 랜덤 · 1:1/다인원 실시간 방)
 - 게임 15종: `/game/image-click` `card-flip` `typing` `spelling` `fill-blank` `sentence-order` `pattern` `timed-quiz` `pattern-training` `shadowing` `pattern-expansion` `vocab-match` `synonym-hunt` `context-vocab` `mock-exam`
 - 교재: `/webzine` `/webzine-listening/:id` `/listening-textbooks` `/listening-textbook/:id` `/listen-and-repeat` `/textbook-learn`
 - 역할: `/parent` `/instructor` `/admin` `/admin/*`

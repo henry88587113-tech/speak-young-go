@@ -3,23 +3,18 @@
  *
  * 영고 전용 Firebase(speak-young-go-live)의 Firestore 한 곳만 씁니다. (다른 프로젝트 금지 — 성헌님 규칙)
  *
- * 💰 요금 폭탄 방지 설계
- *  · 방 하나 = 문서 1개 `records/EscapeRoom:{방코드}`. 참가자 명단·진행도가 이 문서 안 players 배열에 들어간다.
- *    → 30명이 들어와도 순위표 전체를 읽기 1건으로 받는다.
- *  · 실시간 소켓 대신 1.2~3.5초 폴링(1회 = 읽기 1건). 매초 쓰지 않는다.
- *  · 쓰기는 입장·시작·진행 스냅숏·탈출·나가기 때만. 트랜잭션으로 동시 쓰기 충돌을 막는다.
- *
- * 참고: 이 프로젝트의 Firestore 규칙은 `records` 컬렉션 문서에 `__entity` 문자열이 있을 때만 쓰기를
- * 허용한다(2026-12-13 실측). 그래서 모든 방 문서에 `__entity: 'EscapeRoom'` 을 넣는다.
+ * 💰 요금 폭탄 방지 · 충돌 없는 설계
+ *  · 방 하나 = 문서 1개 `records/EscapeRoom:{방코드}`.
+ *  · 참가자는 **pid 를 키로 하는 map**(players.p1234 = {...})으로 저장한다.
+ *    → 각 참가자는 자기 칸만 `setDoc(..., {merge:true})` 로 갱신한다.
+ *      (배열을 통째로 다시 쓰지 않아 서로 덮어쓰지 않고, 버전 충돌 재시도도 생기지 않는다)
+ *  · 진행도 쓰기는 읽기 없이 쓰기 1건. 폴링은 1.1~2.6초에 읽기 1건.
+ *  · 방 문서에는 `__entity: 'EscapeRoom'` 이 들어간다 — 이 프로젝트 Firestore 규칙이
+ *    records 문서에 그 문자열이 있을 때만 쓰기를 허용하기 때문이다(2026-12-13 실측).
  */
-import { getApps, initializeApp } from 'firebase/app';
-import {
-  doc, getDoc, getFirestore, setDoc, deleteDoc, runTransaction,
-} from 'firebase/firestore';
-import { getAuth, signInAnonymously } from 'firebase/auth';
-import { firebaseConfig } from '@/api/firebaseConfig.js';
+import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { ensureYounggoApp } from '@/lib/younggoFirebase.js';
 
-const APP_NAME = 'younggo-live';
 const COLLECTION = 'records';
 const ENTITY = 'EscapeRoom';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // O/0, I/1 처럼 헷갈리는 글자 제외
@@ -29,45 +24,9 @@ const ROOM_TTL_MS = 3 * 60 * 60 * 1000; // 3시간 지난 방은 새로 열 때 
 export const ESCAPE_MAX_PLAYERS = 30;
 export const ESCAPE_START_DELAY_MS = 4200; // 3·2·1 + GO
 
-let readyPromise = null;
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * cloudSync(main.jsx)가 부팅 때 만드는 'younggo-live' 앱을 그대로 쓴다.
- * 혹시 아직 없으면 잠깐 기다린 뒤 만들고, 익명 로그인까지 마친다.
- */
-async function ensureReady() {
-  if (!readyPromise) {
-    readyPromise = (async () => {
-      let app = getApps().find((a) => a.name === APP_NAME);
-      if (!app) {
-        for (let i = 0; i < 90 && !app; i += 1) {
-          await sleep(100);
-          app = getApps().find((a) => a.name === APP_NAME);
-        }
-      }
-      if (!app) app = initializeApp(firebaseConfig, APP_NAME);
-      const db = getFirestore(app);
-      const auth = getAuth(app);
-      if (!auth.currentUser) {
-        try {
-          await signInAnonymously(auth);
-        } catch (e) {
-          /* 로그인 실패 시 읽기만 가능 */
-        }
-      }
-      return { db, auth, uid: auth.currentUser?.uid || '' };
-    })();
-  }
-  return readyPromise;
-}
-
 export async function isRealtimeAvailable() {
   try {
-    const { db } = await ensureReady();
+    const { db } = await ensureYounggoApp();
     return !!db;
   } catch (e) {
     return false;
@@ -117,9 +76,17 @@ function normalizePlayer(p = {}) {
   };
 }
 
+/** 저장형(players map 또는 예전 배열) → 화면용 배열 */
+function playersToArray(rawPlayers) {
+  if (Array.isArray(rawPlayers)) return rawPlayers.map(normalizePlayer);
+  if (rawPlayers && typeof rawPlayers === 'object') {
+    return Object.entries(rawPlayers).map(([pid, p]) => normalizePlayer({ ...(p || {}), pid: p?.pid || pid }));
+  }
+  return [];
+}
+
 function normalizeRoom(raw) {
   if (!raw) return null;
-  const players = Array.isArray(raw.players) ? raw.players.map(normalizePlayer) : [];
   return {
     code: String(raw.code || ''),
     level: String(raw.level || '중등'),
@@ -134,38 +101,33 @@ function normalizeRoom(raw) {
     created_ms: Number(raw.created_ms) || 0,
     start_ms: Number(raw.start_ms) || 0,
     start_delay_ms: Number(raw.start_delay_ms) || ESCAPE_START_DELAY_MS,
-    players,
+    players: playersToArray(raw.players),
   };
 }
 
-async function readRoom(db, code) {
+async function readRaw(db, code) {
   const snap = await getDoc(roomRef(db, code));
-  if (!snap.exists()) return null;
-  return normalizeRoom(snap.data());
+  return snap.exists() ? snap.data() : null;
 }
 
-/** 오래된 방 정리 — 새 방을 만들 때 자기 문서만 확인하고, 만료된 같은 코드는 지운다 */
+/** 오래된 방 정리 — 새 방을 만들 때 만료된 같은 코드는 지운다 */
 async function removeIfStale(db, code) {
-  const room = await readRoom(db, code);
-  if (room && room.created_ms && Date.now() - room.created_ms > ROOM_TTL_MS) {
+  const raw = await readRaw(db, code);
+  if (raw && Number(raw.created_ms) && Date.now() - Number(raw.created_ms) > ROOM_TTL_MS) {
     await deleteDoc(roomRef(db, code)).catch(() => undefined);
     return true;
   }
-  return false;
+  return !!raw;
 }
 
-/**
- * 방 만들기 (혼자 연습은 방을 만들지 않는다 — 이 기기에서만)
- * @returns {Promise<object>} 만들어진 방
- */
+/** 방 만들기 (혼자 연습은 방을 만들지 않는다 — 이 기기에서만) */
 export async function createEscapeRoom({ level, capacity, mode, name, seed, doorTotal, hostPlays = true }) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = makeEscapeCode();
     if (await removeIfStale(db, code)) continue;
-    const snap = await getDoc(roomRef(db, code));
-    if (snap.exists()) continue;
     const pid = getEscapePid();
+    const player = normalizePlayer({ pid, name, joined_ms: Date.now() });
     const room = {
       __entity: ENTITY,
       __updated: Date.now(),
@@ -182,7 +144,7 @@ export async function createEscapeRoom({ level, capacity, mode, name, seed, door
       created_ms: Date.now(),
       start_ms: 0,
       start_delay_ms: ESCAPE_START_DELAY_MS,
-      players: [normalizePlayer({ pid, name, joined_ms: Date.now() })],
+      players: { [pid]: player },
     };
     await setDoc(roomRef(db, code), room);
     return normalizeRoom(room);
@@ -191,68 +153,82 @@ export async function createEscapeRoom({ level, capacity, mode, name, seed, door
 }
 
 export async function getEscapeRoom(code) {
-  const { db } = await ensureReady();
-  return readRoom(db, normalizeEscapeCode(code));
+  const { db } = await ensureYounggoApp();
+  return normalizeRoom(await readRaw(db, normalizeEscapeCode(code)));
 }
 
 /**
  * 방 입장 — 이미 시작한 방은 입장 불가, 정원이 차면 full.
- * @returns {{room?:object, error?:string}}
+ * 내 칸만 merge 로 쓰기 때문에 다른 참가자의 기록을 건드리지 않는다.
+ * (정원 확인과 쓰기 사이에 아주 짧은 틈이 있어, 동시에 누르면 정원을 1명 넘길 수 있다.
+ *  30명 교실 게임에서 문제가 되지 않도록 소프트 정원으로 둔다.)
  */
 export async function joinEscapeRoom(code, name) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   const normalized = normalizeEscapeCode(code);
   const pid = getEscapePid();
-  let result = null;
-  await runTransaction(db, async (tx) => {
-    const ref = roomRef(db, normalized);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) { result = { error: 'not_found' }; return; }
-    const room = normalizeRoom(snap.data());
-    if (room.status === 'playing' || room.status === 'closed') { result = { error: 'already_started' }; return; }
-    const active = room.players.filter((p) => !p.left);
-    if (!active.some((p) => p.pid === pid) && active.length >= room.capacity) { result = { error: 'full' }; return; }
-    const players = room.players.filter((p) => p.pid !== pid);
-    players.push(normalizePlayer({ pid, name, joined_ms: Date.now() }));
-    const next = { ...snap.data(), players, __updated: Date.now() };
-    tx.set(ref, next, { merge: false });
-    result = { room: normalizeRoom(next) };
-  });
-  return result || { error: 'failed' };
+  const raw = await readRaw(db, normalized);
+  if (!raw) return { error: 'not_found' };
+  const room = normalizeRoom(raw);
+  if (room.status === 'playing' || room.status === 'closed') return { error: 'already_started' };
+  const active = room.players.filter((p) => !p.left);
+  const already = active.some((p) => p.pid === pid);
+  if (!already && active.length >= room.capacity) return { error: 'full' };
+
+  const player = normalizePlayer({ pid, name, joined_ms: Date.now() });
+  try {
+    await setDoc(roomRef(db, normalized), {
+      __entity: ENTITY,
+      __updated: Date.now(),
+      players: { [pid]: player },
+    }, { merge: true });
+  } catch (e) {
+    return { error: 'failed' };
+  }
+
+  const fresh = await getEscapeRoom(normalized);
+  return fresh ? { room: fresh } : { error: 'not_found' };
 }
 
 /** 방장이 시작 — 모두 같은 start_ms 를 기준으로 3·2·1 뒤 출발한다 */
 export async function startEscapeRoom(code) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   const normalized = normalizeEscapeCode(code);
   const pid = getEscapePid();
-  let result = null;
-  await runTransaction(db, async (tx) => {
-    const ref = roomRef(db, normalized);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) { result = { error: 'not_found' }; return; }
-    const room = normalizeRoom(snap.data());
-    if (room.host_pid !== pid) { result = { error: 'not_host' }; return; }
-    if (room.status === 'playing') { result = { room }; return; }
-    const next = { ...snap.data(), status: 'playing', start_ms: Date.now(), __updated: Date.now() };
-    tx.set(ref, next, { merge: false });
-    result = { room: normalizeRoom(next) };
-  });
-  return result || { error: 'failed' };
+  const room = await getEscapeRoom(normalized);
+  if (!room) return { error: 'not_found' };
+  if (room.host_pid !== pid) return { error: 'not_host' };
+  if (room.status === 'playing') return { room };
+  const start_ms = Date.now();
+  await setDoc(roomRef(db, normalized), {
+    __entity: ENTITY,
+    __updated: Date.now(),
+    status: 'playing',
+    start_ms,
+  }, { merge: true });
+  return { room: { ...room, status: 'playing', start_ms } };
 }
 
-/** 내 진행도만 갱신 (다른 참가자 기록은 건드리지 않는다) */
+/** 내 진행도만 갱신 (내 칸만 merge — 다른 참가자 기록은 그대로) */
 export async function updateEscapeProgress(code, pid, patch) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   const normalized = normalizeEscapeCode(code);
-  await runTransaction(db, async (tx) => {
-    const ref = roomRef(db, normalized);
-    const snap = await tx.get(ref);
-    if (!snap.exists()) return;
-    const room = normalizeRoom(snap.data());
-    const players = room.players.map((p) => (p.pid === pid ? normalizePlayer({ ...p, ...patch }) : p));
-    tx.set(ref, { ...snap.data(), players, __updated: Date.now() }, { merge: false });
-  });
+  const data = {};
+  if (patch?.doors !== undefined) data.doors = Number(patch.doors) || 0;
+  if (patch?.correct !== undefined) data.correct = Number(patch.correct) || 0;
+  if (patch?.wrong !== undefined) data.wrong = Number(patch.wrong) || 0;
+  if (patch?.score !== undefined) data.score = Number(patch.score) || 0;
+  if (patch?.px !== undefined) data.px = Number(patch.px) || 0;
+  if (patch?.py !== undefined) data.py = Number(patch.py) || 0;
+  if (patch?.open !== undefined) data.open = Array.isArray(patch.open) ? patch.open.slice(0, 20) : [];
+  if (patch?.escaped_ms !== undefined) data.escaped_ms = Number(patch.escaped_ms) || null;
+  if (patch?.left !== undefined) data.left = !!patch.left;
+  if (!Object.keys(data).length) return;
+  await setDoc(roomRef(db, normalized), {
+    __entity: ENTITY,
+    __updated: Date.now(),
+    players: { [pid]: data },
+  }, { merge: true });
 }
 
 /** 탈출 완료 기록 */
@@ -262,28 +238,28 @@ export async function finishEscapePlayer(code, pid, patch) {
 
 /** 중계 대상 지정 (방장 전용) */
 export async function setEscapeWatch(code, pid) {
-  const { db } = await ensureReady();
-  const normalized = normalizeEscapeCode(code);
-  await setDoc(roomRef(db, normalized), { watch_pid: pid, __entity: ENTITY, __updated: Date.now() }, { merge: true });
+  const { db } = await ensureYounggoApp();
+  await setDoc(roomRef(db, normalizeEscapeCode(code)), {
+    watch_pid: pid, __entity: ENTITY, __updated: Date.now(),
+  }, { merge: true });
 }
 
 /** 나가기 — 방장이 나가면 방을 닫고(문서 삭제), 참가자는 left 표시 */
 export async function leaveEscapeRoom(code, pid) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   const normalized = normalizeEscapeCode(code);
   try {
-    await runTransaction(db, async (tx) => {
-      const ref = roomRef(db, normalized);
-      const snap = await tx.get(ref);
-      if (!snap.exists()) return;
-      const room = normalizeRoom(snap.data());
-      if (room.host_pid === pid) {
-        tx.delete(ref);
-        return;
-      }
-      const players = room.players.map((p) => (p.pid === pid ? { ...p, left: true } : p));
-      tx.set(ref, { ...snap.data(), players, __updated: Date.now() }, { merge: false });
-    });
+    const room = await getEscapeRoom(normalized);
+    if (!room) return;
+    if (room.host_pid === pid) {
+      await deleteDoc(roomRef(db, normalized));
+      return;
+    }
+    await setDoc(roomRef(db, normalized), {
+      __entity: ENTITY,
+      __updated: Date.now(),
+      players: { [pid]: { left: true } },
+    }, { merge: true });
   } catch (e) {
     /* 이미 지워진 방이면 그대로 둔다 */
   }
@@ -291,7 +267,7 @@ export async function leaveEscapeRoom(code, pid) {
 
 /** 방 닫기 (방장) */
 export async function closeEscapeRoom(code) {
-  const { db } = await ensureReady();
+  const { db } = await ensureYounggoApp();
   await deleteDoc(roomRef(db, normalizeEscapeCode(code))).catch(() => undefined);
 }
 

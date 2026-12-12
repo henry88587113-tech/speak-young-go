@@ -100,7 +100,7 @@ export const ESCAPE_QUESTION_BANK = [
   q('m-g05', 'grammar', '중등', 'This book is ___ than that one.  빈칸에 알맞은 것은?', ['interesting', 'more interesting', 'most interesting', 'much interesting'], 'more interesting', '긴 형용사의 비교급은 more + 형용사입니다.'),
   q('m-g06', 'grammar', '중등', 'I enjoy ___ music.  빈칸에 알맞은 것은?', ['listen', 'listening', 'to listen', 'listened'], 'listening', 'enjoy 뒤에는 동명사(-ing)가 옵니다.'),
   q('m-g07', 'grammar', '중등', 'He is good ___ math.  빈칸에 알맞은 것은?', ['at', 'in', 'on', 'for'], 'at', 'be good at = ~을 잘하다'),
-  q('m-g08', 'grammar', '중등', 'I ___ my homework already.  빈칸에 알맞은 것은?', ['finish', 'finished', 'have finished', 'finishing'], 'have finished', 'already(이미)와 함께 현재완료 have finished 를 씁니다.'),
+  q('m-g08', 'grammar', '중등', 'She ___ in Seoul since 2020.  빈칸에 알맞은 것은?', ['lives', 'lived', 'has lived', 'living'], 'has lived', 'since 2020 처럼 과거부터 지금까지 이어지는 일은 현재완료 has lived 로 씁니다.'),
   q('m-g09', 'grammar', '중등', 'Neither Tom nor his friends ___ ready.  빈칸에 알맞은 것은?', ['is', 'are', 'was', 'be'], 'are', 'neither A nor B 에서 동사는 가까운 B(his friends)에 맞춥니다.'),
   q('m-g10', 'grammar', '중등', 'The man ___ is talking to Mina is my teacher.  빈칸에 알맞은 것은?', ['who', 'which', 'whose', 'what'], 'who', '사람을 선행사로 하는 주격 관계대명사는 who 입니다.'),
   q('m-g11', 'grammar', '중등', 'There ___ many books on the desk.  빈칸에 알맞은 것은?', ['is', 'are', 'was', 'be'], 'are', 'many books 는 복수라서 There are 를 씁니다.'),
