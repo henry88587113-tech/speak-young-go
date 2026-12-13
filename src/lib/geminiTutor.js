@@ -29,7 +29,7 @@ const STORAGE_KEY = 'younggo_gemini_tutor_v1';
 function sanitize(raw) {
   const apiKey = typeof raw?.api_key === 'string' ? raw.api_key.trim() : '';
   const model = typeof raw?.model === 'string' && raw.model.trim() ? raw.model.trim() : GEMINI_MODEL;
-  return { api_key: apiKey, model, cleared: raw?.cleared === true };
+  return { api_key: apiKey, model, cleared: raw?.cleared === true, from_remote: raw?.from_remote === true };
 }
 
 function readLocal() {
@@ -57,8 +57,38 @@ export function maskApiKey(apiKey) {
   return `${key.slice(0, 4)}••••${key.slice(-4)}`;
 }
 
+/* Firestore 공용 설정 읽기 — 실패하면 { remote: {}, error } */
+async function readRemoteSettings() {
+  const { db } = await ensureYounggoApp();
+  const snap = await getDoc(doc(db, ...SETTINGS_DOC_PATH));
+  if (!snap.exists()) return { remote: {}, error: '' };
+  const data = snap.data() || {};
+  // 삭제 표시가 있으면 공용 키는 없는 것으로 본다.
+  if (data.cleared === true) return { remote: {}, error: '' };
+  const remote = sanitize({ api_key: data.api_key, model: data.model });
+  return { remote: remote.api_key ? remote : {}, error: '' };
+}
+
+/* 서버 키가 바뀌었을 수 있으니 캐시를 뒤에서 조용히 갱신한다(응답을 기다리지 않는다). */
+let cacheRefreshPromise = null;
+function refreshGeminiCacheFromRemote() {
+  if (cacheRefreshPromise) return cacheRefreshPromise;
+  cacheRefreshPromise = readRemoteSettings()
+    .then(({ remote }) => {
+      if (remote.api_key) {
+        writeLocal({ api_key: remote.api_key, model: remote.model, cleared: false, from_remote: true });
+      }
+    })
+    .catch(() => undefined)
+    .finally(() => { cacheRefreshPromise = null; });
+  return cacheRefreshPromise;
+}
+
 /**
- * 키 읽기 — Firestore 공용 설정 > 이 브라우저 저장값.
+ * 키 읽기 — 이 브라우저 캐시 > Firestore 공용 설정.
+ *  · 캐시에 키가 있으면 Firebase Auth 지연·쿼터와 상관없이 **즉시** 연결한다(서버는 뒤에서 확인).
+ *  · Firestore에서 키를 새로 읽으면 그 키를 이 브라우저에도 캐시해 다음 접속부터 바로 연결한다.
+ *    (단 공용 설정이 cleared: true면 캐시하지 않는다.)
  * 서버를 못 읽어도 화면은 멈추지 않는다.
  */
 export async function loadGeminiSettings() {
@@ -67,25 +97,33 @@ export async function loadGeminiSettings() {
   if (local.cleared && !local.api_key) {
     return { api_key: '', model: local.model || GEMINI_MODEL, source: 'cleared', connected: false, remote_error: '' };
   }
+  if (local.api_key) {
+    refreshGeminiCacheFromRemote();
+    return {
+      api_key: local.api_key,
+      model: local.model || GEMINI_MODEL,
+      source: local.from_remote ? 'firestore' : 'local',
+      connected: true,
+      remote_error: '',
+    };
+  }
   let remote = {};
   let remoteError = '';
   try {
-    const { db } = await ensureYounggoApp();
-    const snap = await getDoc(doc(db, ...SETTINGS_DOC_PATH));
-    if (snap.exists()) {
-      const data = snap.data() || {};
-      remote = sanitize({ api_key: data.api_key, model: data.model });
-      // 삭제 표시가 있으면 공용 키는 없는 것으로 본다.
-      if (data.cleared === true) remote = {};
-    }
+    const res = await readRemoteSettings();
+    remote = res.remote;
   } catch (e) {
     remoteError = e?.message || '';
   }
-  const apiKey = remote.api_key || local.api_key || '';
+  if (remote.api_key) {
+    // 다음 접속·앱 재시작 때 Firestore를 못 읽어도 바로 연결되도록 이 기기에 캐시한다.
+    writeLocal({ api_key: remote.api_key, model: remote.model, cleared: false, from_remote: true });
+  }
+  const apiKey = remote.api_key || '';
   return {
     api_key: apiKey,
-    model: remote.api_key ? remote.model : (local.model || GEMINI_MODEL),
-    source: remote.api_key ? 'firestore' : local.api_key ? 'local' : 'none',
+    model: remote.model || local.model || GEMINI_MODEL,
+    source: remote.api_key ? 'firestore' : 'none',
     connected: !!apiKey,
     remote_error: remoteError,
   };
@@ -140,6 +178,11 @@ function buildSystemInstruction({ scenarioId, scenario }) {
     '- If the learner asks a free-topic question, answer it genuinely and keep chatting.',
     '- Keep the thread: build on the detail the learner just mentioned (their food, their day, their reason)',
     '  and ask about it before moving to a new topic. Never change the subject on your own.',
+    '- Read the previous turns before answering. In free talk (scenario "free") you are simply chatting like a',
+    '  friendly teacher: pick up the exact thing they just said, react to it, and ask ONE specific follow-up about it.',
+    '- Never repeat a question you already asked in this conversation, and never answer with a template opener',
+    '  you have already used. Every reply must move the talk one step forward.',
+    '- If the learner answers with only a few words, help them expand: ask a simple why / how / when question.',
     '- You are talking to ONE learner, so speak to them directly (no "여러분", no plural).',
     '',
     'HOW YOU CORRECT',

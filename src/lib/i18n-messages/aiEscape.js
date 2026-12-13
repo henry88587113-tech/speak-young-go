@@ -80,6 +80,8 @@ export default {
   'tutor.call.paused': ['⏸ 잠시 멈췄어요 — 다시 듣기를 눌러 주세요', '⏸ Paused — tap listen again', '⏸ 一時停止 — もう一度聞くを押してください', '⏸ 已暂停 — 请按再听一次', '⏸ En pausa — pulsa escuchar de nuevo', '⏸ Tạm dừng — nhấn nghe lại'],
   'tutor.call.resume': ['다시 듣기', 'Listen again', 'もう一度聞く', '再听一次', 'Escuchar de nuevo', 'Nghe lại'],
   'tutor.call.heard': ['들린 말', 'Heard', '聞き取った言葉', '听到的话', 'Escuchado', 'Đã nghe'],
+  'tutor.call.engineGemini': ['✨ Gemini 티키타카', '✨ Gemini live chat', '✨ Geminiライブ会話', '✨ Gemini实时对话', '✨ Gemini en vivo', '✨ Gemini trò chuyện'],
+  'tutor.call.engineLocal': ['내장 엔진', 'Built-in engine', '内蔵エンジン', '内置引擎', 'Motor integrado', 'Bộ máy nội bộ'],
   'tutor.call.tip': ['교정 내용을 한국어 음성으로도 들려주기', 'Also read corrections in Korean', '添削内容を韓国語音声でも読み上げる', '用韩语语音朗读纠正内容', 'Leer también las correcciones en coreano', 'Đọc cả phần sửa bằng tiếng Hàn'],
   'tutor.call.inCall': ['통화 중에는 자동으로 듣습니다', 'It listens automatically during a call', '通話中は自動で聞き取ります', '通话中会自动聆听', 'Escucha automáticamente durante la llamada', 'Tự động nghe trong cuộc gọi'],
   'tutor.scenario.title': ['상황별 회화 시나리오', 'Conversation scenarios', '場面別の会話シナリオ', '情景会话', 'Escenarios de conversación', 'Tình huống hội thoại'],

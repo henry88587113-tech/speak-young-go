@@ -36,7 +36,9 @@ import {
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-const CALL_TIP_KEY = 'younggo_tutor_call_tip_v1';
+/* v2 — 예전 기기에 남아 있던 '한국어 교정 음성 켜기'(v1='1')를 무시하고 모든 기기에서 영어만으로 시작한다. */
+const CALL_TIP_KEY = 'younggo_tutor_call_tip_v2';
+const CALL_TIP_LEGACY_KEYS = ['younggo_tutor_call_tip_v1', 'younggo_call_tip_v1'];
 const SOUND_KEY = 'younggo_tutor_sound_v1';
 /* 유료 이용 문의 창구 — 유료 이용권(구독) 안내를 요청받는 주소 */
 const SUPPORT_EMAIL = 'henry7113@gmail.com';
@@ -134,6 +136,8 @@ export default function AiTutorPage() {
   const geminiRef = useRef(gemini);
   const startCallRef = useRef(null);
   const autostartRef = useRef({ key: '', timer: null });
+  /* Gemini 재시도는 통화·대화 중 한 번만 — 키가 없을 때 매 턴 서버를 다시 읽지 않는다 */
+  const geminiRetryRef = useRef(0);
 
   const micSupported = useMemo(() => recognitionSupported(), []);
   /* 폴백(브라우저 내장 음성) 가능 여부 — 실제 재생은 성우 음성 우선 */
@@ -165,6 +169,11 @@ export default function AiTutorPage() {
         if (alive) setGemini({ connected: false, api_key: '', model: GEMINI_MODEL, source: 'error' });
       });
     return () => { alive = false; };
+  }, []);
+
+  /* 구버전 저장값('한국어 교정 음성 켜기'=1)을 지운다 — 기기에 남아 있어도 이제 영어만 나간다 */
+  useEffect(() => {
+    try { CALL_TIP_LEGACY_KEYS.forEach((key) => localStorage.removeItem(key)); } catch (e) { /* 저장소를 못 쓰면 그냥 기본값 */ }
   }, []);
 
   /* 체험 횟수 — 다른 탭에서 쓴 횟수도 즉시 따라간다 */
@@ -646,6 +655,7 @@ export default function AiTutorPage() {
     setCallActive(true);
     setNotice(micSupported ? '' : t('tutor.call.unsupported'));
     setCallHeard('');
+    setLastEngine('');
     setCallPhase('speaking');
 
     const speakOpening = () => {
@@ -719,6 +729,26 @@ export default function AiTutorPage() {
   }, []);
 
   /* ── 한 턴 보내기 (텍스트 · 음성 공용) ── */
+  /* Gemini 연결을 한 번 더 확실히 시도한다 — 아직 'loading'이거나 실패로 떨어져 있으면
+     빠르게(최대 4초) 다시 읽어 온다. 이게 없으면 Firebase Auth 지연·쿼터 때 조용히 내장 엔진으로 넘어간다. */
+  const ensureGeminiEngine = useCallback(async () => {
+    const cur = geminiRef.current || {};
+    if (cur.connected && cur.api_key) return cur;
+    if (cur.source === 'cleared') return cur; // 이 기기에서 사용자가 직접 끈 상태
+    const worthRetry = cur.source === 'loading' || cur.source === 'error' || !!cur.remote_error || geminiRetryRef.current < 1;
+    if (!worthRetry) return cur;
+    geminiRetryRef.current += 1;
+    const settings = await Promise.race([
+      loadGeminiSettings().catch(() => null),
+      new Promise((resolve) => { setTimeout(() => resolve(null), 4000); }),
+    ]);
+    if (!settings) return geminiRef.current || cur;
+    geminiRef.current = settings;
+    setGemini(settings);
+    if (settings.connected) setEngineNotice('');
+    return settings;
+  }, []);
+
   const send = useCallback(async (raw, opts = {}) => {
     const text = String(raw ?? input).trim();
     if (!text || busy) return;
@@ -759,7 +789,8 @@ export default function AiTutorPage() {
     let reply = null;
     let usedEngine = 'local';
     const trialLeft = paidAccess ? GUEST_TRIAL_LIMIT : GUEST_TRIAL_LIMIT - getTrialUsed();
-    if (geminiRef.current.connected && geminiRef.current.api_key && trialLeft > 0) {
+    const engine = trialLeft > 0 ? await ensureGeminiEngine() : null;
+    if (engine?.connected && engine.api_key) {
       // 오늘 AI 사용량 게이지용 카운터 — 실패해도 대화는 계속된다(await 하지 않는다)
       bumpAiUsage({ turns: 1 }).catch(() => {});
       bumpCallStat({
@@ -768,8 +799,8 @@ export default function AiTutorPage() {
         turns: 1,
       }).catch(() => {});
       const g = await requestGeminiTutor({
-        apiKey: geminiRef.current.api_key,
-        model: geminiRef.current.model || GEMINI_MODEL,
+        apiKey: engine.api_key,
+        model: engine.model || GEMINI_MODEL,
         history: historyRef.current,
         studentText: text,
         scenarioId: scenarioRef.current,
@@ -846,7 +877,7 @@ export default function AiTutorPage() {
     } else if (soundRef.current) {
       speak(reply.english, tutorMsgId);
     }
-  }, [busy, identity.name, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
+  }, [busy, ensureGeminiEngine, identity.name, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
   sendRef.current = send;
 
   function correctionTipFallback(correction) {
@@ -1071,13 +1102,33 @@ export default function AiTutorPage() {
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/80 px-2 py-1 text-[11px] font-bold text-rose-700"
-                    data-testid="tutor-call-state"
-                  >
-                    <span className={cn('h-2 w-2 shrink-0 rounded-full', callState === 'listening' ? 'animate-pulse bg-rose-500' : 'bg-rose-400')} />
-                    <span className="truncate">{callStatusText || t('tutor.call.connecting')}</span>
-                  </span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-white/80 px-2 py-1 text-[11px] font-bold text-rose-700"
+                      data-testid="tutor-call-state"
+                    >
+                      <span className={cn('h-2 w-2 shrink-0 rounded-full', callState === 'listening' ? 'animate-pulse bg-rose-500' : 'bg-rose-400')} />
+                      <span className="truncate">{callStatusText || t('tutor.call.connecting')}</span>
+                    </span>
+                    {/* ✨ 어느 엔진이 답하는지 — Gemini 실시간 티키타카인지 내장 엔진인지 바로 보이게 */}
+                    <span
+                      data-testid="tutor-call-engine"
+                      data-engine={lastEngine || (gemini.connected ? 'gemini' : 'local')}
+                      title={gemini.connected
+                        ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
+                        : t('tutor.engineLocal')}
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1.5 py-1 text-[10px] font-bold',
+                        (lastEngine || (gemini.connected ? 'gemini' : 'local')) === 'gemini'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-white text-slate-500 ring-1 ring-inset ring-slate-200',
+                      )}
+                    >
+                      {(lastEngine || (gemini.connected ? 'gemini' : 'local')) === 'gemini'
+                        ? t('tutor.call.engineGemini')
+                        : t('tutor.call.engineLocal')}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={endCall}

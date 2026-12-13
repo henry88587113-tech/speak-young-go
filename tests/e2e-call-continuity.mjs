@@ -65,7 +65,13 @@ await ctx.route('**/api/tts*', async (route) => {
   await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'audio/wav' }, body: silentWav() });
 });
 await ctx.addInitScript(() => {
+  /* 성헌님 폰처럼 구버전에서 '한국어 교정 음성 켜기'(=1)가 저장돼 있는 기기를 흉내 낸다.
+     v13은 키 이름을 v2로 올렸으므로 이 값이 무시되고 영어 전용으로 시작해야 한다. */
   window.__recs = [];
+  try {
+    localStorage.setItem('younggo_tutor_call_tip_v1', '1');
+    localStorage.setItem('younggo_call_tip_v1', '1');
+  } catch (e) { /* noop */ }
   class FakeRecognition {
     constructor() { this.onresult = null; this.onend = null; this.onerror = null; window.__recs.push(this); }
     start() { this.started = true; }
@@ -97,6 +103,8 @@ await page.click('[data-testid="incoming-accept"]', { force: true });
 await page.waitForSelector('[data-testid="tutor-call-timer"]', { timeout: 30000 });
 const tipChecked = await page.locator('[data-testid="tutor-call-tip-toggle"]').isChecked().catch(() => null);
 check('② 한국어 교정 음성 체크박스가 기본 꺼짐', tipChecked === false, `checked=${tipChecked}`);
+const legacyLeft = await page.evaluate(() => [localStorage.getItem('younggo_tutor_call_tip_v1'), localStorage.getItem('younggo_call_tip_v1')]);
+check('② 구버전 한국어 팁 저장값(v1=1)이 있어도 무시하고 지운다', legacyLeft.every((v) => v === null), `v1=${JSON.stringify(legacyLeft)}`);
 
 /* 인사가 끝나고 듣기로 돌아올 때까지 */
 await page.waitForFunction(() => {
