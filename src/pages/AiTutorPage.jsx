@@ -80,7 +80,7 @@ export default function AiTutorPage() {
   const [callActive, setCallActive] = useState(false);
   const [callState, setCallState] = useState('idle'); // idle | speaking | listening | thinking | paused
   const [callHeard, setCallHeard] = useState('');
-  const [callTip, setCallTip] = useState(() => readBool(CALL_TIP_KEY, true));
+  const [callTip, setCallTip] = useState(() => readBool(CALL_TIP_KEY, false));
   const [gemini, setGemini] = useState({ connected: false, api_key: '', model: GEMINI_MODEL, source: 'loading' });
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyDraft, setKeyDraft] = useState('');
@@ -537,19 +537,26 @@ export default function AiTutorPage() {
         if (callStateRef.current !== 'listening') return;
         if (c.echoDrop) { c.echoDrop = false; return; } // 에코로 버린 경우 — 재청취는 따로 예약돼 있다
         if (c.timer) { clearTimeout(c.timer); c.timer = null; }
-        // 말이 끝난 뒤 결과가 없으면 한 번 더 듣는다. 두 번 비면 잠시 멈춘다.
+        // 통화가 끝날 때까지는 계속 듣는다 — 무음 몇 번으로 마이크를 끄지 않는다.
+        // (모바일 크롬은 no-speech·일시 끊김이 잦아 '중간에 통화가 끊긴' 것처럼 보였다)
         c.silentTurns += 1;
         setCallHeard('');
-        if (c.silentTurns >= 2) {
-          setCallPhase('paused');
-        } else {
-          c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, 600);
-        }
+        const delay = c.silentTurns >= 3 ? 1200 : 600;
+        c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, delay);
       },
-      onError: (message) => {
-        setNotice(message);
+      onError: (message, code) => {
         const c = callRef.current;
-        if (c.active && c.token === token) setCallPhase('paused');
+        if (!c.active || c.token !== token) return;
+        // 마이크 권한이 거부된 경우에만 멈춘다. 나머지 일시 오류는 다시 듣는다.
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          setNotice(message);
+          setCallPhase('paused');
+          return;
+        }
+        if (c.timer) { clearTimeout(c.timer); c.timer = null; }
+        c.silentTurns += 1;
+        setNotice(c.silentTurns >= 4 ? message : '');
+        c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, 900);
       },
     });
     if (!rec) {
@@ -571,10 +578,9 @@ export default function AiTutorPage() {
       const c = callRef.current;
       c.timer = null;
       if (!c.active) return;
-      if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
       c.silentTurns += 1;
-      setCallPhase(c.silentTurns >= 2 ? 'paused' : 'thinking');
-      if (c.silentTurns < 2) setTimeout(() => beginListeningRef.current?.(), 500);
+      if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
+      // abort → onEnd 가 잠시 뒤 다시 듣기를 시작한다(9초 무음으로 통화를 멈추지 않는다)
     }, 9000);
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
@@ -1124,7 +1130,7 @@ export default function AiTutorPage() {
                     className="h-3 w-3 accent-rose-600"
                     data-testid="tutor-call-tip-toggle"
                   />
-                  {t('tutor.call.tip')}
+                  한국어 교정 설명도 소리로 듣기 (기본: 영어만)
                 </label>
                 <label className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600">
                   <input

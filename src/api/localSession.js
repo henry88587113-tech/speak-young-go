@@ -8,6 +8,8 @@
 import { getDb } from './localDb.js';
 
 const SESSION_KEY = 'younggo_demo_role_v2';
+/** 실제 회원(이메일 가입) 세션 — 이 브라우저에만 저장한다 */
+const REAL_SESSION_KEY = 'younggo_session_user_v1';
 /** 실제 로그아웃 상태 — 어떤 데모 역할도 선택되지 않은 상태 */
 export const LOGGED_OUT = 'logged_out';
 
@@ -102,6 +104,7 @@ export function getDemoRole() {
 export function setDemoRoleKey(key) {
   if (!DEMO_ROLES.some((r) => r.key === key)) return getDemoRole();
   try {
+    localStorage.removeItem(REAL_SESSION_KEY);
     localStorage.setItem(SESSION_KEY, key);
   } catch (e) {
     /* noop */
@@ -110,7 +113,66 @@ export function setDemoRoleKey(key) {
   return getDemoRole();
 }
 
+/** 실제 회원 세션 읽기 (없으면 null) */
+export function readRealSession() {
+  try {
+    const raw = localStorage.getItem(REAL_SESSION_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && parsed.id ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** 실제 회원 로그인 — 가입/이메일 로그인 직후 호출한다 */
+export function signInRealUser(user, profile) {
+  if (!user?.id) return null;
+  const session = {
+    id: user.id,
+    email: user.email || '',
+    full_name: user.full_name || profile?.display_name || '회원',
+    role: user.role || 'user',
+    primary_role: profile?.primary_role || user.primary_role || 'learner',
+    level: profile?.level ?? user.level ?? 1,
+    signed_in_at: Date.now(),
+  };
+  try {
+    localStorage.setItem(REAL_SESSION_KEY, JSON.stringify(session));
+    localStorage.removeItem(SESSION_KEY);
+  } catch (e) {
+    /* noop */
+  }
+  emit();
+  return session;
+}
+
+/** 실제 회원 로그아웃 */
+export function signOutRealUser() {
+  try {
+    localStorage.removeItem(REAL_SESSION_KEY);
+  } catch (e) {
+    /* noop */
+  }
+  emit();
+}
+
 export function currentUser() {
+  // ① 실제 회원(이메일 가입) 세션이 있으면 그 사람으로 로그인 상태
+  const real = readRealSession();
+  if (real) {
+    const db = getDb();
+    const fresh = (db.User || []).find((u) => u.id === real.id);
+    const profile = (db.UserProfile || []).find((p) => p.user_id === real.id);
+    const merged = {
+      ...real,
+      ...(fresh || {}),
+      primary_role: profile?.primary_role || fresh?.primary_role || real.primary_role || 'learner',
+      level: profile?.level ?? fresh?.level ?? real.level ?? 1,
+      demo_role: undefined,
+      session: 'real',
+    };
+    return merged;
+  }
   const role = getDemoRole();
   // 로그아웃 상태 — 로그인한 사용자가 없다.
   if (!role) return null;
@@ -129,6 +191,7 @@ export function currentUser() {
 /** 로그아웃 — 데모 역할을 비우고(로그인 전 상태), 화면을 알린다. */
 export function logoutSession() {
   try {
+    localStorage.removeItem(REAL_SESSION_KEY);
     localStorage.setItem(SESSION_KEY, LOGGED_OUT);
   } catch (e) {
     /* noop */
