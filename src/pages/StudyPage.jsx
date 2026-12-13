@@ -27,6 +27,7 @@ import { captureSalesRef, submitSalesLead, findRepName } from "@/lib/salesLead";
  */
 
 const VIDEO_SRC = "./videos/younggo-study-guide.mp4";
+const POSTER_SRC = "./videos/younggo-study-guide-poster.png";
 
 const CORE = [
   {
@@ -445,6 +446,7 @@ export default function StudyPage() {
                   controls
                   playsInline
                   preload="metadata"
+                  poster={POSTER_SRC}
                   src={VIDEO_SRC}
                   onError={() => setVideoMissing(true)}
                 >
