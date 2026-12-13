@@ -11,7 +11,7 @@ import {
   primeRingtone, showIncomingNotification, closeIncomingNotification,
   startRingtone, stopVibrate, vibrateIncoming,
 } from '@/lib/scheduledCall';
-import { logCallEvent } from '@/lib/callTelemetry';
+import { logCallEvent, pushScheduleToCloud } from '@/lib/callTelemetry';
 
 /**
  * ScheduledCallWatcher — 앱 어디에 있든 예약 전화를 울리는 전역 워처.
@@ -144,7 +144,11 @@ export default function ScheduledCallWatcher() {
       const schedule = loadSchedule();
       if (dueNow(schedule)) {
         markFired(schedule, new Date());
-        disableIfOnce(schedule);
+        const updated = disableIfOnce(schedule);
+        // 1회 예약은 울린 뒤 꺼진 상태를 서버(관리자 현황)에도 알린다
+        if (updated && schedule.enabled && !updated.enabled) {
+          pushScheduleToCloud(updated).catch(() => {});
+        }
         fire({ scenario: schedule.scenario, test: false });
       }
     };
