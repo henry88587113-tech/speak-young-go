@@ -167,7 +167,7 @@ export default {
 
   // ── 로그인 ──────────────────────────────────────────────
   "login.title": ["로그인", "Log in", "ログイン", "登录", "Iniciar sesión", "Đăng nhập"],
-  "login.subtitle": ["역할을 선택하면 바로 시작합니다", "Choose a role to start right away", "役割を選ぶとすぐに始めます", "选择角色即可立即开始", "Elige un rol y empieza al instante", "Chọn vai trò để bắt đầu ngay"],
+  "login.subtitle": ["이메일로 로그인하거나 새로 가입하세요. 데모 체험도 바로 됩니다", "Log in with your email, sign up, or try the demo right away", "メールでログイン・新規登録できます。デモ体験もすぐ可能です", "用邮箱登录或注册，也可立即体验演示", "Inicia sesión con tu correo, regístrate o prueba la demo", "Đăng nhập bằng email, đăng ký mới, hoặc dùng thử ngay"],
   "login.hint": [
     "역할을 고르면 그 역할의 화면으로 들어갑니다. 로그인 상태는 이 브라우저에 저장됩니다.",
     "Picking a role signs you in as that role. Your sign-in is stored in this browser.",
