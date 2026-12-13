@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Download, X, Users, RotateCcw, Check, Smartphone, Cloud, CloudOff } from 'lucide-react';
 import { subscribeCloud } from '@/api/cloudSync';
+import { getTrialUsed, resetTrial, GUEST_TRIAL_LIMIT } from '@/lib/tutorTrial';
 import '@/lib/installux';
 
 /**
@@ -18,6 +19,7 @@ export default function StandaloneDock() {
   const [open, setOpen] = useState(false);
   const [roleKey, setRoleKey] = useState(() => base44.__demo.getDemoRoleKey());
   const [resetting, setResetting] = useState(false);
+  const [trialUsed, setTrialUsed] = useState(() => getTrialUsed());
   const [cloud, setCloud] = useState({ mode: 'local', records: 0, ready: false });
 
   useEffect(() => subscribeCloud(setCloud), []);
@@ -37,6 +39,12 @@ export default function StandaloneDock() {
 
   const install = () => {
     if (window.InstallUX) window.InstallUX.start();
+  };
+
+  const resetTrialCount = () => {
+    if (!window.confirm('이 브라우저의 AI 아바타 무료 체험 횟수를 5회로 되돌릴까요?\n(성헌님 테스트용 · 학생 화면의 체험 제한만 초기화합니다)')) return;
+    resetTrial();
+    setTrialUsed(0);
   };
 
   const resetData = async () => {
@@ -123,6 +131,15 @@ export default function StandaloneDock() {
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${resetting ? 'animate-spin' : ''}`} /> 데모 데이터 초기화
               </button>
+              {roleKey === 'admin' && (
+                <button
+                  onClick={resetTrialCount}
+                  className="mt-1 w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  data-testid="demo-reset-trial"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> AI 체험 횟수 초기화 ({trialUsed}/{GUEST_TRIAL_LIMIT} 사용)
+                </button>
+              )}
             </div>
           </div>
         </div>
