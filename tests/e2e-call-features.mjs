@@ -180,6 +180,9 @@ await stu.waitForSelector('[data-testid="tutor-call-timer"]', { timeout: 30000 }
 const timer0 = (await stu.locator('[data-testid="tutor-call-timer"]').innerText()).replace(/\s+/g, ' ');
 check('② 통화가 시작되면 ⏱ 남은 시간 05:00 카운트다운이 보인다',
   /남은 시간 0[45]:\d\d/.test(timer0) && timer0.includes('/ 5분'), timer0);
+await stu.locator('[data-testid="tutor-call-timer"]').scrollIntoViewIfNeeded();
+await stu.waitForTimeout(400);
+await stu.locator('[data-testid="tutor-call-panel"]').screenshot({ path: `${SHOTS}/04-call-panel.png` });
 await stu.screenshot({ path: `${SHOTS}/04-call-timer.png` });
 
 /* ═══════════ 3.5 학생이 실제로 말함 → 대본에 학생 말·교정 팁까지 ═══════════ */
@@ -221,6 +224,8 @@ const timerGone = await stu.locator('[data-testid="tutor-call-timer"]').count();
 check('② 마무리 인사 뒤 통화가 자동으로 종료된다', timerGone === 0);
 const timeup = await stu.locator('[data-testid="tutor-call-timeup"]').count();
 check('② 종료 뒤 화면에 시간 종료 안내가 남는다', timeup === 1);
+await stu.locator('[data-testid="tutor-call-timeup"]').scrollIntoViewIfNeeded();
+await stu.waitForTimeout(300);
 await stu.screenshot({ path: `${SHOTS}/05-call-ended.png` });
 
 /* ═══════════ 5. 학생: 다시 보기/듣기 ═══════════ */

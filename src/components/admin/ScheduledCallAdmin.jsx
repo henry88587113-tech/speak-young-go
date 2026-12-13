@@ -150,7 +150,7 @@ function AssignRow({ row, onSave, onRemove, saving }) {
             className="h-7 rounded-lg bg-primary px-2 text-[10.5px] font-bold text-white disabled:opacity-40"
             data-testid="admin-assign-save"
           >
-            {saving ? '저장 중' : (enabled ? '배정 저장' : '해제 저장')}
+            {saving ? '저장 중' : (a && !enabled ? '해제 저장' : '배정 저장')}
           </button>
           {a && (
             <button

@@ -1208,7 +1208,11 @@ export default function AiTutorPage() {
                 : t('tutor.engineDetail')}
             </p>
             <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
-              {trialOver ? t('tutor.trial.engineNote') : t('tutor.trial.engineNoteLeft', { n: trialRemaining })}
+              {paidAccess
+                ? '관리자 배정 회원은 체험 횟수 제한 없이 대화해요.'
+                : trialOver
+                  ? t('tutor.trial.engineNote')
+                  : t('tutor.trial.engineNoteLeft', { n: trialRemaining })}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <button
