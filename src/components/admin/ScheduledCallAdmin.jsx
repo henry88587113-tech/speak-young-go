@@ -58,7 +58,7 @@ function scenarioText(id) {
  */
 export default function ScheduledCallAdmin() {
   const [data, setData] = useState({ schedules: [], logs: [], partial: true });
-  const [live, setLive] = useState(false);
+  const [mode, setMode] = useState('connecting'); // connecting | live | polling
   const [error, setError] = useState('');
   const [updated, setUpdated] = useState(0);
   const [version, setVersion] = useState(0);
@@ -69,22 +69,25 @@ export default function ScheduledCallAdmin() {
     try {
       const res = await fetchCallOverview();
       setData({ ...res, partial: false });
-      setError('');
       setUpdated(Date.now());
+      if (mode !== 'live') setMode('polling');
     } catch (e) {
       setError(e?.code || e?.message || 'read_failed');
       setData({ schedules: [], logs: readLocalEvents().filter((r) => r.student_name), partial: true });
+      setMode('polling');
       setUpdated(Date.now());
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [mode]);
 
   useEffect(() => {
     let alive = true;
     let poll = null;
     let unsub = null;
     let gotData = false;
+    setMode('connecting');
+    setError('');
     const startPolling = () => {
       if (poll) return;
       poll = setInterval(() => {
@@ -93,7 +96,6 @@ export default function ScheduledCallAdmin() {
             if (!alive) return;
             setData({ ...res, partial: false });
             setUpdated(Date.now());
-            setError('');
           })
           .catch(() => {});
       }, 20000);
@@ -104,17 +106,17 @@ export default function ScheduledCallAdmin() {
         if (!alive) return;
         gotData = true;
         setData(payload);
-        setLive(!payload.partial);
+        setMode(payload.partial ? 'connecting' : 'live');
         setUpdated(Date.now());
       },
       (err) => {
         if (!alive) return;
-        setLive(false);
+        setMode('polling');
         setError(err?.code || err?.message || 'subscribe_failed');
         startPolling();
-        // 첫 구독이 실패하면 한 번은 직접 읽어 본다
+        // 첫 구독이 실패해도 목록은 보여 준다
         fetchCallOverview()
-          .then((res) => { if (alive) { setData({ ...res, partial: false }); setUpdated(Date.now()); setError(''); } })
+          .then((res) => { if (alive) { setData({ ...res, partial: false }); setUpdated(Date.now()); } })
           .catch(() => {});
       },
     );
@@ -161,12 +163,12 @@ export default function ScheduledCallAdmin() {
             📞 예약 전화 실시간 현황
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black ${
-                live ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                mode === 'live' ? 'bg-green-100 text-green-700' : mode === 'polling' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-600'
               }`}
               data-testid="admin-sched-live"
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${live ? 'animate-pulse bg-green-500' : 'bg-amber-500'}`} />
-              {live ? 'LIVE' : 'POLLING'}
+              <span className={`h-1.5 w-1.5 rounded-full ${mode === 'live' ? 'animate-pulse bg-green-500' : mode === 'polling' ? 'bg-amber-500' : 'animate-pulse bg-blue-500'}`} />
+              {mode === 'live' ? 'LIVE' : mode === 'polling' ? 'POLLING' : '연결 중'}
             </span>
             {ringing && (
               <span className="inline-flex animate-bounce items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-black text-white">
@@ -203,7 +205,6 @@ export default function ScheduledCallAdmin() {
           실시간 연결 오류({error}). 20초 자동 새로고침으로 계속 확인합니다. 기록은 이 기기 저장소에도 남아 있습니다.
         </p>
       )}
-
       {/* 요약 카드 */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <div className="rounded-xl border border-border bg-white px-3 py-2.5">

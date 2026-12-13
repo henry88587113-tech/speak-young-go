@@ -398,6 +398,14 @@ export default function AiTutorPage() {
 
     if (greeting) {
       // 예약 전화 — Ava 가 먼저 "전화 왔어요" 인사를 건네고 주제 대화로 이어진다
+      setMessages((prev) => [...prev, {
+        id: `t-greet-${Date.now()}`,
+        role: 'tutor',
+        english: greeting,
+        korean: '',
+        chips: [],
+        phone: true,
+      }]);
       speak(greeting, null, () => {
         if (!callRef.current.active) return;
         setTimeout(speakOpening, 240);
