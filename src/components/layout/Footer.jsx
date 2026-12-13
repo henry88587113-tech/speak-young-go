@@ -7,7 +7,7 @@ export default function Footer() {
   const { t } = useI18n();
 
   return (
-    <footer className="bg-primary text-white py-14 px-4 border-t border-primary/20">
+    <footer className="bg-primary text-white py-12 px-4 sm:py-14 border-t border-primary/20">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-10 mb-10">
 
@@ -82,7 +82,7 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-primary/20 pt-6 text-center text-xs text-white/50">
-          <p>{t("footer.copyright")}</p>
+          <p className="px-1 break-words leading-relaxed">{t("footer.copyright")}</p>
         </div>
       </div>
     </footer>

@@ -140,7 +140,7 @@ export default function AiTutorPage() {
   const geminiRetryRef = useRef(0);
 
   const micSupported = useMemo(() => recognitionSupported(), []);
-  /* 폴백(브라우저 내장 음성) 가능 여부 — 실제 재생은 성우 음성 우선 */
+  /* 음성 재생 가능 여부 — 성우 음성(MP3) 엔진이 있으면 브라우저 내장 음성이 없어도 정상 지원 */
   const voiceSupported = useMemo(() => ttsSupported(), []);
   const scenario = getScenario(scenarioId);
 
@@ -233,7 +233,14 @@ export default function AiTutorPage() {
 
   const scrollBottom = useCallback(() => {
     requestAnimationFrame(() => {
-      if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      // 대화창 '안'만 아래로 내린다. scrollIntoView 는 창(window)까지 같이 내려서
+      // 페이지를 열자마자 화면이 중간으로 점프하는 원인이었다.
+      const box = bottomRef.current?.parentElement;
+      if (box) {
+        box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+        return;
+      }
+      if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'nearest' });
     });
   }, []);
 
@@ -782,6 +789,12 @@ export default function AiTutorPage() {
       note: correction.hasIssues ? `→ ${correction.corrected}` : '',
     });
 
+    // 교정 건수는 '교정 카드가 보이는 순간' 바로 올린다.
+    // (예전에는 튜터 답변이 끝난 뒤에만 세어서, 답이 늦거나 실패하면 화면에 교정이 보이는데도 "교정 0건"으로 남았다)
+    if (correction.hasIssues) {
+      setStats((s) => ({ ...s, corrections: s.corrections + 1 }));
+    }
+
     // 잠깐 생각하는 틈 — 화면이 즉시 튀지 않게
     await new Promise((resolve) => setTimeout(resolve, correction.hasIssues ? 420 : 260));
 
@@ -790,6 +803,7 @@ export default function AiTutorPage() {
 
     let reply = null;
     let usedEngine = 'local';
+    let geminiCorrection = null;
     const trialLeft = paidAccess ? GUEST_TRIAL_LIMIT : GUEST_TRIAL_LIMIT - getTrialUsed();
     // 전화 통화 중(fromCall)이거나 배정/관리자거나 무료체험이 남아있으면 100% 무조건 Gemini 호출!
     const allowGemini = fromCall || paidAccess || trialLeft > 0;
@@ -818,11 +832,22 @@ export default function AiTutorPage() {
           praise: g.praise,
           coachTip: g.correction?.tips?.[0] || null,
         };
+        // Gemini 가 찾은 교정도 '교정'으로 센다 — 내장 규칙이 놓친 틀린 부분까지 반영.
+        if (g.correction?.hasIssues) geminiCorrection = g.correction;
         usedEngine = 'gemini';
       } else {
         setEngineNotice(g.message || t('tutor.gemini.fallback'));
       }
     }
+    // 이번 턴에 교정이 있었는가 — 내장 규칙 또는 Gemini 중 하나라도 찾았으면 교정으로 센다.
+    const hadCorrection = correction.hasIssues || !!geminiCorrection;
+    if (geminiCorrection) {
+      // 내장 규칙이 놓친 교정은 Gemini 결과로 학생 말풍선에 붙여 준다(교정 카드가 보이게)
+      setMessages((prev) => prev.map((m) => (
+        m.id === studentMsgId && !m.correction ? { ...m, correction: geminiCorrection } : m
+      )));
+    }
+
     if (!reply) {
       reply = buildTutorTurn({
         scenarioId: scenarioRef.current,
@@ -857,9 +882,10 @@ export default function AiTutorPage() {
       coachTip: reply.coachTip,
     }]);
     recordTurn({ role: 'tutor', en: reply.english, ko: reply.korean, note: reply.coachTip || '' });
+    // 턴 수를 올리고, 내장 규칙이 놓쳤지만 Gemini 가 찾은 교정만 추가로 센다(중복 계산 방지)
     setStats((s) => ({
       turns: s.turns + 1,
-      corrections: s.corrections + (correction.hasIssues ? 1 : 0),
+      corrections: s.corrections + (!correction.hasIssues && geminiCorrection ? 1 : 0),
     }));
     setBusy(false);
     busyRef.current = false;
@@ -872,9 +898,10 @@ export default function AiTutorPage() {
       setCallPhase('speaking');
       speak(reply.english, tutorMsgId, () => {
         if (!callRef.current.active) return;
-        if (callTipRef.current && correction.hasIssues) {
-          const first = correction.issues[0];
-          const tip = first ? `${first.from} 대신 ${first.to}. ${first.why}` : correctionTipFallback(correction);
+        if (callTipRef.current && hadCorrection) {
+          const src = correction.hasIssues ? correction : geminiCorrection;
+          const first = src?.issues?.[0];
+          const tip = first ? `${first.from} 대신 ${first.to}. ${first.why}` : correctionTipFallback(src);
           recordTurn({ role: 'tip', en: tip });
           speakTipKo(tip, finishTurn);
         } else {
@@ -1031,7 +1058,7 @@ export default function AiTutorPage() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         {/* 왼쪽: 아바타 · 통화 · 시나리오 */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <TutorAvatarStage
             speaking={speaking}
             listening={avatarListening}
@@ -1121,9 +1148,11 @@ export default function AiTutorPage() {
                     <span
                       data-testid="tutor-call-engine"
                       data-engine={lastEngine || (gemini.connected ? 'gemini' : 'local')}
-                      title={gemini.connected
-                        ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
-                        : t('tutor.engineLocal')}
+                      title={adminMode
+                        ? (gemini.connected
+                          ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
+                          : t('tutor.engineLocal'))
+                        : t('tutor.engineShort')}
                       className={cn(
                         'inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1.5 py-1 text-[10px] font-bold',
                         (lastEngine || (gemini.connected ? 'gemini' : 'local')) === 'gemini'
@@ -1264,13 +1293,18 @@ export default function AiTutorPage() {
           <div className="rounded-2xl border border-border bg-muted/40 p-3" data-testid="tutor-engine-status">
             <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-primary/80">
               {gemini.connected ? <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" /> : <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />}
+              {/* 모델명·API 키 마스킹은 관리자 설정 화면에서만 — 일반 화면에는 노출하지 않는다 */}
               {gemini.connected
-                ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
+                ? (adminMode
+                  ? t('tutor.gemini.connected', { model: gemini.model || GEMINI_MODEL })
+                  : t('tutor.engineConnected'))
                 : t('tutor.engineLocal')}
             </p>
             <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
               {gemini.connected
-                ? t('tutor.gemini.detailConnected', { key: maskApiKey(gemini.api_key), n: GEMINI_FREE_QUOTA.requests_per_day })
+                ? (adminMode
+                  ? t('tutor.gemini.detailConnected', { key: maskApiKey(gemini.api_key), n: GEMINI_FREE_QUOTA.requests_per_day })
+                  : t('tutor.engineDetail'))
                 : t('tutor.engineDetail')}
             </p>
             <p className="mt-1 text-[10px] font-semibold text-muted-foreground">
@@ -1281,14 +1315,17 @@ export default function AiTutorPage() {
                   : t('tutor.trial.engineNoteLeft', { n: trialRemaining })}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <button
-                type="button"
-                onClick={() => { setKeyOpen(true); setKeyResult(null); }}
-                className="inline-flex items-center gap-1 text-[10px] font-medium text-secondary underline decoration-secondary/30 underline-offset-2"
-                data-testid="tutor-open-key"
-              >
-                <KeyRound className="h-3 w-3" /> {t('tutor.gemini.keyBtn')}
-              </button>
+              {/* Gemini 키 설정은 관리자만 — 일반 사용자 화면에는 키·모델명을 보여 주지 않는다 */}
+              {adminMode ? (
+                <button
+                  type="button"
+                  onClick={() => { setKeyOpen(true); setKeyResult(null); }}
+                  className="inline-flex items-center gap-1 text-[10px] font-medium text-secondary underline decoration-secondary/30 underline-offset-2"
+                  data-testid="tutor-open-key"
+                >
+                  <KeyRound className="h-3 w-3" /> {t('tutor.gemini.keyBtn')}
+                </button>
+              ) : null}
               {lastEngine === 'gemini' && (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-secondary">
                   <PlugZap className="h-3 w-3" /> {t('tutor.gemini.lastGemini')}
@@ -1322,7 +1359,7 @@ export default function AiTutorPage() {
         </div>
 
         {/* 오른쪽: 대화 */}
-        <div className="flex min-h-0 flex-col rounded-2xl border border-border bg-white shadow-sm">
+        <div className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-border bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-primary">

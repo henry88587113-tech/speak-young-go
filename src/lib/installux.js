@@ -227,9 +227,15 @@
   function ua() { return navigator.userAgent || ''; }
   function isStandalone() {
     try {
-      if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
-      if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+      // 설치 안내(beforeinstallprompt)를 받았다면 아직 설치 전이다 — 미디어쿼리 오판보다 우선한다.
+      if (deferred) return false;
+      // iOS 홈화면 실행은 이 값만 신뢰한다.
       if (navigator.standalone === true) return true;
+      if (!window.matchMedia) return false;
+      // display-mode: fullscreen 은 '설치됨'의 증거가 아니다(전체화면 웹·인앱 브라우저에서도 참).
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+      if (window.matchMedia('(display-mode: window-controls-overlay)').matches) return true;
     } catch (e) {}
     return false;
   }

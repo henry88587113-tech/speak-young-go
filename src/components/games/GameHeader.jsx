@@ -8,8 +8,9 @@ export default function GameHeader({
   correctCount, incorrectCount, timer, isExamMode, teamMode
 }) {
   const { t, tk } = useI18n();
-  const accuracy = (correctCount + incorrectCount) > 0 
-    ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) 
+  // 정확도는 0~100% 를 넘지 않게 (101% 표시 버그 수정)
+  const accuracy = (correctCount + incorrectCount) > 0
+    ? Math.max(0, Math.min(100, Math.round((correctCount / (correctCount + incorrectCount)) * 100)))
     : 0;
 
   const progress = ((current - 1) / total) * 100;

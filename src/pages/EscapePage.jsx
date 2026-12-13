@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Check, Copy, DoorOpen, KeyRound, Loader2,
-  Lock, LogOut, Play, Radio, RotateCcw, Timer, Trophy, Users, User, Wifi, X, Crown,
-  AlertCircle, Compass, MessageCircle, BookOpen, ChevronRight, GraduationCap, Sparkles,
+  Lock, LogOut, Play, Radio, RotateCcw, Timer, Trophy, Users, User, Wifi, Crown,
+  AlertCircle, Compass, MessageCircle, BookOpen, ChevronRight, Sparkles,
 } from 'lucide-react';
 import {
   ESCAPE_COURSES, buildEscapeLevel, canWalk, stepOf, doorAt, dirFromKey,

@@ -100,7 +100,7 @@ export default function NotificationBell({ user }) {
       <div className="relative" ref={dropdownRef}>
         <button
           onClick={() => setOpen(!open)}
-          className="relative p-2 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+          className="relative p-1.5 sm:p-2 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
           aria-label={t("bell.title")}
         >
           <Bell className="w-5 h-5" />

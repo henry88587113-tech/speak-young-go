@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { ref, onValue, off, set, get, remove } from "firebase/database";
+import { ref, onValue, off, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 
@@ -23,7 +23,8 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
   const myId = searchParams.get("myId") || "";
   const isHost = hostId && myId && hostId === myId;
 
-  const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
+  // 정확도는 최대 100% (초과 계산 방지)
+  const accuracy = total > 0 ? Math.max(0, Math.min(100, Math.round((correct / total) * 100))) : 0;
 
   const [activeTab, setActiveTab] = useState(wrongWords?.length > 0 ? "wrong" : "summary");
   const cardRef = useRef(null);
@@ -114,6 +115,37 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
   const gradeColors = { "A+": "bg-green-500", "A": "bg-green-400", "B": "bg-blue-500", "C": "bg-yellow-500", "D": "bg-red-500" };
   const speakWord = (word) => { const u = new SpeechSynthesisUtterance(word); u.lang = "en-US"; u.rate = 0.8; speechSynthesis.speak(u); };
   const hasWrongWords = wrongWords && wrongWords.length > 0;
+
+  /* 오답노트 — 정답을 빈칸 문장에 "완성된 형태"로 보여 준다.
+     (예전에는 정답 단어만 따로 보여서, 그 단어가 문장 어디에 들어가는지 알 수 없었다) */
+  const BLANK_RE = /_{2,}|\(\s*\)|\{\{.*?\}\}|\[\s*\]/;
+  const completedSentenceOf = (item) => {
+    const ans = String(item?.correct ?? "").trim();
+    const fromExample = typeof item?.example === "string" ? item.example.replace(/^\s*correct\s*:\s*/i, "") : "";
+    const sources = [item?.sentence, item?.explanation, fromExample, item?.ko];
+    for (const raw of sources) {
+      if (typeof raw !== "string") continue;
+      const text = raw.trim();
+      if (!text) continue;
+      if (BLANK_RE.test(text) && ans) return text.replace(BLANK_RE, ans);
+    }
+    // 빈칸 표시가 없는 문제(단어·카드 등)는 완성 문장을 만들지 않는다
+    return "";
+  };
+  const highlightAnswer = (sentence, answer) => {
+    const text = String(sentence || "");
+    const ans = String(answer || "").trim();
+    if (!ans) return text;
+    const at = text.toLowerCase().indexOf(ans.toLowerCase());
+    if (at < 0) return text;
+    return (
+      <>
+        {text.slice(0, at)}
+        <span className="rounded bg-green-100 px-1 font-black text-green-700">{text.slice(at, at + ans.length)}</span>
+        {text.slice(at + ans.length)}
+      </>
+    );
+  };
   const medalColors = ["#FFD700", "#C0C0C0", "#CD7F32"];
   const medals = ["🥇", "🥈", "🥉"];
 
@@ -374,6 +406,14 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
                       <div className="space-y-2">
                         <div><div className="text-sm text-muted-foreground">❌ {t("gc.myAnswer")}</div><div className="text-lg font-bold text-red-600 line-through">{item.userAnswer}</div></div>
                         <div><div className="text-sm text-muted-foreground">✅ {t("gc.answer")}</div><div className="text-lg font-bold text-green-600">{item.correct}</div></div>
+                        {completedSentenceOf(item) && (
+                          <div className="mt-1 rounded-xl border border-green-200 bg-white p-3" data-testid="wrong-completed-sentence">
+                            <div className="mb-1 text-xs font-bold text-green-700">📝 {t("gc.completedSentence")}</div>
+                            <div className="text-[15px] font-semibold leading-relaxed text-primary">
+                              {highlightAnswer(completedSentenceOf(item), item.correct)}
+                            </div>
+                          </div>
+                        )}
                         {item.explanation && (<div className="flex items-start gap-2 mt-3 p-3 bg-white rounded-xl"><Lightbulb className="w-5 h-5 text-yellow-500 mt-0.5" /><div className="text-sm text-muted-foreground">{item.explanation}</div></div>)}
                         {item.example && (<div className="mt-2 p-3 bg-white rounded-xl border border-border"><div className="text-xs text-muted-foreground mb-1">📖 {t("gc.example")}</div><div className="text-sm text-primary italic">{item.example}</div></div>)}
                       </div>

@@ -39,24 +39,21 @@ async function boot() {
           applyRemote(grouped);
         },
       }),
-      new Promise((resolve) => setTimeout(resolve, 6000)),
+      new Promise((resolve) => setTimeout(resolve, 4500)),
     ])
   } catch (e) {
     /* 로컬 모드로 계속 */
   }
-  // 서버에 있던 옛 교재 문서(책 내용 없음)를 최신 시드로 갱신한다. 학습 기록은 건드리지 않는다.
-  try {
-    await syncWebzineSeed()
-  } catch (e) {
-    /* 교재 시드 갱신 실패는 화면 동작을 막지 않는다 */
-  }
-  // 데모 강사-학생 연결이 서버에 하나도 없으면 시드 연결을 한 번 올린다.
-  try {
-    await syncDemoBuddyLinks()
-  } catch (e) {
-    /* 연결 시드 실패도 화면을 막지 않는다 */
-  }
+
+  // 화면을 먼저 그린다(빈 화면·로딩 지연 방지). 아래 시드 갱신은 뒤에서 진행한다.
   renderApp()
+
+  // 서버에 있던 옛 교재 문서(책 내용 없음)를 최신 시드로 갱신한다. 학습 기록은 건드리지 않는다.
+  syncWebzineSeed()
+    .catch(() => {})
+    // 데모 강사-학생 연결이 서버에 하나도 없으면 시드 연결을 한 번 올린다.
+    .then(() => syncDemoBuddyLinks())
+    .catch(() => {});
 }
 
 boot()

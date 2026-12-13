@@ -11,35 +11,15 @@ import NoContentMessage from "../../components/games/NoContentMessage";
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { emojiFor, themeFor } from "@/lib/wordIllustration";
+import { prepareQuestions } from "@/lib/levelFilter";
 
 const TOTAL_QUESTIONS = 10;
 const EXAM_TIME_LIMIT = 15;
 
-// ── 이모지 자동 매핑 ────────────────────────────────────────────────────────
-const EMOJI_MAP = {
-  mother:"👩", father:"👨", sister:"👧", brother:"👦", family:"👨‍👩‍👧‍👦", teacher:"👩‍🏫", student:"🧑‍🎓", friend:"🤝", baby:"👶", doctor:"👨‍⚕️", police:"👮",
-  apple:"🍎", banana:"🍌", orange:"🍊", food:"🍽️", milk:"🥛", water:"💧", bread:"🍞", rice:"🍚", egg:"🥚", cake:"🎂", pizza:"🍕", burger:"🍔", fish:"🐟", chicken:"🍗", salad:"🥗", soup:"🍜", coffee:"☕", juice:"🧃", ice:"🧊",
-  cat:"🐱", dog:"🐶", bird:"🐦", rabbit:"🐰", tiger:"🐯", lion:"🦁", elephant:"🐘", monkey:"🐵", horse:"🐴", cow:"🐮", pig:"🐷", bear:"🐻", fox:"🦊", wolf:"🐺", deer:"🦌", frog:"🐸",
-  flower:"🌸", tree:"🌳", sun:"☀️", moon:"🌙", star:"⭐", sky:"🌌", rain:"🌧️", snow:"❄️", wind:"💨", cloud:"☁️", mountain:"⛰️", sea:"🌊", river:"🏞️", fire:"🔥",
-  house:"🏠", room:"🛏️", door:"🚪", window:"🪟", chair:"🪑", table:"🪞", bed:"🛏️", bag:"👜", book:"📚", pencil:"✏️", pen:"🖊️", phone:"📱", computer:"💻", car:"🚗", bus:"🚌", train:"🚆", bike:"🚲", plane:"✈️",
-  school:"🏫", study:"📖", math:"📐", science:"🔬", music:"🎵", art:"🎨", sport:"⚽", game:"🎮", test:"📝",
-  love:"❤️", happy:"😊", sad:"😢", angry:"😠", smile:"😄", cry:"😭", laugh:"😂", surprise:"😲",
-  red:"🔴", blue:"🔵", green:"🟢", yellow:"🟡", black:"⚫", white:"⚪", pink:"🩷", purple:"🟣",
-  time:"⏰", morning:"🌅", evening:"🌆", night:"🌃", today:"📅", tomorrow:"📆",
-  eat:"🍴", drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴", read:"📖", write:"✍️", play:"🎯", sing:"🎤", dance:"💃", swim:"🏊", fly:"✈️", jump:"🦘", cook:"👨‍🍳",
-  big:"🐘", small:"🐜", tall:"📏", short:"📏", hot:"🔥", cold:"🧊", fast:"⚡", slow:"🐢", new:"✨", old:"🏺", good:"👍", bad:"👎", beautiful:"🌺", clean:"🧹",
-  money:"💰", work:"💼", home:"🏡", city:"🏙️", park:"🌳", market:"🛒", hospital:"🏥", church:"⛪", hotel:"🏨",
-};
 
-function getEmoji(word) {
-  if (!word) return "📚";
-  const lower = word.toLowerCase().trim();
-  if (EMOJI_MAP[lower]) return EMOJI_MAP[lower];
-  for (const [key, emoji] of Object.entries(EMOJI_MAP)) {
-    if (lower.includes(key) || key.includes(lower)) return emoji;
-  }
-  const defaults = ["📚","🎯","✨","🌟","💡","🎪","🎨","🎭","🎬","🎤","🎸","🎹","🎺","🎻","🥁"];
-  return defaults[lower.charCodeAt(0) % defaults.length];
+function getEmoji(word, ko) {
+  return emojiFor(word, ko);
 }
 
 // ── DB에서 문제 불러오기 ────────────────────────────────────────────────────
@@ -58,12 +38,14 @@ async function loadQuestions(userId, userLevel, category, grade) {
     const dbContents = await base44.entities.GameContent.filter(query);
 
     if (dbContents.length > 0) {
-      const pool   = shuffleArray(dbContents);
+      // 난이도 정합성 + 같은 단어 중복 출제 방지
+      const prepared = prepareQuestions(dbContents, dbLevel, { skipLevelFilter: category === "school" && !!grade });
+      const pool   = shuffleArray(prepared);
       const picked = pool.slice(0, Math.min(pool.length, 30));
       return { words: picked.map(c => ({
         en:                   c.answer,
         ko:                   c.question,
-        emoji:                getEmoji(c.answer),
+        emoji:                getEmoji(c.answer, c.question),
         hint:                 c.hint                || "",
         korean_pronunciation: c.korean_pronunciation || "",
         image_url:            c.image_url           || "",
@@ -95,45 +77,68 @@ function buildQuestions(words) {
   return qs;
 }
 
-// ── 단어 이미지 컴포넌트 ──────────────────────────────────────────────────────
+// ── 단어 그림 컴포넌트 ────────────────────────────────────────────────────────
 // 이미지 source 우선순위:
 //   stage 0: 고정 image_url (있을 때)
-//   stage 1: loremflickr 키워드 이미지
-//   stage 2: 한국어 gradient fallback
+//   stage 1: 단어에 맞는 고해상도 이모지 일러스트 (항상 그려진다)
+//
+// 예전에는 image_url 이 없으면 한글 단어만 큰 글씨로 나와서 "그림 보고 단어 맞추기"가
+// 성립하지 않았다. 이제는 어떤 단어든 반드시 그림(이모지 일러스트 카드)이 나온다.
 function WordImage({ word, ko, pronunciation, imageUrl, fromDB }) {
-  const { t } = useI18n();
-  const [stage, setStage] = useState(imageUrl ? 0 : 2);
+  const [stage, setStage] = useState(imageUrl ? 0 : 1);
 
   useEffect(() => {
-    setStage(imageUrl ? 0 : 2);
+    setStage(imageUrl ? 0 : 1);
   }, [imageUrl, word, fromDB]);
 
-  if (stage >= 2) {
+  const emoji = emojiFor(word, ko);
+  const theme = themeFor(word);
+
+  if (stage === 0 && imageUrl) {
     return (
-      <div className="w-52 h-52 mx-auto mb-4 rounded-3xl flex items-center justify-center"
-        style={{ background: "linear-gradient(135deg, #1D3D6B, #2D5A9E)" }}>
-        <div className="text-center px-4">
-          <div className="text-4xl font-black text-white mb-2">{ko}</div>
-          {pronunciation && (
-            <p className="text-base text-white/60 font-semibold mb-1">🔊 {pronunciation}</p>
-          )}
-          <div className="text-sm text-white/60">{t("gc2.askEnglish")}</div>
-        </div>
+      <div className="relative w-52 h-52 mx-auto mb-4 rounded-3xl overflow-hidden border-2 border-primary/20 bg-white shadow-lg">
+        <img
+          src={imageUrl}
+          alt={ko || word}
+          loading="eager"
+          className="w-full h-full object-cover"
+          onError={() => setStage(1)}
+        />
       </div>
     );
   }
 
-  const src = imageUrl;
-
   return (
-    <div className="w-52 h-52 mx-auto mb-4 rounded-3xl overflow-hidden border-2 border-primary/20">
-      <img
-        src={src}
-        alt={ko}
-        loading="lazy"
-        className="w-full h-full object-cover"
-        onError={() => setStage(2)}
-      />
+    <div
+      data-testid="image-click-picture"
+      className="relative w-52 h-52 mx-auto mb-4 rounded-3xl overflow-hidden shadow-lg"
+      style={{ background: theme.bg, boxShadow: `0 14px 34px -14px ${theme.ring}aa` }}
+    >
+      {/* 배경 장식 — 그림 카드처럼 보이게 */}
+      <div className="absolute -left-6 -top-6 h-20 w-20 rounded-full bg-white/45" />
+      <div className="absolute -right-4 top-8 h-12 w-12 rounded-full bg-white/30" />
+      <div className="absolute -bottom-8 -right-8 h-24 w-24 rounded-full bg-white/25" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span
+          role="img"
+          aria-label={ko || word}
+          className="select-none leading-none"
+          style={{ fontSize: '104px', filter: 'drop-shadow(0 8px 12px rgba(15,23,42,0.18))' }}
+        >
+          {emoji}
+        </span>
+      </div>
+      {/* 한글 뜻 — 그림 아래 작게 (그림을 대신하지 않는다) */}
+      <div className="absolute inset-x-0 bottom-0 flex justify-center pb-2.5">
+        <span className="rounded-full bg-white/85 px-3 py-1 text-[13px] font-black text-primary shadow-sm backdrop-blur-sm">
+          {ko || word}
+        </span>
+      </div>
+      {pronunciation ? (
+        <span className="absolute right-2 top-2 rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-bold text-primary/70">
+          🔊 {pronunciation}
+        </span>
+      ) : null}
     </div>
   );
 }

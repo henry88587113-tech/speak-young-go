@@ -96,7 +96,7 @@ export default function LearnerDashboard() {
       if (results.length === 0) return 0;
       const totalCorrect = results.reduce((s, r) => s + (r.questions_correct || 0), 0);
       const totalQuestions = results.reduce((s, r) => s + (r.questions_total || 0), 0);
-      return totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+      return totalQuestions > 0 ? Math.max(0, Math.min(100, Math.round((totalCorrect / totalQuestions) * 100))) : 0;
     };
 
     return [
@@ -119,11 +119,11 @@ export default function LearnerDashboard() {
       totalCorrect += (r.questions_correct || 0);
       totalQuestions += (r.questions_total || 0);
     });
-    const overallAccuracy = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+    const overallAccuracy = totalQuestions > 0 ? Math.max(0, Math.min(100, Math.round((totalCorrect / totalQuestions) * 100))) : 0;
 
     return {
       totalScore,
-      overallAccuracy: profile?.accuracy_word ? Math.round((profile.accuracy_word + profile.accuracy_sentence + profile.accuracy_pattern + profile.accuracy_shadowing) / 4) : overallAccuracy,
+      overallAccuracy: profile?.accuracy_word ? Math.max(0, Math.min(100, Math.round((profile.accuracy_word + profile.accuracy_sentence + profile.accuracy_pattern + profile.accuracy_shadowing) / 4))) : overallAccuracy,
       gamesCompleted,
       diaryCount: diaries.length,
     };

@@ -117,15 +117,15 @@ export default function Navbar({ user }) {
       className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-border shadow-sm"
       style={{ paddingRight: "env(safe-area-inset-right)" }}
     >
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center h-16 gap-2 sm:gap-4 min-w-0">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8">
+        <div className="flex items-center h-16 gap-1.5 sm:gap-4 min-w-0">
 
           {/* 왼쪽: 로고 + 이름 */}
-          <Link to="/" className="flex items-center gap-2 shrink min-w-[80px] sm:min-w-[160px] xl:min-w-[180px]">
+          <Link to="/" className="flex items-center gap-2 shrink min-w-0">
             <img
               src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/%EC%83%81%EB%8B%A8%EC%99%BC%EC%AA%BD%EB%A1%9C%EA%B3%A0.png"
               alt={t("hero.logoAlt")}
-              className="h-7 sm:h-12 md:h-12 w-auto max-w-[80px] sm:max-w-none"
+              className="h-8 sm:h-12 md:h-12 w-auto max-w-[92px] sm:max-w-none object-contain shrink-0"
             />
             <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">{t("footer.brand")}</span>
           </Link>
@@ -249,7 +249,7 @@ export default function Navbar({ user }) {
           </div>
 
           {/* 오른쪽 */}
-          <div className="flex items-center gap-1 ml-auto shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1 ml-auto shrink-0">
 
             {/* 개인레슨 신청 — 상담 신청 페이지로 바로 */}
             <Link
@@ -270,17 +270,16 @@ export default function Navbar({ user }) {
               <Smartphone className="w-4 h-4 shrink-0" />
               <span className="hidden md:inline">{t("app.install")}</span>
             </button>
-
             {/* 언어 선택 — 한국어·영어·일본어·중국어·스페인어·베트남어 */}
             <div className="relative" ref={langRef}>
               <button
                 onClick={() => setLangOpen(!langOpen)}
                 aria-label={t("nav.languageLabel")}
-                className="flex items-center gap-1 px-2 py-2 sm:px-3 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                className="flex items-center gap-1 px-1.5 py-2 sm:px-3 rounded-xl hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Globe className="w-4 h-4 shrink-0" />
                 <span className="text-[11px] sm:text-sm font-semibold">{langMeta.short}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
+                <ChevronDown className={`hidden sm:block w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
               </button>
               {langOpen && (
                 <div className="absolute right-0 top-full mt-2 w-40 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">
@@ -321,7 +320,7 @@ export default function Navbar({ user }) {
                 <div className="relative" ref={dropdownRef}>
                   <button
                     onClick={() => setDropdownOpen(!dropdownOpen)}
-                    className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl hover:bg-muted transition-colors"
+                    className="flex items-center gap-1 sm:gap-2 px-1 sm:px-3 py-2 rounded-xl hover:bg-muted transition-colors"
                   >
                     <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-white text-xs font-black shrink-0">
                       {user.full_name?.charAt(0) || "U"}
@@ -329,7 +328,7 @@ export default function Navbar({ user }) {
                     <span className="hidden sm:block text-sm font-semibold text-foreground max-w-[100px] truncate">
                       {user.full_name}
                     </span>
-                    <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${dropdownOpen ? "rotate-180" : ""}`} />
+                    <ChevronDown className={`hidden sm:block w-4 h-4 text-muted-foreground transition-transform shrink-0 ${dropdownOpen ? "rotate-180" : ""}`} />
                   </button>
 
                   {dropdownOpen && (
@@ -388,7 +387,7 @@ export default function Navbar({ user }) {
 
             {/* 모바일 햄버거 */}
             <button
-              className="lg:hidden p-2 rounded-xl hover:bg-muted text-muted-foreground shrink-0 relative z-10"
+              className="lg:hidden p-1.5 sm:p-2 rounded-xl hover:bg-muted text-muted-foreground shrink-0 relative z-10"
               onClick={() => { setMobileOpen(!mobileOpen); setOpenMobileGroup(null); }}
               aria-label={t("nav.menuOpen")}
             >

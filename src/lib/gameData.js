@@ -218,6 +218,17 @@ export const FILL_BLANKS = [
   { question_id: "fillblank_020", level: 3, sentence: "Neither of the answers ___ correct.", answer: "is", options: ["is", "are", "were", "be"] },
   { question_id: "fillblank_021", level: 4, sentence: "Hardly ___ he arrived when the show began.", answer: "had", options: ["had", "has", "did", "was"] },
   { question_id: "fillblank_022", level: 4, sentence: "The proposal, ___ was rejected last year, has been revised.", answer: "which", options: ["which", "that", "what", "who"] },
+  /* 초급 기본 문항 보강 — 초급 학습자가 난이도 필터 후에도 10문항을 채울 수 있게 */
+  { question_id: "fillblank_023", level: 1, sentence: "I ___ to school every day.", answer: "go", options: ["go", "goes", "going", "went"] },
+  { question_id: "fillblank_024", level: 1, sentence: "We ___ happy today.", answer: "are", options: ["are", "is", "am", "be"] },
+  { question_id: "fillblank_025", level: 1, sentence: "He ___ my brother.", answer: "is", options: ["is", "are", "am", "be"] },
+  { question_id: "fillblank_026", level: 1, sentence: "They ___ TV every night.", answer: "watch", options: ["watch", "watches", "watching", "watched"] },
+  { question_id: "fillblank_027", level: 1, sentence: "She ___ a cat.", answer: "has", options: ["has", "have", "having", "had"] },
+  { question_id: "fillblank_028", level: 1, sentence: "There ___ four chairs in the room.", answer: "are", options: ["are", "is", "am", "was"] },
+  { question_id: "fillblank_029", level: 1, sentence: "I ___ a new phone yesterday.", answer: "bought", options: ["bought", "buy", "buys", "buying"] },
+  { question_id: "fillblank_030", level: 1, sentence: "You ___ swim very well.", answer: "can", options: ["can", "is", "are", "do"] },
+  { question_id: "fillblank_031", level: 1, sentence: "My father ___ dinner every night.", answer: "cooks", options: ["cooks", "cook", "cooking", "cooked"] },
+  { question_id: "fillblank_032", level: 1, sentence: "It ___ cold in winter.", answer: "is", options: ["is", "are", "am", "be"] },
 ];
 
 export const LEVEL_TEST_QUESTIONS = {

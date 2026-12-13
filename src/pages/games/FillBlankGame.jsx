@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
 import { FILL_BLANKS, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
+import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameHeader from "../../components/games/GameHeader";
@@ -108,7 +109,8 @@ export default function FillBlankGame() {
       });
       setQuestions(adapted);
     } else {
-      const available = FILL_BLANKS.filter(q => q.level <= Math.min(level, 4));
+      // 초급에게 고급 문법(현재완료·가정법)이 섞이지 않게 난이도까지 확인해 고른다
+      const available = filterLocalContent(FILL_BLANKS, level);
       setQuestions(shuffleArray(available).slice(0, TOTAL));
     }
   }, [user?.level, category, grade]);
@@ -169,10 +171,10 @@ export default function FillBlankGame() {
       setCombo(0); setIncorrect(ic => ic + 1);
       setWrongWords(prev => [...prev, {
         word: questions[current].answer,
-        ko: questions[current].sentence.replace('____', ''),
+        ko: questions[current].sentence.replace(/_{2,}/g, '___'),
         emoji: "📝", userAnswer: option, correct: questions[current].answer,
         explanation: questions[current].sentence,
-        example: `Correct: ${questions[current].sentence.replace('____', questions[current].answer)}`
+        example: `Correct: ${questions[current].sentence.replace(/_{2,}/g, questions[current].answer)}`
       }]);
     }
     if (timerRef.current) clearInterval(timerRef.current);

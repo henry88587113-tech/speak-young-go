@@ -4,6 +4,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { shuffleArray } from "./gameData";
+import { prepareQuestions } from "./levelFilter";
 
 const LEVEL_MAP = {
   1: "beginner", 2: "beginner", 3: "beginner",
@@ -45,7 +46,13 @@ export async function loadGameContent({ gameType, userLevel, category, grade, mi
     if (contents.length > 0) {
       // minCount 는 더 이상 '전부 아니면 기본값' 기준이 아니다. 참고값으로만 남긴다.
       void minCount;
-      return shuffleArray(contents);
+      // 난이도 정합성 — 초급 학습자에게 현재완료·가정법 같은 고급 문법을 내지 않는다.
+      // (학교교재는 학년이 기준이므로 난이도 필터를 적용하지 않는다)
+      const isSchool = category === "school" && !!grade;
+      const prepared = prepareQuestions(contents, dbLevel, { skipLevelFilter: isSchool });
+      if (prepared.length > 0) return shuffleArray(prepared);
+      // 필터 후 남는 문제가 없으면 호출한 게임이 기본 문제로 채우도록 null 을 돌려준다.
+      return null;
     }
   } catch (e) {
     console.warn(`[loadGameContent] ${gameType} 로드 실패, fallback 사용:`, e);

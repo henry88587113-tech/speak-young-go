@@ -3,7 +3,7 @@ import { useOutletContext, useNavigate, Link } from "react-router-dom";
 import { GAME_LIST } from "../lib/gameData";
 import TextbookSection from "../components/games/TextbookSection";
 import { fetchGameStats } from "../lib/gameStats";
-import { Lock, ArrowLeft, ChevronRight, Trophy, Target, Flame } from "lucide-react";
+import { ArrowLeft, ChevronRight, Trophy, Target, Flame } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
 
@@ -25,6 +25,17 @@ const GAME_CATEGORIES = {
   sentence: ["fill_blank", "sentence_order", "pattern", "pattern_training", "pattern_expansion", "mock_exam"],
   speak: ["timed_quiz", "shadowing"],
 };
+
+/** 같은 라우트 안에서 화면(목록→모드→난이도)이 바뀔 때도 맨 위로 — 공통 처리 */
+function resetViewScroll() {
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  } catch (e) {
+    window.scrollTo(0, 0);
+  }
+  const el = document.scrollingElement || document.documentElement;
+  if (el) el.scrollTop = 0;
+}
 
 export default function GameHub() {
   const { user } = useOutletContext();
@@ -50,10 +61,14 @@ export default function GameHub() {
   const handleGameClick = (game) => {
     setSelectedGame(game);
     setSelectedMode(null);
+    // 같은 페이지 안에서 화면이 바뀌는 경우에도 맨 위부터 보여 준다.
+    // (예전에는 목록 맨 아래에서 카드를 누르면 모드 화면 대신 푸터가 먼저 보였다)
+    resetViewScroll();
   };
 
   const handleModeSelect = (mode) => {
     setSelectedMode(mode);
+    resetViewScroll();
   };
 
   const handleDifficultySelect = (difficultyId) => {
@@ -65,6 +80,8 @@ export default function GameHub() {
 
   const handleBack = () => {
     setSelectedGame(null);
+    setSelectedMode(null);
+    resetViewScroll();
   };
 
   const filteredGames = useMemo(() => {
@@ -110,6 +127,15 @@ export default function GameHub() {
         <div style={{
           display: "flex", gap: "12px", marginBottom: "28px", flexWrap: "wrap",
         }}>
+          {!user ? (
+            <div data-testid="hub-stats-note" style={{ flex: "1 1 100%", background: "#eff6ff", border: "1px solid #bfdbfe", color: "#1d4ed8", borderRadius: "12px", padding: "10px 14px", fontSize: "12px", fontWeight: 700 }}>
+              {t("hub.statLogin")}
+            </div>
+          ) : stats?.isDemo ? (
+            <div data-testid="hub-stats-note" style={{ flex: "1 1 100%", background: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", borderRadius: "12px", padding: "10px 14px", fontSize: "12px", fontWeight: 700 }}>
+              {t("hub.statDemo")}
+            </div>
+          ) : null}
           <div style={{
             flex: "1 1 140px", background: "white", borderRadius: "16px", padding: "16px 20px",
             border: "1.5px solid #e2e8f0", boxShadow: "0 2px 8px rgba(0,0,0,0.04)",

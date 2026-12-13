@@ -32,6 +32,22 @@ export function isSpeechActive() {
 }
 
 export function ttsSupported() {
+  if (typeof window === 'undefined') return false;
+  // ① 브라우저 내장 음성
+  if (window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') return true;
+  // ② 성우 음성(MP3) 엔진 — Audio 재생과 fetch 만 있으면 어느 브라우저에서나 동작한다.
+  //    (내장 음성이 없는 브라우저에서도 '말하는 중·다시 듣기'가 정상 동작하도록)
+  return typeof window.Audio === 'function' && typeof window.fetch === 'function';
+}
+
+/** 성우 음성(MP3) 엔진 사용 가능 여부 — 표시용 */
+export function studioVoiceSupported() {
+  if (typeof window === 'undefined') return false;
+  return typeof window.Audio === 'function' && typeof window.fetch === 'function';
+}
+
+/** 브라우저 내장 음성(speechSynthesis) 실사용 가능 여부 — 내부 전용 */
+function browserTtsAvailable() {
   return typeof window !== 'undefined' && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function';
 }
 
@@ -46,7 +62,7 @@ export function recognitionSupported() {
  */
 export function primeSpeech() {
   unlockAudioPlayback();
-  if (!ttsSupported()) return;
+  if (!browserTtsAvailable()) return;
   try {
     window.speechSynthesis.getVoices();
     // 무음(빈 문자열) 발화를 한 번 넣어 오디오를 깨운다. iOS·Android 자동재생 차단 회피용.
@@ -60,7 +76,7 @@ export function primeSpeech() {
 }
 
 function pickBrowserVoice(lang) {
-  if (!ttsSupported()) return null;
+  if (!browserTtsAvailable()) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
   const base = String(lang || 'en-US').slice(0, 2);
@@ -101,7 +117,7 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
      예상 시간이 짧게 잡혀 실제 음성이 더 길게 나가는 동안 마이크가 켜지면
      스피커 소리를 자기 말로 듣는 자문자답이 생기기 때문이다. */
   let virtualDone = false;
-  let realDone = !ttsSupported();
+  let realDone = !browserTtsAvailable();
 
   const finish = () => {
     if (finished) return;
@@ -141,7 +157,7 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
   };
   raf = requestAnimationFrame(tick);
 
-  if (ttsSupported()) {
+  if (browserTtsAvailable()) {
     try {
       window.speechSynthesis.cancel();
       utterance = new window.SpeechSynthesisUtterance(value);
@@ -178,7 +194,7 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
       if (hardTimer) clearTimeout(hardTimer);
       hardTimer = 0;
       try {
-        if (utterance && ttsSupported()) window.speechSynthesis.cancel();
+        if (utterance && browserTtsAvailable()) window.speechSynthesis.cancel();
       } catch (e) {
         /* noop */
       }
@@ -284,7 +300,7 @@ export function stopTutorSpeech() {
   speechGen += 1;
   speechActive = false;
   stopVoiceAudio();
-  if (ttsSupported()) {
+  if (browserTtsAvailable()) {
     try {
       window.speechSynthesis.cancel();
     } catch (e) {

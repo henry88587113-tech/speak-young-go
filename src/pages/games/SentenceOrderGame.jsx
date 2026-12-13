@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { SENTENCES, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
+import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameHeader from "../../components/games/GameHeader";
@@ -87,7 +88,7 @@ export default function SentenceOrderGame() {
         ko: c.question || "",
       }));
     } else {
-      const pool = SENTENCES.filter(s => s.level <= Math.min(level, 4));
+      const pool = filterLocalContent(SENTENCES, level);
       questions = shuffleArray(pool).slice(0, TOTAL);
     }
 

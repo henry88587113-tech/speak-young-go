@@ -144,7 +144,7 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
     const avgScore    = Math.round(filteredResults.reduce((s, r) => s + (r.score || 0), 0) / totalGames);
     const totalCorrect= filteredResults.reduce((s, r) => s + (r.correct_count || 0), 0);
     const totalQ      = filteredResults.reduce((s, r) => s + (r.total_count || 0), 0);
-    const accuracy    = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
+    const accuracy    = totalQ > 0 ? Math.max(0, Math.min(100, Math.round((totalCorrect / totalQ) * 100))) : 0;
 
     const byDate = {};
     filteredResults.forEach(r => {

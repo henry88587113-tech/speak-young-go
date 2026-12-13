@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { Mic, Volume2, MicOff, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { speakTutor, stopTutorSpeech } from "@/lib/tutorSpeech";
 
 const SHADOWING_SENTENCES = {
   beginner: [
@@ -72,8 +73,9 @@ export default function ShadowingGame() {
   const [isListening, setIsListening] = useState(false);
   const [recognized, setRecognized] = useState("");
   const [roundScore, setRoundScore] = useState(null);
-  const [micError, setMicError] = useState(false);
+  const [micError, setMicError] = useState(""); // 마이크 오류 안내 문구(비어 있으면 정상)
   const [hasSpeechAPI, setHasSpeechAPI] = useState(true);
+  const [speaking, setSpeaking] = useState(false); // 원어민 음성 재생 중 표시
 
   const recognitionRef = useRef(null);
   const gameStartTimeRef = useRef(Date.now());
@@ -103,22 +105,40 @@ export default function ShadowingGame() {
     }
   }, [user?.id]);
 
+  // 원어민 음성 — 성우 음성(MP3) 우선, 실패하면 브라우저 내장 음성으로 자동 폴백
+  const speakHandleRef = useRef(null);
   const speak = useCallback((text) => {
-    speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";
-    utterance.rate = 0.85;
-    speechSynthesis.speak(utterance);
+    try { stopTutorSpeech(); } catch (e) { /* noop */ }
+    setSpeaking(true);
+    speakHandleRef.current = speakTutor({
+      text,
+      lang: "en-US",
+      onEnd: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
   }, []);
+
+  useEffect(() => () => {
+    try { stopTutorSpeech(); } catch (e) { /* noop */ }
+  }, []);
+
+  // 마이크 오류 코드 → 친절한 한국어 안내 (영어 raw 오류를 그대로 보여 주지 않는다)
+  const micMessage = useCallback((code) => {
+    if (code === "not-allowed" || code === "service-not-allowed") return t("gc2.micNotAllowed");
+    if (code === "audio-capture") return t("gc2.micNotFound");
+    if (code === "network") return t("gc2.micNetwork");
+    if (code === "no-speech") return t("gc2.micNoSpeech");
+    return t("gc2.micErrorGeneric");
+  }, [t]);
 
   const startRecording = useCallback(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { setMicError(true); return; }
+    if (!SR) { setHasSpeechAPI(false); setMicError(t("gc2.micNotSupported")); return; }
 
     setRecognized("");
     setRoundScore(null);
     setIsListening(true);
-    setMicError(false);
+    setMicError("");
 
     const recognition = new SR();
     recognition.lang = "en-US";
@@ -127,7 +147,7 @@ export default function ShadowingGame() {
     recognitionRef.current = recognition;
 
     recognition.onresult = (e) => {
-      const text = e.results[0][0].transcript;
+      const text = e.results?.[0]?.[0]?.transcript || "";
       setRecognized(text);
       const s = calcScore(text, sentences[current].en);
       setRoundScore(s);
@@ -136,15 +156,19 @@ export default function ShadowingGame() {
 
     recognition.onerror = (e) => {
       setIsListening(false);
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        setMicError(true);
-      }
+      // 오류 코드가 무엇이든 화면에는 한국어 안내만 보여 준다.
+      setMicError(micMessage(e?.error));
     };
 
     recognition.onend = () => { setIsListening(false); };
 
-    recognition.start();
-  }, [sentences, current]);
+    try {
+      recognition.start();
+    } catch (err) {
+      setIsListening(false);
+      setMicError(micMessage(err?.name || err?.message));
+    }
+  }, [sentences, current, micMessage, t]);
 
   const stopRecording = useCallback(() => {
     if (recognitionRef.current) {
@@ -197,11 +221,13 @@ export default function ShadowingGame() {
       setCurrent(nextIdx);
       setRecognized("");
       setRoundScore(null);
+      setMicError("");
     }
   }, [roundScore, scores, score, current, user]);
 
   const restart = () => {
-    speechSynthesis.cancel();
+    try { stopTutorSpeech(); } catch (e) { /* noop */ }
+    setSpeaking(false);
     if (recognitionRef.current) recognitionRef.current.stop();
     const level = user?.level || 1;
     const pool = getSentencesForLevel(level);
@@ -261,24 +287,47 @@ export default function ShadowingGame() {
           <p className="text-base text-muted-foreground">{q.ko}</p>
         </div>
 
-        {/* 듣기 버튼 */}
+        {/* 듣기 버튼 — 재생 중에는 파형 애니메이션과 '재생 중' 상태를 보여 준다 */}
         <Button
           onClick={() => speak(q.en)}
-          className="w-full mb-4 h-12 rounded-2xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-base gap-2"
+          data-testid="shadowing-listen"
+          data-speaking={speaking ? "1" : "0"}
+          className={`w-full mb-4 h-12 rounded-2xl text-white font-bold text-base gap-2 ${
+            speaking ? "bg-indigo-600 hover:bg-indigo-600" : "bg-blue-500 hover:bg-blue-600"
+          }`}
         >
-          <Volume2 className="w-5 h-5" />
-          {t("gc2.listenNative")}
+          {speaking ? (
+            <span className="flex items-end gap-0.5 h-5" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  className="w-1 rounded-full bg-white animate-pulse"
+                  style={{ height: `${[10, 18, 14, 20][i]}px`, animationDelay: `${i * 120}ms` }}
+                />
+              ))}
+            </span>
+          ) : (
+            <Volume2 className="w-5 h-5" />
+          )}
+          {speaking ? t("gc2.speaking") : t("gc2.listenNative")}
         </Button>
 
         {/* 녹음 버튼 */}
         {!hasSpeechAPI || micError ? (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-4 text-center mb-4">
-            <MicOff className="w-8 h-8 text-red-400 mx-auto mb-2" />
-            <p className="text-sm text-red-600 font-semibold">{t("gc2.micUnavailable")}</p>
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center mb-4" data-testid="shadowing-mic-error">
+            <MicOff className="w-8 h-8 text-amber-500 mx-auto mb-2" />
+            <p className="text-sm font-semibold text-amber-800">
+              {micError || t("gc2.micNotSupported")}
+            </p>
             <p className="text-xs text-muted-foreground mt-1">{t("gc2.micHelp")}</p>
-            <Button onClick={goNext} variant="outline" className="mt-3 rounded-xl text-sm">
-              {t("gc2.skipSentence")}
-            </Button>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => { if (!hasSpeechAPI) return; setMicError(""); startRecording(); }} variant="outline" className="rounded-xl text-sm" disabled={!hasSpeechAPI}>
+                <Mic className="w-4 h-4 mr-1" /> {t("gc2.micRetry")}
+              </Button>
+              <Button onClick={goNext} variant="outline" className="rounded-xl text-sm">
+                {t("gc2.skipSentence")}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="flex justify-center mb-4">

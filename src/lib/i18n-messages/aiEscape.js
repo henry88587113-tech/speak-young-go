@@ -102,6 +102,8 @@ export default {
   'tutor.sc.free.title': ['자유 토크', 'Free talk', 'フリートーク', '自由交谈', 'Charla libre', 'Trò chuyện tự do'],
   'tutor.sc.free.goal': ['내 생각을 영어로 길게 말하기', 'Say more about your ideas', '考えを長く話す', '长句表达想法', 'Explica tus ideas', 'Nói ý kiến dài hơn'],
   'tutor.engineLocal': ['내장 대화 엔진 동작 중 — 외부 API 없이 브라우저에서 교정', 'Built-in engine running — corrections happen in your browser', '内蔵エンジン稼働中 — 外部APIなしで添削', '内置引擎运行中 — 无需外部API即可纠正', 'Motor integrado — corrige en el navegador sin API externa', 'Bộ máy nội bộ — sửa lỗi ngay trong trình duyệt, không cần API'],
+  'tutor.engineConnected': ['AI 대화 엔진 연결됨', 'AI chat engine connected', 'AI会話エンジン接続中', 'AI 对话引擎已连接', 'Motor de chat IA conectado', 'Đã kết nối bộ máy trò chuyện AI'],
+  'tutor.engineShort': ['AI 대화 엔진', 'AI chat engine', 'AI会話エンジン', 'AI 对话引擎', 'Motor de chat IA', 'Bộ máy trò chuyện AI'],
   'tutor.enginePaused': ['무료 체험을 모두 사용해 AI 대화가 잠겼습니다.', 'All free turns used — AI chat is locked.', '無料体験を使い切ったためAI会話はロックされました。', '免费体验已用完，AI对话已锁定。', 'Turnos gratis agotados: el chat de IA está bloqueado.', 'Đã hết lượt miễn phí — trò chuyện AI bị khóa.'],
   'tutor.engineDetail': [
     '인터넷이 느리거나 API 한도를 넘겨도 대화가 끊기지 않도록, 문법 교정과 다음 질문을 이 기기 안에서 만듭니다.',

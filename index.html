@@ -29,7 +29,17 @@
     <title>영고 English Go - 영어 학습 플랫폼</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- 첫 화면 로딩 스플래시 — 데이터(서버 동기화)를 기다리는 동안 빈 화면 대신 보여 준다.
+         React 가 #root 를 그리는 순간 사라진다. -->
+    <div id="root">
+      <div id="boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(160deg,#1e40af 0%,#1d3d6b 60%,#0f223d 100%);color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif;">
+        <div style="width:64px;height:64px;border-radius:18px;background:#00c78a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;letter-spacing:-.5px;box-shadow:0 12px 28px -10px rgba(0,199,138,.8);">YG</div>
+        <div style="font-size:17px;font-weight:900;letter-spacing:-.3px;">영고 English Go</div>
+        <div style="width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#00c78a;animation:bootspin .8s linear infinite;"></div>
+        <div style="font-size:12px;color:rgba(255,255,255,.65);">불러오는 중… / Loading…</div>
+        <style>@keyframes bootspin{to{transform:rotate(360deg)}}</style>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

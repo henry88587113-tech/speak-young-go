@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { PATTERNS } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
+import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameHeader from "../../components/games/GameHeader";
@@ -87,10 +88,10 @@ export default function PatternGame() {
         });
       }
       if (available.length === 0) {
-        available = PATTERNS.filter(p => p.level <= Math.min(level, 4));
+        available = filterLocalContent(PATTERNS, level);
       }
     } else {
-      available = PATTERNS.filter(p => p.level <= Math.min(level, 4));
+      available = filterLocalContent(PATTERNS, level);
     }
     availablePatternsRef.current = available;
     isAdvancingRef.current = false;

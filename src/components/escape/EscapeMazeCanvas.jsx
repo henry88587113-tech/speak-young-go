@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { shortestPath } from '@/lib/escapeMaze';
 
 /**
  * EscapeMazeCanvas — 미로를 위에서 내려다보는 화면 (Canvas 2D, HUD는 캔버스 밖)
@@ -15,10 +16,19 @@ export default function EscapeMazeCanvas({
   const viewRef = useRef({ x: pos.x, y: pos.y });
   const visitedRef = useRef(new Set());
   const stateRef = useRef({ pos, openedDoors, cooldownUntil, frozen, wrongFlash });
+  const guideRef = useRef([]);
 
   useEffect(() => {
     stateRef.current = { pos, openedDoors, cooldownUntil, frozen, wrongFlash };
   }, [pos, openedDoors, cooldownUntil, frozen, wrongFlash]);
+
+  // 탈출구까지 가는 다음 칸들(빛나는 발자국) — 벽에 막혀 헤매지 않게 길을 보여 준다.
+  // 잠긴 문은 문제를 풀면 열리므로 길로 본다(문에 닿으면 문제가 열린다).
+  useEffect(() => {
+    if (!level) { guideRef.current = []; return; }
+    const path = shortestPath(level.cells, level.cols, level.rows, pos, level.exit);
+    guideRef.current = (path || []).slice(1, 7);
+  }, [level, pos]);
 
   useEffect(() => {
     visitedRef.current = new Set();
@@ -28,7 +38,11 @@ export default function EscapeMazeCanvas({
   const isOpen = (id) => {
     const od = stateRef.current.openedDoors;
     if (!od) return false;
-    return typeof od.has === 'function' ? od.has(id) : !!od[id];
+    if (typeof od.has === 'function') return od.has(id);
+    // 화면에서는 열린 문 목록을 배열로 넘긴다 — 배열도 '열림'으로 인식해야 한다.
+    // (예전에는 배열을 객체로만 읽어서, 문을 다 열어도 자물쇠가 그대로 남아 있었다)
+    if (Array.isArray(od)) return od.includes(id);
+    return !!od[id];
   };
 
   useEffect(() => {
@@ -43,7 +57,7 @@ export default function EscapeMazeCanvas({
 
     let viewCells;
     if (noFog) viewCells = Math.max(level.cols, level.rows);
-    else if (level.cols >= 13) viewCells = size < 420 ? 9 : 11;
+    else if (level.cols >= 13) viewCells = size < 420 ? 10 : 12;
     else viewCells = size < 420 ? Math.max(7, level.cols - 2) : level.cols;
     const cell = size / viewCells;
     canvas.dataset.viewCells = String(viewCells);
@@ -123,16 +137,45 @@ export default function EscapeMazeCanvas({
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        // 자물쇠 모양 직접 그리기 (기기별 이모지 차이 없이 또렷하게)
-        ctx.strokeStyle = open ? '#6ee7b7' : '#ffd08a';
-        ctx.fillStyle = open ? '#6ee7b7' : '#ffd08a';
-        ctx.lineWidth = Math.max(1.2, cell * 0.06);
-        const bw = cell * 0.34;
-        const bh = cell * 0.26;
-        ctx.beginPath();
-        ctx.roundRect(-bw / 2, -bh * 0.15, bw, bh, cell * 0.05);
-        ctx.fill();
-        if (!open) {
+        // 열린 문은 자물쇠가 아니라 '열린 문' 그림으로 — 다 연 문에 자물쇠가 남아 보이던 문제 수정
+        if (open) {
+          const dw = cell * 0.52;
+          const dh = cell * 0.58;
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = Math.max(1.3, cell * 0.055);
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          // 문틀
+          ctx.beginPath();
+          ctx.moveTo(-dw / 2, dh / 2);
+          ctx.lineTo(-dw / 2, -dh / 2);
+          ctx.lineTo(dw / 2, -dh / 2);
+          ctx.lineTo(dw / 2, dh / 2);
+          ctx.stroke();
+          // 활짝 열린 문짝(바깥으로 젖혀진 모양)
+          ctx.beginPath();
+          ctx.moveTo(-dw / 2, dh / 2);
+          ctx.lineTo(-dw / 2 - dw * 0.6, -dh * 0.15);
+          ctx.stroke();
+          // 통과 화살표
+          ctx.beginPath();
+          ctx.moveTo(-dw * 0.1, dh * 0.08);
+          ctx.lineTo(dw * 0.3, dh * 0.08);
+          ctx.moveTo(dw * 0.3, dh * 0.08);
+          ctx.lineTo(dw * 0.1, -dh * 0.1);
+          ctx.moveTo(dw * 0.3, dh * 0.08);
+          ctx.lineTo(dw * 0.1, dh * 0.26);
+          ctx.stroke();
+        } else {
+          // 잠긴 문 — 자물쇠 모양 직접 그리기 (기기별 이모지 차이 없이 또렷하게)
+          ctx.strokeStyle = '#ffd08a';
+          ctx.fillStyle = '#ffd08a';
+          ctx.lineWidth = Math.max(1.2, cell * 0.06);
+          const bw = cell * 0.34;
+          const bh = cell * 0.26;
+          ctx.beginPath();
+          ctx.roundRect(-bw / 2, -bh * 0.15, bw, bh, cell * 0.05);
+          ctx.fill();
           ctx.beginPath();
           ctx.arc(0, -bh * 0.2, cell * 0.12, Math.PI, 0);
           ctx.stroke();
@@ -140,10 +183,6 @@ export default function EscapeMazeCanvas({
           ctx.beginPath();
           ctx.arc(0, 0, cell * 0.045, 0, Math.PI * 2);
           ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.arc(-cell * 0.1, -bh * 0.22, cell * 0.11, Math.PI * 0.9, Math.PI * 2.1);
-          ctx.stroke();
         }
 
         // 오답 후 재도전 대기(5초) 남은 시간
@@ -185,20 +224,49 @@ export default function EscapeMazeCanvas({
       ctx.fill();
       ctx.restore();
 
-      // 벽
-      ctx.strokeStyle = '#5b7292';
-      ctx.lineWidth = Math.max(1.8, cell * 0.13);
-      ctx.lineCap = 'round';
+      // 벽 — 칸 전체 폭으로 그려 '통로(문 열린 곳)'가 한눈에 보이게 한다.
+      // (예전에는 벽 끝을 조금씩 비우고 그려서, 칸이 작을 때 입구가 막힌 것처럼 보였다)
+      ctx.strokeStyle = '#6b83a3';
+      ctx.lineWidth = Math.max(2, cell * 0.11);
+      ctx.lineCap = 'butt';
       ctx.beginPath();
       for (const c of level.cells) {
         const x0 = px(c.x);
         const y0 = py(c.y);
-        if (c.n) { ctx.moveTo(x0 + cell * 0.06, y0); ctx.lineTo(x0 + cell * 0.94, y0); }
-        if (c.s) { ctx.moveTo(x0 + cell * 0.06, y0 + cell); ctx.lineTo(x0 + cell * 0.94, y0 + cell); }
-        if (c.w) { ctx.moveTo(x0, y0 + cell * 0.06); ctx.lineTo(x0, y0 + cell * 0.94); }
-        if (c.e) { ctx.moveTo(x0 + cell, y0 + cell * 0.06); ctx.lineTo(x0 + cell, y0 + cell * 0.94); }
+        if (c.n) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + cell, y0); }
+        if (c.s) { ctx.moveTo(x0, y0 + cell); ctx.lineTo(x0 + cell, y0 + cell); }
+        if (c.w) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + cell); }
+        if (c.e) { ctx.moveTo(x0 + cell, y0); ctx.lineTo(x0 + cell, y0 + cell); }
       }
       ctx.stroke();
+
+      // 탈출구까지 가는 길 안내 — 다음 몇 칸에 초록 발자국(⇢)을 찍어 준다
+      const guide = guideRef.current;
+      if (guide.length) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(52,211,153,0.85)';
+        ctx.lineWidth = Math.max(2, cell * 0.1);
+        ctx.lineCap = 'round';
+        ctx.setLineDash([cell * 0.16, cell * 0.14]);
+        for (let i = 0; i < guide.length; i += 1) {
+          const g = guide[i];
+          const gx = px(g.x) + cell / 2;
+          const gy = py(g.y) + cell / 2;
+          const prev = i === 0 ? st.pos : guide[i - 1];
+          const ang = Math.atan2(g.y - prev.y, g.x - prev.x);
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.rotate(ang);
+          ctx.globalAlpha = Math.max(0.25, 0.9 - i * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(-cell * 0.12, -cell * 0.13);
+          ctx.lineTo(cell * 0.12, 0);
+          ctx.lineTo(-cell * 0.12, cell * 0.13);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
 
       // 아바타
       const ax = ox + (view.x + 0.5) * cell;
@@ -299,11 +367,12 @@ export default function EscapeMazeCanvas({
       }
 
       // 손전등 시야 (고등·수능) — 중계 화면에서는 전체 지도
+      // 너무 어두워 안 보이던 문제: 밝은 반경을 넓히고 어둠을 옅게 한다.
       if (level.fog && !noFog) {
-        const fog = ctx.createRadialGradient(ax, ay, cell * 2.0, ax, ay, cell * 4.8);
+        const fog = ctx.createRadialGradient(ax, ay, cell * 3.0, ax, ay, cell * 6.4);
         fog.addColorStop(0, 'rgba(4,7,18,0)');
-        fog.addColorStop(0.45, 'rgba(4,7,18,0.3)');
-        fog.addColorStop(1, 'rgba(4,7,18,0.86)');
+        fog.addColorStop(0.5, 'rgba(4,7,18,0.16)');
+        fog.addColorStop(1, 'rgba(4,7,18,0.7)');
         ctx.fillStyle = fog;
         ctx.fillRect(0, 0, size, size);
       }

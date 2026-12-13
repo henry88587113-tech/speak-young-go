@@ -56,7 +56,7 @@ export default function StandaloneDock() {
   };
 
   return (
-    <div className="fixed z-[60] right-3 bottom-3 flex flex-col items-end gap-2 print:hidden">
+    <div className="fixed z-[60] right-2 bottom-2 sm:right-3 sm:bottom-3 flex flex-col items-end gap-2 print:hidden">
       {open && (
         <div className="w-72 rounded-2xl border border-border bg-card shadow-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 bg-primary text-white">
@@ -147,11 +147,11 @@ export default function StandaloneDock() {
 
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 h-9 px-2.5 rounded-full bg-primary/90 text-white shadow-lg text-[11px] font-bold hover:bg-primary"
+        className="flex items-center gap-1 h-9 w-9 sm:w-auto justify-center sm:px-2.5 rounded-full bg-primary/90 text-white shadow-lg text-[11px] font-bold hover:bg-primary"
         aria-label="데모 도구 열기"
       >
         <Smartphone className="w-3.5 h-3.5" />
-        설치 · DEMO
+        <span className="hidden sm:inline">설치 · DEMO</span>
       </button>
     </div>
   );

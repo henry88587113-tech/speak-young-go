@@ -29,13 +29,20 @@ export function normalizeGameType(raw) {
 }
 
 // accuracy 계산: accuracy 우선 → questions_correct/questions_total → correct_count/total_count
+// 정확도는 항상 0~100% 로 맞춘다. (보너스 점수·잘못된 저장값으로 101%가 나오던 문제 수정)
+export function clampPercent(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
 export function calcAccuracy(r) {
   if (r == null) return 0;
-  if (typeof r.accuracy === "number" && !isNaN(r.accuracy)) return r.accuracy;
+  if (typeof r.accuracy === 'number' && !isNaN(r.accuracy)) return clampPercent(r.accuracy);
   const qt = r.questions_total || r.total_count || 0;
   if (qt > 0) {
     const qc = r.questions_correct ?? r.correct_count ?? 0;
-    return Math.round((qc / qt) * 100);
+    return clampPercent((qc / qt) * 100);
   }
   return 0;
 }
@@ -108,7 +115,7 @@ export async function fetchGameStats(userId) {
   // 평균 정확도 계산
   for (const gid of Object.keys(perGame)) {
     const g = perGame[gid];
-    g.avgAccuracy = g.accuracyCount > 0 ? Math.round(g.totalAccuracy / g.accuracyCount) : 0;
+    g.avgAccuracy = g.accuracyCount > 0 ? clampPercent(g.totalAccuracy / g.accuracyCount) : 0;
   }
 
   // 전체 집계
@@ -126,7 +133,16 @@ export async function fetchGameStats(userId) {
     gamesPlayed,
     overallProgress,
     totalGameTypes,
+    // 데모(예시) 계정인지 — 화면에 '예시 데이터'임을 알려 준다
+    isDemo: isDemoProfile(profile),
   };
+}
+
+function isDemoProfile(profile) {
+  if (!profile) return false;
+  const email = String(profile.email || '').toLowerCase();
+  const id = String(profile.user_id || profile.id || '');
+  return email.endsWith('@younggo.kr') || id.startsWith('u_demo') || id.startsWith('u_l');
 }
 
 function emptyStats() {
