@@ -110,6 +110,8 @@ export default {
     'Phần sửa và câu hỏi tiếp theo được tạo ngay trên thiết bị này, nên cuộc trò chuyện không bị ngắt.',
   ],
   'tutor.ttsOn': ['🔊 영어 발음 재생 지원', '🔊 English speech supported', '🔊 英語音声に対応', '🔊 支持英语朗读', '🔊 Voz en inglés disponible', '🔊 Hỗ trợ đọc tiếng Anh'],
+  'tutor.voiceStudio': ['🎙️ 성우 음성(Ava) 재생', '🎙️ Studio voice (Ava)', '🎙️ スタジオ音声（Ava）', '🎙️ 录音室级语音（Ava）', '🎙️ Voz de estudio (Ava)', '🎙️ Giọng thu âm (Ava)'],
+  'tutor.voiceBrowser': ['🔊 브라우저 내장 음성', '🔊 Browser built-in voice', '🔊 ブラウザ内蔵音声', '🔊 浏览器内置语音', '🔊 Voz del navegador', '🔊 Giọng có sẵn của trình duyệt'],
   'tutor.ttsUnsupported': ['🔇 TTS 미지원 — 자막으로 표시', '🔇 No TTS — shown as text', '🔇 TTS非対応 — 字幕表示', '🔇 不支持朗读 — 显示字幕', '🔇 Sin voz — se muestra como texto', '🔇 Không có TTS — hiển thị chữ'],
   'tutor.micOn': ['🎤 마이크 인식 지원', '🎤 Microphone supported', '🎤 マイク認識対応', '🎤 支持麦克风识别', '🎤 Micrófono disponible', '🎤 Hỗ trợ micro'],
   'tutor.micUnsupported': ['⌨️ 음성 인식 미지원 — 텍스트 입력', '⌨️ No speech recognition — type instead', '⌨️ 音声認識非対応 — 文字入力', '⌨️ 不支持语音识别 — 文字输入', '⌨️ Sin reconocimiento de voz — escribe', '⌨️ Không nhận giọng nói — nhập chữ'],

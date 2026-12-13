@@ -1,14 +1,21 @@
 /**
  * tutorSpeech.js — AI 사람 선생님 튜터 전용 음성 유틸.
  *
- * 세 가지를 담당한다.
- *  1) 영어 TTS 재생 + 입 모양(립싱크) 신호
- *     - 브라우저 speechSynthesis 가 있으면 실제 음성으로 읽는다.
- *     - 음성이 없는 환경(헤드리스·음소거)에서도 아바타가 멈추지 않도록
- *       예상 발화 시간만큼 "가상 발화" 타임라인을 함께 돌린다. (자막으로 내용은 항상 보인다)
- *  2) 한국어 TTS — 실시간 음성 대화(통화) 모드에서 짧은 교정 팁을 한국어로 읽는다.
- *  3) 음성 인식(SpeechRecognition) 지원 여부와 인식기 생성
+ * 음성은 두 단계로 동작한다.
+ *  1) 성우 음성(우선) — younggo-voice-api(Edge-TTS)에서 MP3 를 받아 재생한다. (voiceTts.js)
+ *     Ava(영어) = en-US-AvaMultilingualNeural, 한국어 안내 = ko-KR-SunHiNeural
+ *  2) 브라우저 내장 음성(자동 폴백) — 네트워크 오류·타임아웃(6초)·재생 실패 시
+ *     곧바로 speechSynthesis 로 읽어 아바타가 절대 먹통이 되지 않게 한다.
+ *
+ * 그 밖에
+ *  · 입 모양(립싱크) 신호 — 실제 재생 위치에 맞춰 에너지를 만든다. 음성이 아예 없어도
+ *    예상 발화 시간만큼 "가상 발화" 타임라인을 돌려 아바타가 멈추지 않는다(자막은 항상 보인다).
+ *  · 음성 인식(SpeechRecognition) 지원 여부와 인식기 생성.
  */
+
+import {
+  speakVoiceApi, stopVoiceAudio, unlockAudioPlayback, estimateVoiceMs,
+} from './voiceTts';
 
 export function ttsSupported() {
   return typeof window !== 'undefined' && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function';
@@ -19,8 +26,12 @@ export function recognitionSupported() {
   return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 }
 
-/** 모바일 브라우저에서 첫 사용자 제스처 안에서 호출해 두면 이후 자동 재생이 막히지 않는다. */
+/**
+ * 모바일 브라우저에서 첫 사용자 제스처 안에서 호출해 두면 이후 자동 재생이 막히지 않는다.
+ * (AudioContext·공용 Audio 엘리먼트 잠금 해제 + 브라우저 내장 음성 워밍업)
+ */
 export function primeSpeech() {
+  unlockAudioPlayback();
   if (!ttsSupported()) return;
   try {
     window.speechSynthesis.getVoices();
@@ -34,7 +45,7 @@ export function primeSpeech() {
   }
 }
 
-function pickVoice(lang) {
+function pickBrowserVoice(lang) {
   if (!ttsSupported()) return null;
   const voices = window.speechSynthesis.getVoices() || [];
   if (!voices.length) return null;
@@ -62,16 +73,10 @@ export function estimateSpeechMs(text) {
 }
 
 /**
- * 문장을 소리 내어 읽는다.
- * @param {object} opts
- * @param {string} opts.text 읽을 문장
- * @param {string} [opts.lang='en-US'] 발화 언어 (한국어 팁은 'ko-KR')
- * @param {(energy:number)=>void} [opts.onEnergy] 입 모양 세기 (0~1)
- * @param {()=>void} [opts.onStart]
- * @param {()=>void} [opts.onEnd]
- * @returns {{cancel:()=>void, durationMs:number}}
+ * 브라우저 내장 음성(speechSynthesis)으로 읽는다. — 폴백 전용
+ * onStart 는 부르지 않는다(상위 speakTutor 가 이미 불렀다).
  */
-export function speakTutor({ text, lang = 'en-US', onEnergy, onStart, onEnd, rate = 0.94 }) {
+function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
   const value = String(text || '').trim();
   const durationMs = estimateSpeechMs(value);
   let finished = false;
@@ -92,14 +97,11 @@ export function speakTutor({ text, lang = 'en-US', onEnergy, onStart, onEnd, rat
     return { cancel: () => {}, durationMs: 0 };
   }
 
-  onStart?.();
-
-  // 1) 가상 발화 타임라인 — 실제 음성 유무와 무관하게 입이 움직인다.
+  // 가상 발화 타임라인 — 실제 음성 유무와 무관하게 입이 움직인다.
   const startedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const tick = () => {
     if (finished) return;
     const t = ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt) / 1000;
-    // 말하는 리듬을 흉내내는 파형 (0.15 ~ 1)
     const pulse = Math.abs(Math.sin(t * 9.4)) * 0.62 + Math.abs(Math.sin(t * 21.7)) * 0.28;
     onEnergy?.(Math.min(1, 0.18 + pulse));
     if (t * 1000 >= durationMs) {
@@ -110,7 +112,6 @@ export function speakTutor({ text, lang = 'en-US', onEnergy, onStart, onEnd, rat
   };
   raf = requestAnimationFrame(tick);
 
-  // 2) 실제 음성 — 실패해도 위 타임라인은 그대로 돈다.
   if (ttsSupported()) {
     try {
       window.speechSynthesis.cancel();
@@ -118,7 +119,7 @@ export function speakTutor({ text, lang = 'en-US', onEnergy, onStart, onEnd, rat
       utterance.lang = lang;
       utterance.rate = rate;
       utterance.pitch = lang.startsWith('ko') ? 1.0 : 1.02;
-      const voice = pickVoice(lang);
+      const voice = pickBrowserVoice(lang);
       if (voice) utterance.voice = voice;
       utterance.onend = () => {
         // 음성 장치가 없는 환경(헤드리스·무음)에서는 onend 가 즉시 불린다.
@@ -139,22 +140,101 @@ export function speakTutor({ text, lang = 'en-US', onEnergy, onStart, onEnd, rat
   return {
     durationMs,
     cancel: () => {
+      if (finished) return;
+      finished = true;
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
       try {
         if (utterance && ttsSupported()) window.speechSynthesis.cancel();
       } catch (e) {
         /* noop */
       }
-      finish();
+      onEnergy?.(0);
+    },
+  };
+}
+
+/**
+ * 문장을 소리 내어 읽는다. 성우 음성 우선, 실패하면 브라우저 음성으로 자동 폴백.
+ * @param {object} opts
+ * @param {string} opts.text 읽을 문장
+ * @param {string} [opts.lang='en-US'] 발화 언어 (한국어 팁은 'ko-KR')
+ * @param {string} [opts.voice] 성우 이름 강제 지정(선택)
+ * @param {(energy:number)=>void} [opts.onEnergy] 입 모양 세기 (0~1)
+ * @param {()=>void} [opts.onStart]
+ * @param {()=>void} [opts.onEnd]
+ * @param {(engine:'api'|'browser')=>void} [opts.onEngine]
+ * @returns {{cancel:()=>void, durationMs:number, engine:string}}
+ */
+export function speakTutor({
+  text, lang = 'en-US', voice, onEnergy, onStart, onEnd, onEngine, rate = 0.94,
+}) {
+  const value = String(text || '').trim();
+  if (!value) {
+    onEnd?.();
+    return { cancel: () => {}, durationMs: 0, engine: 'none' };
+  }
+
+  onStart?.();
+
+  let cancelled = false;
+  let engine = 'api';
+  let active = null;
+
+  const useBrowser = (remaining) => {
+    if (cancelled) return;
+    engine = 'browser';
+    onEngine?.('browser');
+    active = speakBrowser({
+      text: remaining || value,
+      lang,
+      rate,
+      onEnergy,
+      onEnd: () => {
+        if (!cancelled) onEnd?.();
+      },
+    });
+  };
+
+  const apiHandle = speakVoiceApi({
+    text: value,
+    lang,
+    voice,
+    rate: lang.startsWith('ko') ? '-4%' : '-6%',
+    onEnergy,
+    onEnd: () => {
+      if (!cancelled) onEnd?.();
+    },
+    onError: (err, info) => {
+      if (cancelled) return;
+      // 어떤 이유로든 성우 음성이 실패하면 즉시 브라우저 내장 음성으로 이어 읽는다.
+      if (typeof console !== 'undefined') {
+        console.warn('[tutorSpeech] 성우 음성 실패 → 브라우저 음성으로 폴백:', err?.message || err);
+      }
+      useBrowser(info?.remaining);
+    },
+  });
+  active = apiHandle;
+  onEngine?.('api');
+
+  return {
+    durationMs: apiHandle.durationMs || estimateVoiceMs(value),
+    get engine() { return engine; },
+    cancel: () => {
+      cancelled = true;
+      try { apiHandle.cancel(); } catch (e) { /* noop */ }
+      try { active?.cancel?.(); } catch (e) { /* noop */ }
     },
   };
 }
 
 /** 한국어 안내·교정 팁 (통화 모드) */
 export function speakKorean(opts) {
-  return speakTutor({ rate: 1.02, ...opts, lang: 'ko-KR' });
+  return speakTutor({ ...opts, lang: 'ko-KR' });
 }
 
 export function stopTutorSpeech() {
+  stopVoiceAudio();
   if (ttsSupported()) {
     try {
       window.speechSynthesis.cancel();

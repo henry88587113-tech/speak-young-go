@@ -73,6 +73,7 @@ export default function AiTutorPage() {
   const [trialUsed, setTrialUsed] = useState(() => getTrialUsed());
   const [engineNotice, setEngineNotice] = useState('');
   const [lastEngine, setLastEngine] = useState('local');
+  const [voiceEngine, setVoiceEngine] = useState('api'); // api = 성우 음성, browser = 폴백
   const [paywallOpen, setPaywallOpen] = useState(false);
 
   const energyRef = useRef(0);
@@ -82,7 +83,7 @@ export default function AiTutorPage() {
   const inputRef = useRef(null);
   const turnRef = useRef(0);
   const soundRef = useRef(soundOn);
-  const callRef = useRef({ active: false, rec: null, timer: null, token: 0, silentTurns: 0 });
+  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0 });
   const callStateRef = useRef('idle');
   const callTipRef = useRef(callTip);
   const sendRef = useRef(null);
@@ -93,6 +94,7 @@ export default function AiTutorPage() {
   const geminiRef = useRef(gemini);
 
   const micSupported = useMemo(() => recognitionSupported(), []);
+  /* 폴백(브라우저 내장 음성) 가능 여부 — 실제 재생은 성우 음성 우선 */
   const voiceSupported = useMemo(() => ttsSupported(), []);
   const scenario = getScenario(scenarioId);
 
@@ -143,14 +145,31 @@ export default function AiTutorPage() {
     setPlayingId(null);
   }, []);
 
+  /* AI 가 말하는 동안에는 마이크 인식을 멈춘다 — 아바타 목소리를 자기 말로 인식하지 않게 */
+  const pauseMicForSpeech = useCallback(() => {
+    const call = callRef.current;
+    if (call.pauseTimer) { clearTimeout(call.pauseTimer); call.pauseTimer = null; }
+    if (call.rec) {
+      try { call.rec.abort(); } catch (e) { /* noop */ }
+      call.rec = null;
+    }
+    if (recogRef.current) {
+      try { recogRef.current.abort(); } catch (e) { /* noop */ }
+      recogRef.current = null;
+      setListening(false);
+    }
+  }, []);
+
   const speak = useCallback((text, messageId, onDone) => {
     if (speechRef.current) speechRef.current.cancel();
+    pauseMicForSpeech();
     setSpeaking(true);
     setPlayingId(messageId || null);
     speechRef.current = speakTutor({
       text,
       onEnergy: (energy) => { energyRef.current = energy; },
       onStart: () => setSpeaking(true),
+      onEngine: (engine) => setVoiceEngine(engine),
       onEnd: () => {
         energyRef.current = 0;
         setSpeaking(false);
@@ -158,21 +177,23 @@ export default function AiTutorPage() {
         if (onDone) onDone();
       },
     });
-  }, []);
+  }, [pauseMicForSpeech]);
 
   const speakTipKo = useCallback((text, onDone) => {
     if (speechRef.current) speechRef.current.cancel();
+    pauseMicForSpeech();
     setSpeaking(true);
     speechRef.current = speakKorean({
       text,
       onEnergy: (energy) => { energyRef.current = energy; },
+      onEngine: (engine) => setVoiceEngine(engine),
       onEnd: () => {
         energyRef.current = 0;
         setSpeaking(false);
         if (onDone) onDone();
       },
     });
-  }, []);
+  }, [pauseMicForSpeech]);
 
   /* ── 통화 종료 ── */
   const endCall = useCallback(() => {
@@ -181,6 +202,7 @@ export default function AiTutorPage() {
     call.token += 1;
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
+    if (call.pauseTimer) { clearTimeout(call.pauseTimer); call.pauseTimer = null; }
     if (call.rec) {
       const rec = call.rec;
       call.rec = null;
@@ -302,6 +324,21 @@ export default function AiTutorPage() {
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
 
+  /* AI 발화가 끝난 뒤 200ms 쉬었다가 다시 듣기 시작 — 오디오 잔향으로 자기 목소리를 인식하지 않게 */
+  const resumeListeningSoon = useCallback((delay = 200) => {
+    const call = callRef.current;
+    if (!call.active) return;
+    const token = call.token;
+    if (call.pauseTimer) clearTimeout(call.pauseTimer);
+    call.pauseTimer = setTimeout(() => {
+      call.pauseTimer = null;
+      if (!callRef.current.active || callRef.current.token !== token) return;
+      beginListeningRef.current?.();
+    }, delay);
+  }, []);
+  const resumeListeningSoonRef = useRef(null);
+  resumeListeningSoonRef.current = resumeListeningSoon;
+
   const startCall = useCallback(() => {
     if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
       // 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
@@ -324,9 +361,9 @@ export default function AiTutorPage() {
     speak(opening.english, null, () => {
       if (!callRef.current.active) return;
       if (callTipRef.current && opening.korean) {
-        speakTipKo(opening.korean, () => beginListeningRef.current?.());
+        speakTipKo(opening.korean, () => resumeListeningSoonRef.current?.());
       } else {
-        beginListeningRef.current?.();
+        resumeListeningSoonRef.current?.();
       }
     });
   }, [micSupported, speak, speakTipKo, setCallPhase, t]);
@@ -346,6 +383,7 @@ export default function AiTutorPage() {
     setNotice('');
     setBusy(true);
     stopAllAudio();
+    primeSpeech(); // 사용자 제스처(전송·엔터·말풍선·마이크) 안에서 오디오 잠금 해제
 
     const correction = correctEnglish(text);
     const studentMsgId = `s-${Date.now()}`;
@@ -424,7 +462,7 @@ export default function AiTutorPage() {
     setBusy(false);
 
     const finishTurn = () => {
-      if (fromCall && callRef.current.active) beginListeningRef.current?.();
+      if (fromCall && callRef.current.active) resumeListeningSoonRef.current?.();
     };
 
     if (fromCall) {
@@ -456,6 +494,7 @@ export default function AiTutorPage() {
       setListening(false);
       return;
     }
+    stopAllAudio(); // AI 가 말하는 중이면 먼저 멈춘다(마이크가 자기 목소리를 듣지 않게)
     primeSpeech();
     const rec = createRecognizer({
       continuous: false,
@@ -758,8 +797,13 @@ export default function AiTutorPage() {
               )}
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
-              <span className={cn('rounded-full px-2 py-0.5', voiceSupported ? 'bg-white text-primary/70' : 'bg-amber-50 text-amber-700')}>
-                {voiceSupported ? t('tutor.ttsOn') : t('tutor.ttsUnsupported')}
+              <span
+                data-testid="tutor-voice-engine"
+                data-engine={voiceEngine}
+                className="rounded-full bg-white px-2 py-0.5 text-primary/70"
+                title={voiceSupported ? '' : t('tutor.ttsUnsupported')}
+              >
+                {voiceEngine === 'browser' ? t('tutor.voiceBrowser') : t('tutor.voiceStudio')}
               </span>
               <span className={cn('rounded-full px-2 py-0.5', micSupported ? 'bg-white text-primary/70' : 'bg-amber-50 text-amber-700')}>
                 {micSupported ? t('tutor.micOn') : t('tutor.micUnsupported')}
