@@ -1,6 +1,6 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML/JS/CSS는 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다. */
-const CACHE = 'younggo-v15';
+const CACHE = 'younggo-v16';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 
 self.addEventListener('install', (event) => {
