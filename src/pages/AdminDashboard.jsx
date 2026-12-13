@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -102,6 +102,30 @@ export default function AdminDashboard() {
   const [notifySent,   setNotifySent]   = useState(false);
   const [activeTab,    setActiveTab]    = useState("overview");
   const [lastUpdated,  setLastUpdated]  = useState(new Date());
+
+  // 상단 「📞 예약 전화 현황」 버튼 → sched-calls 탭 열고 패널로 스크롤
+  const tabsRef          = useRef(null);
+  const schedCallsRef    = useRef(null);
+  const [schedJump, setSchedJump] = useState(0);
+
+  const openScheduledCalls = () => {
+    setActiveTab("sched-calls");
+    setSchedJump((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (!schedJump) return;
+    let raf = 0;
+    const t = setTimeout(() => {
+      raf = requestAnimationFrame(() => {
+        const el = schedCallsRef.current || tabsRef.current;
+        if (el && el.scrollIntoView) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }, 60);
+    return () => { clearTimeout(t); cancelAnimationFrame(raf); };
+  }, [schedJump]);
 
   // ═══ 쿼리 ═══════════════════════════════════════════════════════════════════
   const Q = { staleTime: 60000, refetchOnWindowFocus: false };
@@ -502,6 +526,25 @@ export default function AdminDashboard() {
           </div>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          {/* 📞 예약 전화 현황 — 모바일·PC 모두 맨 위에서 바로 열기 */}
+          <button
+            type="button"
+            onClick={openScheduledCalls}
+            aria-label="예약 전화 현황 열기"
+            className={`order-first sm:order-none inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-sm shadow-md transition-all active:scale-[0.98] border-2 text-white
+              ${activeTab === "sched-calls"
+                ? "bg-emerald-700 border-emerald-800 ring-2 ring-emerald-300"
+                : "bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 border-emerald-600/40"}`}
+          >
+            <span className="relative flex items-center justify-center w-2.5 h-2.5">
+              <span className="absolute inline-flex w-full h-full rounded-full bg-lime-300 opacity-75 animate-ping"/>
+              <span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-lime-300 ring-1 ring-white/70"/>
+            </span>
+            <PhoneIncoming className="w-4 h-4"/>
+            <span className="whitespace-nowrap">예약 전화 현황</span>
+            <span className="text-[10px] font-black tracking-wider px-1.5 py-0.5 rounded bg-white/20">LIVE</span>
+            <ChevronRight className="w-4 h-4 opacity-80"/>
+          </button>
           <span className="text-xs text-muted-foreground hidden sm:inline">
             마지막 갱신 {lastUpdated.toLocaleTimeString("ko-KR")}
           </span>
@@ -556,7 +599,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* 탭 - 사이드바 레이아웃 */}
-      <Tabs defaultValue="overview" onValueChange={(v) => { if (v === "news") { navigate("/admin/news"); } else if (v === "webzines") { navigate("/admin/webzines"); } else if (v === "game-content") { navigate("/admin/game-content"); } else if (v === "ai-content") { navigate("/admin/ai-content"); } else if (v === "listening-textbooks") { navigate("/admin/listening-textbooks"); } else setActiveTab(v); }} className="flex flex-col lg:flex-row gap-6 [&>*:not(:first-child)]:flex-1 [&>*:not(:first-child)]:min-w-0">
+      <Tabs ref={tabsRef} value={activeTab} onValueChange={(v) => { if (v === "news") { navigate("/admin/news"); } else if (v === "webzines") { navigate("/admin/webzines"); } else if (v === "game-content") { navigate("/admin/game-content"); } else if (v === "ai-content") { navigate("/admin/ai-content"); } else if (v === "listening-textbooks") { navigate("/admin/listening-textbooks"); } else setActiveTab(v); }} className="flex flex-col lg:flex-row gap-6 [&>*:not(:first-child)]:flex-1 [&>*:not(:first-child)]:min-w-0">
         {/* 왼쪽 메뉴 — 상단 정렬, 길면 패널 내 스크롤 */}
         <TabsList className="flex flex-row lg:flex-col h-auto w-full gap-1 bg-white border border-border rounded-2xl p-2 overflow-x-auto lg:overflow-visible lg:overflow-y-auto lg:w-56 lg:flex-shrink-0 lg:self-start lg:justify-start lg:items-stretch lg:max-h-[calc(100vh-220px)]">
           <TabsTrigger value="overview"     className="gap-2 justify-start w-full whitespace-nowrap"><LayoutDashboard className="w-4 h-4"/> 전체 현황</TabsTrigger>
@@ -594,7 +637,7 @@ export default function AdminDashboard() {
         </TabsContent>
 
         {/* ── 예약 전화 실시간 현황 ── */}
-        <TabsContent value="sched-calls">
+        <TabsContent value="sched-calls" ref={schedCallsRef} className="scroll-mt-20">
           <ScheduledCallAdmin />
         </TabsContent>
 
