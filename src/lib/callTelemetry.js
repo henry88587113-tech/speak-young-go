@@ -143,6 +143,8 @@ export async function logCallEvent(event, opts = {}) {
     test: !!opts.test,
     detail: String(opts.detail || ''),
     duration_ms: Number(opts.durationMs) || 0,
+    minutes: Number(opts.minutes) || 0,
+    source: String(opts.source || ''),
     at,
     at_iso: new Date(at).toISOString(),
     timezone: timezoneName(),
@@ -151,9 +153,9 @@ export async function logCallEvent(event, opts = {}) {
   try {
     const db = await signedInDb();
     await setDoc(doc(db, RECORDS, row.id), row);
-    return { ok: true };
+    return { ok: true, id: row.id };
   } catch (e) {
-    return { ok: false, error: e?.code || e?.message || 'write_failed' };
+    return { ok: false, id: row.id, error: e?.code || e?.message || 'write_failed' };
   }
 }
 

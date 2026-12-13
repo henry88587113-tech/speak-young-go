@@ -1,8 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Phone, PhoneCall, PhoneOff, PhoneIncoming, RefreshCw, Users, CheckCircle2, AlertTriangle, ExternalLink } from 'lucide-react';
+import {
+  Activity, Phone, PhoneCall, PhoneOff, PhoneIncoming, RefreshCw, Users, CheckCircle2,
+  AlertTriangle, ExternalLink, Gauge, UserPlus, Play, TrendingUp,
+} from 'lucide-react';
+import base44 from '@/api/base44Client';
 import {
   buildOverviewRows, fetchCallOverview, readLocalEvents, subscribeCallOverview, STATUS_META,
 } from '@/lib/callTelemetry';
+import {
+  DAILY_FREE_LIMIT, DEFAULT_CALL_MINUTES, MINUTE_OPTIONS, PERIOD_OPTIONS, fetchCallReplay,
+  keyForDevice, keyForProfile, removeAssignment, saveAssignment,
+  subscribeAssignments, subscribeMonthlyStats, subscribeUsageToday, usagePercent,
+} from '@/lib/callAssignment';
+import CallReplayModal from '@/components/tutor/CallReplayModal';
 
 const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -12,6 +22,14 @@ const BADGE = {
   amber: 'bg-amber-100 text-amber-700 border border-amber-200',
   blue: 'bg-blue-100 text-blue-600 border border-blue-200',
   gray: 'bg-gray-100 text-gray-600 border border-gray-200',
+};
+
+/* 무료 한도(500회)를 넘겼을 때만 쓰는 아주 거친 추정 단가 — 표시용 */
+const OVER_LIMIT_WON_PER_TURN = 1.5;
+
+const SCENARIO_LABELS = {
+  intro: '자기소개', travel: '여행', cafe: '카페·주문', school: '학교 생활',
+  business: '비즈니스', interview: '인터뷰', grammar: '문법 교정', free: '자유 토크',
 };
 
 function pad(n) {
@@ -43,11 +61,111 @@ function scheduleText(s) {
 }
 
 function scenarioText(id) {
-  const map = {
-    intro: '자기소개', travel: '여행', cafe: '카페·주문', school: '학교 생활',
-    business: '비즈니스', interview: '인터뷰', grammar: '문법 교정', free: '자유 토크',
-  };
-  return map[id] || id || '-';
+  return SCENARIO_LABELS[id] || id || '-';
+}
+
+/**
+ * AssignRow — 회원 1명(또는 기기 1대) AI 전화 배정 줄.
+ * 관리자가 체크하고 주기·제한 시간을 정해 저장하면 records/AiCallAssignment:{학생키} 로 올라간다.
+ */
+function AssignRow({ row, onSave, onRemove, saving }) {
+  const a = row.assignment;
+  const [enabled, setEnabled] = useState(!!a);
+  const [period, setPeriod] = useState(a?.period || 'daily');
+  const [minutes, setMinutes] = useState(a?.minutes || DEFAULT_CALL_MINUTES);
+  const [scenario, setScenario] = useState(a?.scenario || 'intro');
+
+  useEffect(() => {
+    setEnabled(!!a);
+    setPeriod(a?.period || 'daily');
+    setMinutes(a?.minutes || DEFAULT_CALL_MINUTES);
+    setScenario(a?.scenario || 'intro');
+  }, [a?.docId, a?.enabled, a?.period, a?.minutes, a?.scenario]);
+
+  const dirty = !!a !== enabled
+    || (enabled && (a?.period !== period || a?.minutes !== minutes || a?.scenario !== scenario));
+
+  return (
+    <div className="border-t border-border/60 px-3 py-2.5" data-testid="admin-assign-row" data-student-key={row.key}>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+            className="h-4 w-4 shrink-0 accent-emerald-600"
+            data-testid="admin-assign-check"
+          />
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 text-[12px] font-bold text-primary">
+              {row.name}
+              <span className={row.type === 'member' ? 'rounded bg-primary/10 px-1 text-[9px] font-bold text-primary/70' : 'rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-700'}>
+                {row.type === 'member' ? '회원' : '기기'}
+              </span>
+              {a?.enabled && (
+                <span className="rounded-full bg-secondary/15 px-1.5 text-[9px] font-black text-secondary" data-testid="admin-assign-on">
+                  배정중
+                </span>
+              )}
+            </span>
+            <span className="block truncate text-[10px] text-muted-foreground">
+              {row.email || (row.device_id ? `기기 ${String(row.device_id).slice(0, 12)}` : '-')}
+              {row.last_at ? ` · 최근 ${timeText(row.last_at)}` : ''}
+            </span>
+          </span>
+        </label>
+
+        <div className="flex flex-wrap items-center gap-1">
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="h-7 rounded-lg border border-border bg-white px-1.5 text-[10.5px] font-semibold text-primary"
+            data-testid="admin-assign-period"
+          >
+            {PERIOD_OPTIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+          <select
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+            className="h-7 rounded-lg border border-border bg-white px-1.5 text-[10.5px] font-semibold text-primary"
+            data-testid="admin-assign-minutes"
+          >
+            {MINUTE_OPTIONS.map((m) => <option key={m} value={m}>{m}분</option>)}
+          </select>
+          <select
+            value={scenario}
+            onChange={(e) => setScenario(e.target.value)}
+            className="h-7 rounded-lg border border-border bg-white px-1.5 text-[10.5px] font-semibold text-primary"
+            data-testid="admin-assign-scenario"
+          >
+            {Object.entries(SCENARIO_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <span className="rounded-lg bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-primary/70" data-testid="admin-assign-student-time">
+            학생 시간 {a?.hour !== null && a?.hour !== undefined ? `${pad(a.hour)}:${pad(a.minute || 0)}` : '미선택'}
+          </span>
+          <button
+            type="button"
+            onClick={() => onSave(row, { enabled, period, minutes, scenario })}
+            disabled={saving || !dirty}
+            className="h-7 rounded-lg bg-primary px-2 text-[10.5px] font-bold text-white disabled:opacity-40"
+            data-testid="admin-assign-save"
+          >
+            {saving ? '저장 중' : (enabled ? '배정 저장' : '해제 저장')}
+          </button>
+          {a && (
+            <button
+              type="button"
+              onClick={() => onRemove(a)}
+              className="h-7 rounded-lg border border-rose-200 bg-rose-50 px-2 text-[10.5px] font-bold text-rose-600"
+              data-testid="admin-assign-delete"
+            >
+              삭제
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -55,6 +173,9 @@ function scenarioText(id) {
  *
  *  · Firestore `records` 의 AiCallSchedule / AiCallLog 문서를 onSnapshot 으로 실시간 구독한다.
  *  · 구독이 막히면(쿼터·권한) 자동으로 20초 폴링 → 그래도 안 되면 이 브라우저 기록을 보여 준다.
+ *  · 위쪽: 오늘 AI 사용량 게이지(무료 500회) + 학생별 이번 달 통화 횟수·분
+ *  · 가운데: 회원·기기별 AI 전화 배정(매일 / 주 3회 · 5분 제한)
+ *  · 아래: 학생별 예약·최근 상태, 통화 리플레이(▶ 다시 듣기) 버튼
  */
 export default function ScheduledCallAdmin() {
   const [data, setData] = useState({ schedules: [], logs: [], partial: true });
@@ -63,6 +184,17 @@ export default function ScheduledCallAdmin() {
   const [updated, setUpdated] = useState(0);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  /* 사용량·배정 */
+  const [usage, setUsage] = useState({ turns: 0, minutes: 0 });
+  const [monthly, setMonthly] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [assignErr, setAssignErr] = useState('');
+  const [savingKey, setSavingKey] = useState('');
+  const [members, setMembers] = useState([]);
+  const [search, setSearch] = useState('');
+  const [showAllMembers, setShowAllMembers] = useState(false);
+  const [replay, setReplay] = useState({ open: false, loading: false, data: null, logId: '' });
 
   const loadOnce = useCallback(async () => {
     setBusy(true);
@@ -135,6 +267,35 @@ export default function ScheduledCallAdmin() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version]);
 
+  /* 오늘 AI 사용량 · 이번 달 학생별 통계 — 실시간 */
+  useEffect(() => {
+    const un1 = subscribeUsageToday((v) => setUsage({
+      turns: Number(v?.turns) || 0,
+      minutes: Number(v?.minutes) || 0,
+      date: v?.date || '',
+    }), () => {});
+    const un2 = subscribeMonthlyStats((rows) => setMonthly(rows), () => {});
+    return () => { un1?.(); un2?.(); };
+  }, []);
+
+  /* 배정 목록 — 실시간 */
+  useEffect(() => {
+    const un = subscribeAssignments((rows) => {
+      setAssignments(rows);
+      setAssignErr('');
+    }, (e) => setAssignErr(e?.code || e?.message || 'assign_read_failed'));
+    return () => un?.();
+  }, []);
+
+  /* 회원 목록(영고 가입 회원) */
+  useEffect(() => {
+    let alive = true;
+    base44.entities.UserProfile.list('-created_date', 500)
+      .then((list) => { if (alive) setMembers(Array.isArray(list) ? list : []); })
+      .catch(() => { if (alive) setMembers([]); });
+    return () => { alive = false; };
+  }, []);
+
   const rows = useMemo(() => buildOverviewRows(data.schedules, data.logs), [data]);
   const logs = data.logs || [];
 
@@ -153,6 +314,106 @@ export default function ScheduledCallAdmin() {
   }, [data, logs, rows]);
 
   const ringing = logs.find((l) => l.event === 'ringing' && Date.now() - Number(l.at) < 60000);
+
+  /* ── 배정 줄 만들기: 회원 + 기기 + (회원 목록에 없는) 기존 배정 ── */
+  const assignRows = useMemo(() => {
+    const byKey = new Map((assignments || []).map((a) => [a.student_key, a]));
+    const list = [];
+    const learners = members.filter((m) => {
+      const role = m.primary_role || m.role || '';
+      if (showAllMembers) return true;
+      return role === 'learner' || byKey.has(keyForProfile(m));
+    });
+    const q = search.trim().toLowerCase();
+    learners.forEach((m) => {
+      const key = keyForProfile(m);
+      const name = m.display_name || m.full_name || m.user_id || '회원';
+      const email = m.email || '';
+      if (q && !`${name} ${email}`.toLowerCase().includes(q)) return;
+      list.push({ key, name, email, type: 'member', assignment: byKey.get(key) || null });
+    });
+
+    const seenDevice = new Set();
+    [...(data.schedules || []), ...logs].forEach((x) => {
+      const id = x.device_id;
+      if (!id || seenDevice.has(id)) return;
+      seenDevice.add(id);
+      const key = keyForDevice(id);
+      const name = x.student_name || '기기';
+      const email = x.student_email || '';
+      if (q && !`${name} ${email} ${id}`.toLowerCase().includes(q)) return;
+      list.push({
+        key,
+        name,
+        email,
+        type: 'device',
+        device_id: id,
+        last_at: Number(x.at) || Number(x.updated_at) || 0,
+        assignment: byKey.get(key) || null,
+      });
+    });
+
+    (assignments || []).forEach((a) => {
+      if (list.some((r) => r.key === a.student_key)) return;
+      list.push({
+        key: a.student_key,
+        name: a.student_name || '학생',
+        email: a.student_email || '',
+        type: a.student_key.startsWith('device:') ? 'device' : 'member',
+        device_id: a.device_id || '',
+        assignment: a,
+      });
+    });
+    return list;
+  }, [assignments, members, data, logs, search, showAllMembers]);
+
+  const assignedCount = useMemo(() => (assignments || []).filter((a) => a.enabled).length, [assignments]);
+
+  const handleAssignSave = useCallback(async (row, draft) => {
+    setSavingKey(row.key);
+    const res = await saveAssignment({
+      student_key: row.key,
+      student_name: row.name,
+      student_email: row.email,
+      device_id: row.device_id || '',
+      enabled: draft.enabled,
+      period: draft.period,
+      minutes: draft.minutes,
+      scenario: draft.scenario,
+      assigned_by: 'admin',
+      assigned_at: row.assignment?.assigned_at || Date.now(),
+    });
+    setSavingKey('');
+    if (!res.ok) setAssignErr(res.error || 'write_failed');
+    else {
+      setAssignments((prev) => {
+        const next = prev.filter((a) => a.student_key !== row.key);
+        if (draft.enabled) next.push(res.assignment);
+        return next;
+      });
+    }
+  }, []);
+
+  const handleAssignRemove = useCallback(async (a) => {
+    if (!window.confirm(`${a.student_name || '학생'} 님의 AI 전화 배정을 삭제할까요?`)) return;
+    setSavingKey(a.student_key);
+    await removeAssignment(a);
+    setSavingKey('');
+    setAssignments((prev) => prev.filter((x) => x.student_key !== a.student_key));
+  }, []);
+
+  const openReplay = useCallback(async (logId) => {
+    setReplay({ open: true, loading: true, data: null, logId });
+    const found = await fetchCallReplay(logId);
+    setReplay({ open: true, loading: false, data: found, logId });
+  }, []);
+
+  /* ── 사용량 게이지 숫자 ── */
+  const turns = Number(usage?.turns) || 0;
+  const pct = usagePercent(turns);
+  const over = turns > DAILY_FREE_LIMIT;
+  const extraWon = over ? Math.round((turns - DAILY_FREE_LIMIT) * OVER_LIMIT_WON_PER_TURN) : 0;
+  const monthRows = useMemo(() => [...monthly].sort((a, b) => (Number(b.calls) || 0) - (Number(a.calls) || 0)), [monthly]);
 
   return (
     <div className="space-y-4" data-testid="admin-sched-panel">
@@ -197,6 +458,130 @@ export default function ScheduledCallAdmin() {
             <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> 새로고침
           </button>
         </div>
+      </div>
+
+      {/* ── 오늘 AI 무료 사용량 게이지 ── */}
+      <div className="rounded-2xl border border-secondary/30 bg-gradient-to-br from-secondary/[0.08] via-white to-white px-3 py-3" data-testid="admin-usage-gauge">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="flex items-center gap-1.5 text-[11.5px] font-black text-primary">
+              <Gauge className="h-3.5 w-3.5 text-secondary" /> 오늘 AI 사용량
+            </p>
+            <p className="mt-0.5 text-[17px] font-black leading-tight text-primary" data-testid="admin-usage-text">
+              {turns.toLocaleString()} / {DAILY_FREE_LIMIT.toLocaleString()}회
+              <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-black ${over ? 'bg-rose-100 text-rose-700' : 'bg-secondary/15 text-secondary'}`}>
+                무료 한도 {pct}%
+              </span>
+              <span className="ml-1.5 text-[11px] font-bold text-muted-foreground">
+                · 예상 추가 요금 {extraWon.toLocaleString()}원
+              </span>
+            </p>
+            <p className="mt-0.5 text-[10px] text-muted-foreground">
+              학생이 Gemini와 대화 1턴을 할 때마다 1회씩 올라갑니다(실시간). {over ? '무료 한도를 넘어 추정 요금이 표시됩니다.' : '무료 한도 안에서는 0원입니다.'}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] font-semibold text-muted-foreground">오늘 통화 시간</p>
+            <p className="text-[15px] font-black text-primary">{Number(usage?.minutes) || 0}분</p>
+          </div>
+        </div>
+        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className={`h-full rounded-full transition-all ${over ? 'bg-rose-500' : pct > 80 ? 'bg-amber-400' : 'bg-secondary'}`}
+            style={{ width: `${Math.min(100, pct)}%` }}
+          />
+        </div>
+      </div>
+
+      {/* ── 학생별 이번 달 통화 통계 ── */}
+      <div className="overflow-hidden rounded-2xl border border-border bg-white">
+        <div className="flex items-center justify-between border-b border-border/70 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-[12px] font-black text-primary">
+            <TrendingUp className="h-3.5 w-3.5 text-secondary" /> 학생별 이번 달 통화
+          </p>
+          <p className="text-[10px] text-muted-foreground">{monthRows.length}명</p>
+        </div>
+        {monthRows.length === 0 ? (
+          <p className="px-4 py-4 text-center text-[11px] text-muted-foreground">
+            이번 달 통화 기록이 아직 없습니다.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[440px] text-left text-[11.5px]">
+              <thead className="bg-muted/50 text-[10px] font-bold text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-1.5">학생</th>
+                  <th className="px-3 py-1.5">통화 횟수</th>
+                  <th className="px-3 py-1.5">총 통화 시간</th>
+                  <th className="px-3 py-1.5">AI 대화 턴</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthRows.map((r) => (
+                  <tr key={r.id || r.student_key} className="border-t border-border/60" data-testid="admin-usage-student-row">
+                    <td className="px-3 py-1.5 font-bold text-primary">{r.student_name || r.student_key}</td>
+                    <td className="px-3 py-1.5">{Number(r.calls) || 0}회</td>
+                    <td className="px-3 py-1.5">{Number(r.minutes) || 0}분</td>
+                    <td className="px-3 py-1.5">{Number(r.turns) || 0}턴</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* ── 회원 AI 전화 배정 ── */}
+      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-white" data-testid="admin-assign-panel">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-primary/[0.03] px-3 py-2">
+          <p className="flex items-center gap-1.5 text-[12px] font-black text-primary">
+            <UserPlus className="h-3.5 w-3.5 text-secondary" /> 회원 AI 전화 배정
+            <span className="rounded-full bg-secondary/15 px-1.5 py-0.5 text-[9.5px] font-black text-secondary">배정 {assignedCount}명</span>
+          </p>
+          <div className="flex items-center gap-1.5">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="이름·이메일 검색"
+              className="h-7 w-36 rounded-lg border border-border bg-white px-2 text-[10.5px] text-primary outline-none focus:border-secondary/60"
+              data-testid="admin-assign-search"
+            />
+            <button
+              type="button"
+              onClick={() => setShowAllMembers((v) => !v)}
+              className="h-7 rounded-lg border border-border bg-white px-2 text-[10px] font-bold text-primary/70"
+              data-testid="admin-assign-showall"
+            >
+              {showAllMembers ? '학생만' : '전체 회원'}
+            </button>
+          </div>
+        </div>
+        <p className="border-b border-border/60 bg-muted/30 px-3 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
+          체크 → 주기(<b>매일 / 주 3회 월·수·금 / 주 3회 화·목·토</b>) → 통화 제한 시간(기본 <b>5분</b>) → <b>배정 저장</b>.
+          학생은 <b>#/ai-tutor</b> 에서 자기 시간(시:분)만 고릅니다. 배정되지 않은 학생은 예약 전화가 잠깁니다.
+        </p>
+        {assignErr && (
+          <p className="flex items-start gap-1.5 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[10.5px] leading-relaxed text-amber-800">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> 배정 저장 연결 오류({assignErr}). 이 기기 저장소에도 함께 보관됩니다.
+          </p>
+        )}
+        {assignRows.length === 0 ? (
+          <p className="px-4 py-6 text-center text-[11px] text-muted-foreground">
+            회원·기기 목록이 없습니다. 학생이 #/ai-tutor 를 한 번 열면 이 기기 기록이 나타납니다.
+          </p>
+        ) : (
+          <div className="max-h-[420px] overflow-y-auto">
+            {assignRows.slice(0, 60).map((row) => (
+              <AssignRow
+                key={row.key}
+                row={row}
+                saving={savingKey === row.key}
+                onSave={handleAssignSave}
+                onRemove={handleAssignRemove}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
@@ -246,7 +631,7 @@ export default function ScheduledCallAdmin() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-[11.5px]">
+            <table className="w-full min-w-[820px] text-left text-[11.5px]">
               <thead className="bg-muted/50 text-[10.5px] font-bold text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">학생</th>
@@ -303,11 +688,11 @@ export default function ScheduledCallAdmin() {
         )}
       </div>
 
-      {/* 최근 이벤트 로그 */}
+      {/* 최근 이벤트 로그 + 통화 리플레이 */}
       <div className="rounded-2xl border border-border bg-white">
         <div className="flex items-center justify-between border-b border-border/70 px-3 py-2">
           <p className="text-[12px] font-black text-primary">최근 전화 이벤트</p>
-          <p className="text-[10px] text-muted-foreground">최신 20건</p>
+          <p className="text-[10px] text-muted-foreground">최신 20건 · ▶ 통화 리플레이</p>
         </div>
         {logs.length === 0 ? (
           <p className="px-4 py-6 text-center text-[11px] text-muted-foreground">이벤트 기록이 없습니다.</p>
@@ -327,6 +712,16 @@ export default function ScheduledCallAdmin() {
                   {l.event === 'completed' && l.duration_ms > 0 && (
                     <span className="text-muted-foreground">{Math.round(Number(l.duration_ms) / 1000)}초 통화</span>
                   )}
+                  {l.event === 'completed' && (
+                    <button
+                      type="button"
+                      onClick={() => openReplay(l.id)}
+                      className="inline-flex items-center gap-1 rounded-full border border-secondary/40 bg-secondary/[0.07] px-2 py-0.5 text-[9.5px] font-black text-secondary transition hover:bg-secondary/15"
+                      data-testid="admin-replay-btn"
+                    >
+                      <Play className="h-2.5 w-2.5" /> 통화 리플레이
+                    </button>
+                  )}
                   <span className="ml-auto font-mono text-[10px] text-muted-foreground">{timeText(l.at)}</span>
                 </li>
               );
@@ -341,14 +736,23 @@ export default function ScheduledCallAdmin() {
           <PhoneCall className="h-3.5 w-3.5 text-secondary" /> 성헌님 실시간 테스트 방법
         </p>
         <ol className="mt-1 list-inside list-decimal space-y-0.5 text-[10.5px] leading-relaxed text-muted-foreground">
-          <li>학생 화면 <b>#/ai-tutor</b> → 📞 예약 전화 카드에서 <b>⚡ 10초 뒤 테스트 전화 받기</b>를 누릅니다.</li>
-          <li>10초 뒤 전체 화면 전화 수신 화면이 뜨면 <b>전화 받기</b>를 누릅니다. (다른 탭에 있어도 시스템 알림이 옵니다)</li>
-          <li>이 관리자 화면을 열어 두면 <b>전화 울림 → 통화 수락 → 완료</b>가 실시간으로 바뀝니다.</li>
+          <li>위 <b>회원 AI 전화 배정</b>에서 학생을 체크하고 <b>매일 / 주 3회 · 5분</b>으로 <b>배정 저장</b>합니다.</li>
+          <li>학생 폰에서 <b>#/ai-tutor</b> → <b>⏰ 내 통화 시간 선택</b>으로 시:분을 저장합니다.</li>
+          <li>그 시간에 전화가 울리고, 받으면 <b>⏱ 남은 시간 05:00</b> 카운트다운이 시작됩니다.</li>
+          <li>5분이 되면 Ava가 마무리 인사를 하고 자동 종료되며, 이 화면에서 <b>▶ 통화 리플레이</b>로 전체 대화를 다시 들을 수 있습니다.</li>
         </ol>
         <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
           ※ 무료 구조상 브라우저·설치한 앱이 열려 있을 때만 울립니다. 앱을 완전히 종료해도 울리려면 Web Push 서버가 필요합니다.
         </p>
       </div>
+
+      {/* 통화 리플레이 모달 */}
+      <CallReplayModal
+        open={replay.open}
+        onOpenChange={(v) => setReplay((r) => ({ ...r, open: v }))}
+        replay={replay.data}
+        title={replay.loading ? '대화 대본 불러오는 중…' : '▶ 통화 리플레이'}
+      />
     </div>
   );
 }

@@ -4,18 +4,24 @@ import {
   Mic, MicOff, Square, Send, Volume2, VolumeX, RotateCcw, Sparkles,
   Phone, PhoneOff, Loader2, Wand2, AlertCircle, MessageSquare, Gamepad2, ChevronRight,
   KeyRound, PlugZap, Eye, EyeOff, ShieldCheck, Zap, Trash2, ExternalLink, Lock, Mail,
+  Timer, History,
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
 import TutorAvatarStage from '@/components/tutor/TutorAvatarStage';
 import ScheduledCallCard from '@/components/tutor/ScheduledCallCard';
+import CallReplayModal from '@/components/tutor/CallReplayModal';
 import {
   TUTOR_SCENARIOS, correctEnglish, buildTutorTurn, buildOpening, getScenario,
 } from '@/lib/aiTutor';
-import { SCENARIO_IDS, buildPhoneGreeting } from '@/lib/scheduledCall';
+import { SCENARIO_IDS, buildPhoneGreeting, loadSchedule, saveSchedule } from '@/lib/scheduledCall';
 import { isLikelyEcho, rememberAiSpeech } from '@/lib/echoGuard';
-import { logCallEvent } from '@/lib/callTelemetry';
+import { logCallEvent, getDeviceId } from '@/lib/callTelemetry';
+import {
+  DEFAULT_CALL_MINUTES, assignmentToSchedule, bumpAiUsage, bumpCallStat,
+  isAdminIdentity, myIdentity, myStatKey, saveCallReplay, subscribeMyAssignment,
+} from '@/lib/callAssignment';
 import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
   createRecognizer, ttsSupported,
@@ -52,6 +58,11 @@ function writeBool(key, value) {
   }
 }
 
+function mmss(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export default function AiTutorPage() {
   const { t, isKo } = useI18n();
   const navigate = useNavigate();
@@ -81,6 +92,16 @@ export default function AiTutorPage() {
   const [lastEngine, setLastEngine] = useState('local');
   const [voiceEngine, setVoiceEngine] = useState('api'); // api = 성우 음성, browser = 폴백
   const [paywallOpen, setPaywallOpen] = useState(false);
+  /* 배정(관리자 지정) · 통화 제한 시간 · 리플레이 */
+  const [assignment, setAssignment] = useState(null);
+  const [assignLoading, setAssignLoading] = useState(true);
+  const [remainingSec, setRemainingSec] = useState(null);
+  const [callLimitMin, setCallLimitMin] = useState(DEFAULT_CALL_MINUTES);
+  const [lastReplay, setLastReplay] = useState(null);
+  const [replayOpen, setReplayOpen] = useState(false);
+  const [callAudioUrl, setCallAudioUrl] = useState('');
+  const [callRecOn, setCallRecOn] = useState(false);
+  const [timeUpNotice, setTimeUpNotice] = useState('');
 
   const energyRef = useRef(0);
   const speechRef = useRef(null);
@@ -94,7 +115,15 @@ export default function AiTutorPage() {
   const aiSpeechRef = useRef([]); // 직전 1~2턴 AI 발화(문장 유사도 비교용)
   const resumeListeningSoonRef = useRef(null);
   const soundRef = useRef(soundOn);
-  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, echoDrop: false, source: null, startedAt: 0, scenario: 'intro' });
+  const callRef = useRef({
+    active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, echoDrop: false,
+    source: null, startedAt: 0, scenario: 'intro', limitMin: DEFAULT_CALL_MINUTES, countdown: null,
+    timeUpDone: false, recorder: null, studentKey: '',
+  });
+  const transcriptRef = useRef([]);
+  const assignmentRef = useRef(null);
+  const callRecRef = useRef(false);
+  const timeUpRef = useRef(null);
   const callStateRef = useRef('idle');
   const callTipRef = useRef(callTip);
   const sendRef = useRef(null);
@@ -110,6 +139,13 @@ export default function AiTutorPage() {
   /* 폴백(브라우저 내장 음성) 가능 여부 — 실제 재생은 성우 음성 우선 */
   const voiceSupported = useMemo(() => ttsSupported(), []);
   const scenario = getScenario(scenarioId);
+
+  /* 관리자 배정 회원 · 관리자 본인은 '무료 체험 횟수' 제한 없이 통화한다 */
+  const identity = useMemo(() => myIdentity(), []);
+  const adminMode = useMemo(() => isAdminIdentity(identity), [identity]);
+  const assigned = !!assignment?.enabled;
+  const paidAccess = assigned || adminMode;
+  const callMinutes = assignment?.minutes || DEFAULT_CALL_MINUTES;
 
   useEffect(() => { soundRef.current = soundOn; writeBool(SOUND_KEY, soundOn); }, [soundOn]);
   useEffect(() => { callTipRef.current = callTip; writeBool(CALL_TIP_KEY, callTip); }, [callTip]);
@@ -136,6 +172,40 @@ export default function AiTutorPage() {
     setTrialUsed(getTrialUsed());
     return onTrialChange(() => setTrialUsed(getTrialUsed()));
   }, []);
+
+  /* 내 AI 전화 배정 — 관리자가 배정하면 바로 화면에 반영된다 */
+  useEffect(() => {
+    let alive = true;
+    const unsub = subscribeMyAssignment((found) => {
+      if (!alive) return;
+      setAssignment(found);
+      setAssignLoading(false);
+    });
+    const guard = setTimeout(() => { if (alive) setAssignLoading(false); }, 6000);
+    return () => {
+      alive = false;
+      clearTimeout(guard);
+      try { unsub(); } catch (e) { /* noop */ }
+    };
+  }, []);
+
+  useEffect(() => { assignmentRef.current = assignment; }, [assignment]);
+  useEffect(() => { callRecRef.current = callRecOn; }, [callRecOn]);
+
+  /* 배정받은 시간이 있으면 이 기기 예약에도 그대로 반영한다(알람 워처가 그 시간에 울리게) */
+  useEffect(() => {
+    if (!assignment?.enabled) return;
+    const current = loadSchedule();
+    const next = assignmentToSchedule(assignment, current);
+    if (!next) return;
+    const same = current.enabled === next.enabled
+      && current.hour === next.hour
+      && current.minute === next.minute
+      && current.scenario === next.scenario
+      && current.repeat === 'custom'
+      && String(current.days) === String(next.days);
+    if (!same) saveSchedule(next);
+  }, [assignment]);
 
   const setCallPhase = useCallback((phase) => {
     callStateRef.current = phase;
@@ -220,16 +290,40 @@ export default function AiTutorPage() {
     });
   }, [pauseMicForSpeech, setAiSpeaking]);
 
+  /* 통화 대본 1줄 기록 — 리플레이(다시 보기/듣기)의 원본 */
+  const recordTurn = useCallback((entry) => {
+    const call = callRef.current;
+    if (!call.active) return;
+    const at = Math.max(0, Math.round((Date.now() - (call.startedAt || Date.now())) / 1000));
+    const list = transcriptRef.current;
+    if (list.length >= 140) return;
+    list.push({
+      at,
+      role: entry.role === 'student' ? 'student' : entry.role === 'tip' ? 'tip' : 'tutor',
+      en: String(entry.en || entry.text || '').slice(0, 1200),
+      ko: String(entry.ko || '').slice(0, 300),
+      note: String(entry.note || '').slice(0, 300),
+    });
+  }, []);
+
   /* ── 통화 종료 ── */
   const endCall = useCallback(() => {
     const call = callRef.current;
-    const wasScheduled = call.active && call.source === 'scheduled';
-    const durationMs = call.active && call.startedAt ? Date.now() - call.startedAt : 0;
+    const wasActive = call.active;
+    const wasScheduled = wasActive && call.source === 'scheduled';
+    const durationMs = wasActive && call.startedAt ? Date.now() - call.startedAt : 0;
     const callScenario = call.scenario || scenarioRef.current;
+    const startedAt = call.startedAt || 0;
+    const limitMin = call.limitMin || DEFAULT_CALL_MINUTES;
+    const turns = transcriptRef.current.slice();
+    const recorder = call.recorder;
     call.active = false;
     call.token += 1;
     call.source = null;
     call.startedAt = 0;
+    call.timeUpDone = false;
+    call.recorder = null;
+    if (call.countdown) { clearInterval(call.countdown); call.countdown = null; }
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
     if (call.pauseTimer) { clearTimeout(call.pauseTimer); call.pauseTimer = null; }
@@ -238,22 +332,117 @@ export default function AiTutorPage() {
       call.rec = null;
       try { rec.abort(); } catch (e) { /* noop */ }
     }
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch (e) { /* noop */ }
+    }
     stopAllAudio();
     setCallActive(false);
     callStateRef.current = 'idle';
     setCallState('idle');
     setCallHeard('');
+    setRemainingSec(null);
+    transcriptRef.current = [];
     aiSpeechRef.current = []; // 다음 통화가 지난 통화의 문장과 비교되지 않게
-    // 예약 전화로 시작한 통화는 관리자 현황에 완료로 남긴다
-    if (wasScheduled && durationMs > 500) {
-      logCallEvent('completed', {
-        scenario: callScenario,
-        durationMs,
-        detail: `duration ${Math.round(durationMs / 1000)}s`,
-      });
-    }
-  }, [stopAllAudio]);
+    if (!wasActive || durationMs < 1500 || turns.length === 0) return;
+
+    /* ① 대화 대본·교정 리포트 → 이 기기(바로 다시 듣기) + 서버(AiCallReplay:{로그ID}) */
+    const minutes = Math.max(1, Math.round(durationMs / 60000));
+    const studentKey = call.studentKey || myStatKey() || `device:${getDeviceId()}`;
+    const localId = `local-${Date.now()}`;
+    const replayBase = {
+      log_id: localId,
+      student_name: identity.name,
+      scenario: callScenario,
+      started_at: startedAt,
+      ended_at: Date.now(),
+      minutes,
+      turns,
+    };
+    setLastReplay(replayBase);
+    logCallEvent('completed', {
+      scenario: callScenario,
+      durationMs,
+      minutes,
+      detail: `${wasScheduled ? 'scheduled' : 'manual'} call · limit ${limitMin}m · ${turns.length} turns`,
+    })
+      .then((res) => {
+        const logId = res?.id || localId;
+        saveCallReplay({
+          logId,
+          deviceId: getDeviceId(),
+          studentName: identity.name,
+          studentEmail: identity.email,
+          studentKey,
+          scenario: callScenario,
+          startedAt,
+          minutes,
+        }, turns)
+          .then((saved) => {
+            if (saved?.ok) setLastReplay((prev) => (prev ? { ...prev, log_id: logId } : prev));
+          })
+          .catch(() => {});
+      })
+      .catch(() => {});
+    /* ② 사용량·통화 통계 */
+    bumpAiUsage({ minutes }).catch(() => {});
+    bumpCallStat({ studentKey, studentName: identity.name, calls: 1, minutes }).catch(() => {});
+  }, [identity, stopAllAudio]);
   endCallRef.current = endCall;
+
+  /* ── 제한 시간(기본 5분)이 다 되면 Ava가 마무리 인사를 하고 자동 종료 ── */
+  const handleTimeUp = useCallback(() => {
+    const call = callRef.current;
+    if (!call.active || call.timeUpDone) return;
+    call.timeUpDone = true;
+    if (call.countdown) { clearInterval(call.countdown); call.countdown = null; }
+    setRemainingSec(0);
+    pauseMicForSpeech();
+    setCallPhase('speaking');
+    const mins = call.limitMin || DEFAULT_CALL_MINUTES;
+    const line = mins === 5
+      ? "Time's up for today's 5-minute practice! You did a great job today. Talk to you next time!"
+      : `Time's up for today's ${mins}-minute practice! You did a great job today. Talk to you next time!`;
+    recordTurn({
+      role: 'tutor',
+      en: line,
+      ko: '오늘 연습 시간이 끝났어요. 오늘도 잘했어요! 다음에 또 이야기해요.',
+    });
+    setTimeUpNotice(isKo ? `오늘 ${mins}분 통화가 끝나 Ava가 마무리 인사를 했어요.` : `Today's ${mins}-minute call has ended.`);
+    speak(line, null, () => { endCallRef.current?.(); });
+  }, [isKo, pauseMicForSpeech, recordTurn, setCallPhase, speak]);
+  timeUpRef.current = handleTimeUp;
+
+  /* ── 통화 중 마이크 녹음(선택) — 실패하면 조용히 포기하고 통화는 계속 ── */
+  const startCallRecording = useCallback(async () => {
+    const call = callRef.current;
+    if (!call.active || !callRecRef.current) return;
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    if (typeof window.MediaRecorder !== 'function') return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mimeType = types.find((tp) => window.MediaRecorder.isTypeSupported?.(tp));
+      const recorder = mimeType ? new window.MediaRecorder(stream, { mimeType }) : new window.MediaRecorder(stream);
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onstop = () => {
+        try { stream.getTracks().forEach((track) => track.stop()); } catch (e) { /* noop */ }
+        try {
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          if (blob.size > 0) {
+            setCallAudioUrl((prev) => {
+              if (prev) { try { URL.revokeObjectURL(prev); } catch (e) { /* noop */ } }
+              return URL.createObjectURL(blob);
+            });
+          }
+        } catch (e) { /* noop */ }
+      };
+      call.recorder = recorder;
+      recorder.start(1000);
+    } catch (e) {
+      /* 음성인식과 마이크를 함께 못 쓰는 기기 — 녹음만 포기한다 */
+    }
+  }, []);
 
   /* ── 처음부터 (같은 시나리오 다시 시작) ── */
   const resetScenario = useCallback((id) => {
@@ -405,7 +594,7 @@ export default function AiTutorPage() {
   const startCall = useCallback((opts = {}) => {
     const greeting = typeof opts?.greeting === 'string' ? opts.greeting.trim() : '';
     const source = opts?.source === 'scheduled' ? 'scheduled' : 'manual';
-    if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
+    if (!paidAccess && getTrialUsed() >= GUEST_TRIAL_LIMIT) {
       // 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
       setPaywallOpen(true);
       return false;
@@ -413,15 +602,35 @@ export default function AiTutorPage() {
     primeSpeech();
     const opening = buildOpening(scenarioRef.current);
     const call = callRef.current;
+    const limitMin = Number(opts?.minutes) || Number(assignmentRef.current?.minutes) || DEFAULT_CALL_MINUTES;
     call.active = true;
     call.token += 1;
     call.silentTurns = 0;
     call.source = source;
     call.startedAt = Date.now();
     call.scenario = scenarioRef.current;
+    call.limitMin = limitMin;
+    call.timeUpDone = false;
+    call.studentKey = myStatKey() || `device:${getDeviceId()}`;
+    transcriptRef.current = [];
+    setCallLimitMin(limitMin);
+    setRemainingSec(limitMin * 60);
+    setTimeUpNotice('');
+    setCallAudioUrl((prev) => {
+      if (prev) { try { URL.revokeObjectURL(prev); } catch (e) { /* noop */ } }
+      return '';
+    });
     aiSpeechRef.current = [];
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
+    if (call.countdown) clearInterval(call.countdown);
+    call.countdown = setInterval(() => {
+      const c = callRef.current;
+      if (!c.active) return;
+      const left = Math.max(0, Math.round((c.limitMin || DEFAULT_CALL_MINUTES) * 60 - (Date.now() - c.startedAt) / 1000));
+      setRemainingSec(left);
+      if (left <= 0 && !c.timeUpDone) timeUpRef.current?.();
+    }, 500);
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
     setCallActive(true);
     setNotice(micSupported ? '' : t('tutor.call.unsupported'));
@@ -430,6 +639,7 @@ export default function AiTutorPage() {
 
     const speakOpening = () => {
       if (!callRef.current.active) return;
+      recordTurn({ role: 'tutor', en: opening.english, ko: opening.korean });
       speak(opening.english, null, () => {
         if (!callRef.current.active) return;
         if (callTipRef.current && opening.korean) {
@@ -455,6 +665,7 @@ export default function AiTutorPage() {
         chips: [],
         phone: true,
       }]);
+      recordTurn({ role: 'tutor', en: greeting });
       speak(firstLine, null, () => {
         if (!callRef.current.active) return;
         resumeListeningSoonRef.current?.();
@@ -462,8 +673,9 @@ export default function AiTutorPage() {
     } else {
       speakOpening();
     }
+    if (callRecRef.current) window.setTimeout(() => { startCallRecording(); }, 900);
     return true;
-  }, [micSupported, speak, speakTipKo, setCallPhase, t]);
+  }, [micSupported, paidAccess, recordTurn, speak, speakTipKo, setCallPhase, startCallRecording, t]);
   startCallRef.current = startCall;
 
   /* ── 예약 전화 받기 → 자동 통화 시작 (#/ai-tutor?autostart_call=1&scenario=…) ── */
@@ -499,8 +711,8 @@ export default function AiTutorPage() {
   const send = useCallback(async (raw, opts = {}) => {
     const text = String(raw ?? input).trim();
     if (!text || busy) return;
-    // 무료 체험을 모두 썼으면 대화하지 않고 유료 이용 안내만 보여 준다
-    if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
+    // 무료 체험을 모두 썼으면 대화하지 않고 유료 이용 안내만 보여 준다 (배정 회원·관리자는 제한 없음)
+    if (!paidAccess && getTrialUsed() >= GUEST_TRIAL_LIMIT) {
       setPaywallOpen(true);
       return;
     }
@@ -521,6 +733,11 @@ export default function AiTutorPage() {
       text,
       correction: correction.hasIssues ? correction : null,
     }]);
+    recordTurn({
+      role: 'student',
+      en: text,
+      note: correction.hasIssues ? `→ ${correction.corrected}` : '',
+    });
 
     // 잠깐 생각하는 틈 — 화면이 즉시 튀지 않게
     await new Promise((resolve) => setTimeout(resolve, correction.hasIssues ? 420 : 260));
@@ -530,8 +747,10 @@ export default function AiTutorPage() {
 
     let reply = null;
     let usedEngine = 'local';
-    const trialLeft = GUEST_TRIAL_LIMIT - getTrialUsed();
+    const trialLeft = paidAccess ? GUEST_TRIAL_LIMIT : GUEST_TRIAL_LIMIT - getTrialUsed();
     if (geminiRef.current.connected && geminiRef.current.api_key && trialLeft > 0) {
+      // 오늘 AI 사용량 게이지용 카운터 — 실패해도 대화는 계속된다(await 하지 않는다)
+      bumpAiUsage({ turns: 1 }).catch(() => {});
       const g = await requestGeminiTutor({
         apiKey: geminiRef.current.api_key,
         model: geminiRef.current.model || GEMINI_MODEL,
@@ -564,9 +783,9 @@ export default function AiTutorPage() {
     setLastEngine(usedEngine);
     historyRef.current = [...historyRef.current, { role: 'student', text }, { role: 'tutor', text: reply.english }].slice(-12);
 
-    const usedNow = addTrialTurn();
-    setTrialUsed(usedNow);
-    if (usedNow >= GUEST_TRIAL_LIMIT) {
+    const usedNow = paidAccess ? trialUsed : addTrialTurn();
+    if (!paidAccess) setTrialUsed(usedNow);
+    if (!paidAccess && usedNow >= GUEST_TRIAL_LIMIT) {
       // 마지막 무료 턴 — 이 답변까지만 보여 주고 대화를 잠근다
       setEngineNotice('');
       if (fromCall) endCallRef.current?.();
@@ -583,6 +802,7 @@ export default function AiTutorPage() {
       praise: reply.praise,
       coachTip: reply.coachTip,
     }]);
+    recordTurn({ role: 'tutor', en: reply.english, ko: reply.korean, note: reply.coachTip || '' });
     setStats((s) => ({
       turns: s.turns + 1,
       corrections: s.corrections + (correction.hasIssues ? 1 : 0),
@@ -601,6 +821,7 @@ export default function AiTutorPage() {
         if (callTipRef.current && correction.hasIssues) {
           const first = correction.issues[0];
           const tip = first ? `${first.from} 대신 ${first.to}. ${first.why}` : correctionTipFallback(correction);
+          recordTurn({ role: 'tip', en: tip });
           speakTipKo(tip, finishTurn);
         } else {
           finishTurn();
@@ -609,7 +830,7 @@ export default function AiTutorPage() {
     } else if (soundRef.current) {
       speak(reply.english, tutorMsgId);
     }
-  }, [busy, input, speak, speakTipKo, stopAllAudio, setCallPhase, t]);
+  }, [busy, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
   sendRef.current = send;
 
   function correctionTipFallback(correction) {
@@ -699,8 +920,8 @@ export default function AiTutorPage() {
     setKeyBusy(false);
   }, [t]);
 
-  const trialRemaining = Math.max(0, GUEST_TRIAL_LIMIT - trialUsed);
-  const trialOver = trialRemaining <= 0;
+  const trialRemaining = paidAccess ? GUEST_TRIAL_LIMIT : Math.max(0, GUEST_TRIAL_LIMIT - trialUsed);
+  const trialOver = !paidAccess && trialRemaining <= 0;
 
   const avatarLabels = {
     speaking: t('tutor.status.speaking'),
@@ -734,14 +955,20 @@ export default function AiTutorPage() {
             data-testid="tutor-trial-badge"
             className={cn(
               'rounded-full px-2.5 py-1 text-[11px] font-black ring-1 ring-inset',
-              trialOver
-                ? 'bg-rose-50 text-rose-600 ring-rose-200'
-                : trialRemaining <= 2
-                  ? 'bg-amber-50 text-amber-700 ring-amber-200'
-                  : 'bg-secondary/10 text-secondary ring-secondary/20'
+              paidAccess
+                ? 'bg-secondary/15 text-secondary ring-secondary/30'
+                : trialOver
+                  ? 'bg-rose-50 text-rose-600 ring-rose-200'
+                  : trialRemaining <= 2
+                    ? 'bg-amber-50 text-amber-700 ring-amber-200'
+                    : 'bg-secondary/10 text-secondary ring-secondary/20'
             )}
           >
-            {trialOver ? t('tutor.paywall.badge') : t('tutor.trial.badge', { n: trialRemaining, all: GUEST_TRIAL_LIMIT })}
+            {paidAccess
+              ? (adminMode ? '👑 관리자 테스트 모드' : `🎫 관리자 배정 · ${callMinutes}분 통화`)
+              : trialOver
+                ? t('tutor.paywall.badge')
+                : t('tutor.trial.badge', { n: trialRemaining, all: GUEST_TRIAL_LIMIT })}
           </span>
         </div>
         <h1 className="mt-2 text-2xl font-black tracking-tight text-primary sm:text-3xl">{t('tutor.title')}</h1>
@@ -862,6 +1089,23 @@ export default function AiTutorPage() {
                   </p>
                 )}
 
+                {/* ⏱ 남은 시간 — 관리자가 정한 제한 시간(기본 5분) */}
+                {remainingSec !== null && (
+                  <div
+                    data-testid="tutor-call-timer"
+                    data-remaining={remainingSec}
+                    className={cn(
+                      'flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[12px] font-black tabular-nums',
+                      remainingSec <= 30
+                        ? 'animate-pulse bg-rose-600 text-white'
+                        : 'bg-white text-rose-700 ring-1 ring-inset ring-rose-200',
+                    )}
+                  >
+                    <Timer className="h-3.5 w-3.5" /> ⏱ 남은 시간 {mmss(remainingSec)}
+                    <span className="text-[9.5px] font-bold opacity-70">/ {callLimitMin}분</span>
+                  </div>
+                )}
+
                 <label className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600">
                   <input
                     type="checkbox"
@@ -872,9 +1116,39 @@ export default function AiTutorPage() {
                   />
                   {t('tutor.call.tip')}
                 </label>
+                <label className="flex items-center gap-1.5 text-[10px] font-medium text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={callRecOn}
+                    onChange={(e) => setCallRecOn(e.target.checked)}
+                    className="h-3 w-3 accent-rose-600"
+                    data-testid="tutor-call-rec-toggle"
+                  />
+                  🎙 내 목소리 녹음 (이 기기에만 저장)
+                </label>
               </div>
             )}
           </div>
+
+          {timeUpNotice && !callActive && (
+            <p
+              data-testid="tutor-call-timeup"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold leading-relaxed text-rose-700"
+            >
+              ⏱ {timeUpNotice}
+            </p>
+          )}
+
+          {!callActive && lastReplay?.turns?.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setReplayOpen(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/20 bg-white px-3 py-2 text-[11.5px] font-bold text-primary transition hover:border-secondary/50 hover:bg-secondary/5"
+              data-testid="tutor-call-replay-open"
+            >
+              <History className="h-3.5 w-3.5 text-secondary" /> ▶ 다시 보기/듣기 (방금 통화 {lastReplay.turns.length}턴)
+            </button>
+          )}
 
           {/* 시나리오 */}
           <div className="rounded-2xl border border-border bg-white p-3">
@@ -905,7 +1179,12 @@ export default function AiTutorPage() {
           </div>
 
           {/* 예약 전화 — 시간을 정하면 Ava 가 먼저 전화한다 (0원 구조) */}
-          <ScheduledCallCard />
+          <ScheduledCallCard
+            assignment={assignment}
+            adminMode={adminMode}
+            assignLoading={assignLoading}
+            callMinutes={callMinutes}
+          />
 
           {/* 엔진 상태 — 사실대로 표시 */}
           <div className="rounded-2xl border border-border bg-muted/40 p-3" data-testid="tutor-engine-status">
@@ -1099,6 +1378,15 @@ export default function AiTutorPage() {
           </div>
         </div>
       </div>
+
+      {/* 통화 대본 다시 보기/듣기 — 방금 통화(이 기기) */}
+      <CallReplayModal
+        open={replayOpen}
+        onOpenChange={setReplayOpen}
+        replay={lastReplay}
+        title="▶ 다시 보기/듣기 — 방금 통화"
+        audioUrl={callAudioUrl}
+      />
 
       {/* Gemini 키 설정 */}
       <Dialog open={keyOpen} onOpenChange={setKeyOpen}>

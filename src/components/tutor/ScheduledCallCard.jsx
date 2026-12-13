@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   PhoneCall, Bell, BellRing, Clock, CalendarDays, Zap, CheckCircle2, AlertTriangle, Settings2,
+  Lock, ShieldCheck, AlarmClock,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
@@ -11,13 +12,21 @@ import {
   notificationPermission, askNotificationPermission, primeRingtone, requestTestCall,
 } from '@/lib/scheduledCall';
 import { logCallEvent, pushScheduleToCloud } from '@/lib/callTelemetry';
+import {
+  assignmentToSchedule, minutesToLabel, periodText, saveStudentTime,
+} from '@/lib/callAssignment';
 import { cn } from '@/lib/utils';
 
 function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-export default function ScheduledCallCard() {
+export default function ScheduledCallCard({
+  assignment = null,
+  adminMode = false,
+  assignLoading = false,
+  callMinutes = 5,
+}) {
   const { t } = useI18n();
   const [schedule, setSchedule] = useState(() => loadSchedule());
   const [draft, setDraft] = useState(() => loadSchedule());
@@ -26,6 +35,21 @@ export default function ScheduledCallCard() {
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const assigned = !!assignment?.enabled;
+  const locked = !adminMode && !assigned;
+  const assignedMinutes = assignment?.minutes || callMinutes;
+
+  /* 배정받은 시간이 바뀌면 초안도 맞춘다 */
+  useEffect(() => {
+    if (!assigned) return;
+    setDraft((d) => ({
+      ...d,
+      hour: assignment.hour === null ? d.hour : assignment.hour,
+      minute: assignment.minute === null ? d.minute : assignment.minute,
+      scenario: assignment.scenario || d.scenario,
+    }));
+  }, [assigned, assignment?.hour, assignment?.minute, assignment?.scenario]);
 
   /* 예약이 울린 뒤(1회 소진) 상태를 새로 읽는다 */
   useEffect(() => {
@@ -93,14 +117,46 @@ export default function ScheduledCallCard() {
     return saved;
   }, [t, repeatLabel]);
 
+  /* 관리자가 배정한 학생 — 자기 편한 시간(시:분)만 골라 저장한다 */
+  const saveAssignedTime = useCallback(async () => {
+    setSaving(true);
+    const p = await askNotificationPermission();
+    setPerm(p);
+    const hour = Number(draft.hour) || 0;
+    const minute = Number(draft.minute) || 0;
+    const res = await saveStudentTime(assignment, hour, minute);
+    const next = assignmentToSchedule({ ...assignment, hour, minute }, loadSchedule());
+    const saved = saveSchedule(next);
+    setSchedule(saved);
+    setDraft(saved);
+    pushScheduleToCloud(saved).catch(() => {});
+    logCallEvent('scheduled', {
+      scenario: saved.scenario,
+      detail: `assigned ${periodText(assignment?.period)} ${pad(hour)}:${pad(minute)} · ${assignedMinutes}min`,
+    });
+    setMsg(res.ok
+      ? `통화 시간을 ${pad(hour)}:${pad(minute)} 로 저장했어요. (${periodText(assignment?.period)} · ${minutesToLabel(assignedMinutes)} 통화)`
+      : `이 기기에는 ${pad(hour)}:${pad(minute)} 로 저장했어요. (서버 연결은 잠시 뒤 다시 시도합니다)`);
+    setSaving(false);
+    setOpen(false);
+  }, [assignedMinutes, assignment, draft.hour, draft.minute]);
+
   const handleToggle = useCallback(async (on) => {
+    if (assigned) {
+      setMsg('관리자 배정 시간은 선생님이 정해요. 시간만 바꿀 수 있어요.');
+      return;
+    }
+    if (!adminMode) {
+      setMsg('관리자 승인 후 이용 가능합니다.');
+      return;
+    }
     primeRingtone();
     const p = on ? await askNotificationPermission() : perm;
     setPerm(p);
     const next = { ...schedule, enabled: !!on };
     await persist(next, { silent: !on });
     if (on) setMsg(t('sched.saved'));
-  }, [schedule, persist, perm, t]);
+  }, [adminMode, assigned, schedule, persist, perm, t]);
 
   const openDialog = () => {
     setDraft(schedule);
@@ -109,13 +165,17 @@ export default function ScheduledCallCard() {
   };
 
   const saveDraft = useCallback(async () => {
+    if (assigned) {
+      await saveAssignedTime();
+      return;
+    }
     setSaving(true);
     const p = draft.enabled ? await askNotificationPermission() : perm;
     setPerm(p);
     await persist(draft);
     setSaving(false);
     setOpen(false);
-  }, [draft, persist, perm]);
+  }, [assigned, draft, persist, perm, saveAssignedTime]);
 
   const testNow = useCallback(async ({ saveFirst = false } = {}) => {
     primeRingtone(); // 이 클릭(제스처) 안에서 오디오 잠금 해제 — 벨소리가 나게
@@ -184,15 +244,41 @@ export default function ScheduledCallCard() {
             </span>
           </p>
           <p className="mt-1 text-[10.5px] leading-relaxed text-muted-foreground">
-            {isOn
-              ? t('sched.summary', {
-                repeat: repeatLabel(schedule),
-                time: timeText(schedule),
-                scenario: getScenario(schedule.scenario).emoji + ' ' + t(`tutor.sc.${schedule.scenario}.title`),
-              })
-              : t('sched.cardOff')}
+            {assigned
+              ? `선생님이 정한 주기로 Ava가 전화해요. 시간은 내가 골라요.`
+              : isOn
+                ? t('sched.summary', {
+                  repeat: repeatLabel(schedule),
+                  time: timeText(schedule),
+                  scenario: getScenario(schedule.scenario).emoji + ' ' + t(`tutor.sc.${schedule.scenario}.title`),
+                })
+                : t('sched.cardOff')}
           </p>
-          {isOn && (
+          {assigned && (
+            <p className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] font-bold text-secondary" data-testid="sched-assigned">
+              <ShieldCheck className="h-3 w-3" /> 관리자 배정 · {periodText(assignment.period)} · {minutesToLabel(assignedMinutes)} 통화
+              <span className="rounded-full bg-secondary/10 px-1.5 py-0.5 text-[9.5px]">
+                내 시간 {assignment.hour !== null ? `${pad(assignment.hour)}:${pad(assignment.minute || 0)}` : '미선택'}
+              </span>
+            </p>
+          )}
+          {locked && assignLoading && (
+            <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-muted-foreground" data-testid="sched-assign-loading">
+              <Clock className="h-3 w-3 animate-pulse" /> 관리자 배정 확인 중…
+            </p>
+          )}
+          {locked && !assignLoading && (
+            <p className="mt-1 flex items-start gap-1 rounded-lg bg-amber-50 px-2 py-1.5 text-[10.5px] font-semibold leading-relaxed text-amber-800" data-testid="sched-locked">
+              <Lock className="mt-0.5 h-3 w-3 shrink-0" />
+              관리자 승인 후 이용 가능합니다. 선생님이 AI 전화를 배정하면 이 카드가 열립니다.
+            </p>
+          )}
+          {assigned && (
+            <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary/60" data-testid="sched-next">
+              <Clock className="h-3 w-3" /> {nextText(schedule)}
+            </p>
+          )}
+          {!assigned && isOn && (
             <p className={cn('mt-1 flex items-center gap-1 text-[10px] font-semibold', dueSoon ? 'text-secondary' : 'text-primary/60')} data-testid="sched-next">
               <Clock className="h-3 w-3" /> {nextText(schedule)}
             </p>
@@ -212,15 +298,39 @@ export default function ScheduledCallCard() {
             </button>
           )}
         </div>
-        <Switch
-          checked={isOn}
-          onCheckedChange={handleToggle}
-          aria-label={t('sched.enable')}
-          data-testid="sched-toggle"
-        />
+        {assigned ? (
+          <span
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/15 px-2 py-1 text-[9.5px] font-black text-secondary"
+            data-testid="sched-assigned-badge"
+          >
+            <ShieldCheck className="h-3 w-3" /> 배정됨
+          </span>
+        ) : locked ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[9.5px] font-black text-muted-foreground">
+            <Lock className="h-3 w-3" /> 잠김
+          </span>
+        ) : (
+          <Switch
+            checked={isOn}
+            onCheckedChange={handleToggle}
+            aria-label={t('sched.enable')}
+            data-testid="sched-toggle"
+          />
+        )}
       </div>
 
       <div className="mt-2.5 grid gap-1.5">
+        {assigned && (
+          <button
+            type="button"
+            onClick={openDialog}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-secondary to-emerald-500 px-3 py-2.5 text-[12px] font-black text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+            data-testid="sched-assigned-time"
+          >
+            <AlarmClock className="h-4 w-4" />
+            ⏰ 내 통화 시간 선택 ({assignment.hour !== null ? `${pad(assignment.hour)}:${pad(assignment.minute || 0)}` : '시간 미선택'})
+          </button>
+        )}
         <button
           type="button"
           onClick={() => testNow()}
@@ -229,14 +339,16 @@ export default function ScheduledCallCard() {
         >
           <Zap className="h-4 w-4" /> {t('sched.test')}
         </button>
-        <button
-          type="button"
-          onClick={openDialog}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-secondary/40 bg-white px-3 py-2 text-[11.5px] font-bold text-secondary transition hover:bg-secondary/5"
-          data-testid="sched-open"
-        >
-          <Settings2 className="h-3.5 w-3.5" /> {t('sched.open')}
-        </button>
+        {adminMode && (
+          <button
+            type="button"
+            onClick={openDialog}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-secondary/40 bg-white px-3 py-2 text-[11.5px] font-bold text-secondary transition hover:bg-secondary/5"
+            data-testid="sched-open"
+          >
+            <Settings2 className="h-3.5 w-3.5" /> {t('sched.open')}
+          </button>
+        )}
       </div>
 
       {msg && (
@@ -254,14 +366,26 @@ export default function ScheduledCallCard() {
           </DialogHeader>
 
           <div className="space-y-3">
+            {assigned && (
+              <p className="flex items-start gap-1.5 rounded-xl border border-secondary/30 bg-secondary/[0.07] px-3 py-2 text-[11px] font-semibold leading-relaxed text-primary">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary" />
+                선생님 배정: {periodText(assignment.period)} · {minutesToLabel(assignedMinutes)} 통화 · {getScenario(assignment.scenario || 'intro').emoji}{' '}
+                {t(`tutor.sc.${assignment.scenario || 'intro'}.title`)}
+                <br />시간만 내가 정할 수 있어요.
+              </p>
+            )}
             <label className="flex items-center justify-between gap-2 rounded-xl border border-border bg-white px-3 py-2.5">
               <span className="text-[12px] font-bold text-primary">{t('sched.enable')}</span>
-              <Switch
-                checked={!!draft.enabled}
-                onCheckedChange={(v) => { primeRingtone(); setDraft((d) => ({ ...d, enabled: !!v })); }}
-                aria-label={t('sched.enable')}
-                data-testid="sched-dialog-enable"
-              />
+              {assigned ? (
+                <span className="rounded-full bg-secondary/15 px-2 py-0.5 text-[10px] font-black text-secondary">배정됨 · 항상 켜짐</span>
+              ) : (
+                <Switch
+                  checked={!!draft.enabled}
+                  onCheckedChange={(v) => { primeRingtone(); setDraft((d) => ({ ...d, enabled: !!v })); }}
+                  aria-label={t('sched.enable')}
+                  data-testid="sched-dialog-enable"
+                />
+              )}
             </label>
 
             <div className="grid grid-cols-2 gap-2">
@@ -294,21 +418,23 @@ export default function ScheduledCallCard() {
                   <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
                   <select
                     id="sched-repeat"
-                    value={draft.repeat}
+                    value={assigned ? 'custom' : draft.repeat}
+                    disabled={assigned}
                     onChange={(e) => setDraft((d) => ({ ...d, repeat: e.target.value }))}
-                    className="h-9 w-full border-0 bg-transparent text-[12.5px] font-semibold text-primary outline-none"
+                    className="h-9 w-full border-0 bg-transparent text-[12.5px] font-semibold text-primary outline-none disabled:text-primary/60"
                     data-testid="sched-repeat"
                   >
-                    <option value="daily">{t('sched.everyday')}</option>
-                    <option value="weekdays">{t('sched.weekdays')}</option>
-                    <option value="custom">{t('sched.custom')}</option>
-                    <option value="once">{t('sched.once')}</option>
+                    {assigned && <option value="custom">{periodText(assignment.period)}</option>}
+                    {!assigned && <option value="daily">{t('sched.everyday')}</option>}
+                    {!assigned && <option value="weekdays">{t('sched.weekdays')}</option>}
+                    {!assigned && <option value="custom">{t('sched.custom')}</option>}
+                    {!assigned && <option value="once">{t('sched.once')}</option>}
                   </select>
                 </div>
               </div>
             </div>
 
-            {draft.repeat === 'custom' && (
+            {!assigned && draft.repeat === 'custom' && (
               <div>
                 <p className="text-[11px] font-bold text-primary">{t('sched.days')}</p>
                 <div className="mt-1 flex flex-wrap gap-1" data-testid="sched-days">
@@ -341,8 +467,9 @@ export default function ScheduledCallCard() {
               <select
                 id="sched-scenario"
                 value={draft.scenario}
+                disabled={assigned}
                 onChange={(e) => setDraft((d) => ({ ...d, scenario: e.target.value }))}
-                className="mt-1 h-10 w-full rounded-lg border border-border bg-white px-2 text-[12.5px] font-semibold text-primary outline-none"
+                className="mt-1 h-10 w-full rounded-lg border border-border bg-white px-2 text-[12.5px] font-semibold text-primary outline-none disabled:text-primary/60"
                 data-testid="sched-scenario"
               >
                 {TUTOR_SCENARIOS.map((s) => (
@@ -375,7 +502,7 @@ export default function ScheduledCallCard() {
               </button>
               <button
                 type="button"
-                onClick={() => testNow({ saveFirst: true })}
+                onClick={() => testNow({ saveFirst: !assigned })}
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-3 py-2.5 text-[11.5px] font-black text-amber-950"
                 data-testid="sched-dialog-test"
               >
