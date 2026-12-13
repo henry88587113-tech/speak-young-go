@@ -93,7 +93,8 @@ export default function FillBlankGame() {
       minCount: TOTAL,
     });
     if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
-    if (dbContents) {
+    // 4지선다라서 서로 다른 보기 4개가 필요하다. 올린 문제가 4개 미만이면 기본 문제로 진행.
+    if (dbContents && dbContents.length >= 4) {
       const allAnswers = dbContents.map(c => c.answer);
       const adapted = dbContents.slice(0, TOTAL).map(c => {
         const distractors = shuffleArray(allAnswers.filter(a => a !== c.answer)).slice(0, 3);

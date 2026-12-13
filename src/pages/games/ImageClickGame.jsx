@@ -57,7 +57,7 @@ async function loadQuestions(userId, userLevel, category, grade) {
 
     const dbContents = await base44.entities.GameContent.filter(query);
 
-    if (dbContents.length >= TOTAL_QUESTIONS) {
+    if (dbContents.length > 0) {
       const pool   = shuffleArray(dbContents);
       const picked = pool.slice(0, Math.min(pool.length, 30));
       return { words: picked.map(c => ({

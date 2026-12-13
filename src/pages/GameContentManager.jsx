@@ -37,6 +37,11 @@ const GRADES = [
   { id: "adult",   label: "성인/일반" },
 ];
 
+// 학교교재게임은 학습자 화면(SchoolGames)의 학년 탭과 1:1로 맞는 7개만 쓴다.
+// '성인/일반'(adult)은 학교 탭에 없어서, 저장되면 어떤 학습자도 볼 수 없는 문제가 된다.
+const SCHOOL_GRADES = GRADES.filter(g => g.id !== "adult");
+const DEFAULT_SCHOOL_GRADE = SCHOOL_GRADES[0].id; // elem34
+
 const GAME_TYPES = [
   { id: "image-click",    label: "🖼️ 이미지 클릭" },
   { id: "card-flip",      label: "🃏 카드 뒤집기" },
@@ -160,7 +165,7 @@ export default function GameContentManager() {
   const [activeCategory, setActiveCategory] = useState("english");
   const [activeGame,     setActiveGame]     = useState("typing");
   const [activeLevel,    setActiveLevel]    = useState("beginner");
-  const [activeGrade,    setActiveGrade]    = useState("adult");
+  const [activeGrade,    setActiveGrade]    = useState(DEFAULT_SCHOOL_GRADE);
   const [searchTerm,     setSearchTerm]     = useState("");
   const [showAddForm,    setShowAddForm]    = useState(false);
   const [showPaste,      setShowPaste]      = useState(false);
@@ -172,6 +177,19 @@ export default function GameContentManager() {
   const [imageEditValue,  setImageEditValue]  = useState("");
   const [uploadingEditImage, setUploadingEditImage] = useState(false);
   const editImageFileRef = useRef(null);
+
+  // 저장에 실제로 쓰는 학년 — 영어교재게임은 항상 adult, 학교교재게임은 고른 학년(없으면 초등 3~4).
+  const effectiveGrade = activeCategory === "school"
+    ? (SCHOOL_GRADES.some(g => g.id === activeGrade) ? activeGrade : DEFAULT_SCHOOL_GRADE)
+    : "adult";
+
+  const changeCategory = (next) => {
+    setActiveCategory(next);
+    // 학교교재 탭으로 바꿀 때 학년이 비어 있으면(예전 adult) 초등 3~4로 맞춰 준다.
+    if (next === "school" && !SCHOOL_GRADES.some(g => g.id === activeGrade)) {
+      setActiveGrade(DEFAULT_SCHOOL_GRADE);
+    }
+  };
 
   const openImageEdit = (record) => {
     setImageEditTarget(record);
@@ -217,12 +235,12 @@ export default function GameContentManager() {
 
   // ── 쿼리
   const { data: contents = [], isLoading } = useQuery({
-    queryKey: ["game-contents", activeCategory, activeGame, activeLevel, activeGrade],
+    queryKey: ["game-contents", activeCategory, activeGame, activeLevel, effectiveGrade],
     queryFn: () => base44.entities.GameContent.filter({
       category:  activeCategory,
       game_type: activeGame,
       level:     activeLevel,
-      ...(activeCategory === "school" ? { grade: activeGrade } : {}),
+      ...(activeCategory === "school" ? { grade: effectiveGrade } : {}),
       is_active: true,
     }),
   });
@@ -293,7 +311,7 @@ export default function GameContentManager() {
   // ── 단일 추가
   function handleAdd() {
     if (!form.question || !form.answer) return;
-    const qid = generateQuestionId(activeGame, activeCategory, activeLevel, activeCategory === "school" ? activeGrade : "adult", form.question, form.answer);
+    const qid = generateQuestionId(activeGame, activeCategory, activeLevel, effectiveGrade, form.question, form.answer);
     const isDuplicate = allContents.some(c =>
       c.game_type === activeGame && c.question_id === qid
     );
@@ -304,7 +322,7 @@ export default function GameContentManager() {
       category:   activeCategory,
       game_type:  activeGame,
       level:      activeLevel,
-      grade:      activeCategory === "school" ? activeGrade : "adult",
+      grade:      effectiveGrade,
       is_active:  true,
       created_by: user?.id,
     });
@@ -321,14 +339,14 @@ export default function GameContentManager() {
       const parts = parseCSVLine(line);
       if (parts.length < 2) { errors.push(`${i+1}번 줄: 형식 오류 - "${line}"`); return; }
       const obj = { category: activeCategory, game_type: activeGame, level: activeLevel,
-        grade: activeCategory === "school" ? activeGrade : "adult", is_active: true, created_by: user?.id };
+        grade: effectiveGrade, is_active: true, created_by: user?.id };
       fmt.columns.forEach((col, ci) => { obj[col] = parts[ci] || ""; });
       if (activeGame === "pattern-expansion") {
         if (!validatePatternExpansionRow(obj)) { errors.push(`${i+1}번 줄: 5단계 데이터 누락 (10개 값 모두 필요)`); return; }
-        obj.question_id = generatePatternExpansionQuestionId(activeGame, activeCategory, activeLevel, activeCategory === "school" ? activeGrade : "adult", obj);
+        obj.question_id = generatePatternExpansionQuestionId(activeGame, activeCategory, activeLevel, effectiveGrade, obj);
       } else {
         if (!obj.question || !obj.answer) { errors.push(`${i+1}번 줄: 문제/정답 없음`); return; }
-        obj.question_id = generateQuestionId(activeGame, activeCategory, activeLevel, activeCategory === "school" ? activeGrade : "adult", obj.question, obj.answer);
+        obj.question_id = generateQuestionId(activeGame, activeCategory, activeLevel, effectiveGrade, obj.question, obj.answer);
       }
       items.push(obj);
     });
@@ -355,15 +373,15 @@ export default function GameContentManager() {
         const parts = parseCSVLine(line);
         if (parts.length < 2) return;
         const obj = { category: activeCategory, game_type: activeGame, level: activeLevel,
-          grade: activeCategory === "school" ? activeGrade : "adult", is_active: true, created_by: user?.id };
+          grade: effectiveGrade, is_active: true, created_by: user?.id };
         fmt.columns.forEach((col, ci) => { obj[col] = parts[ci] || ""; });
         if (activeGame === "pattern-expansion") {
           if (validatePatternExpansionRow(obj)) {
-            obj.question_id = generatePatternExpansionQuestionId(activeGame, activeCategory, activeLevel, activeCategory === "school" ? activeGrade : "adult", obj);
+            obj.question_id = generatePatternExpansionQuestionId(activeGame, activeCategory, activeLevel, effectiveGrade, obj);
             items.push(obj);
           }
         } else if (obj.question && obj.answer) {
-          obj.question_id = generateQuestionId(activeGame, activeCategory, activeLevel, activeCategory === "school" ? activeGrade : "adult", obj.question, obj.answer);
+          obj.question_id = generateQuestionId(activeGame, activeCategory, activeLevel, effectiveGrade, obj.question, obj.answer);
           items.push(obj);
         }
       });
@@ -406,7 +424,7 @@ export default function GameContentManager() {
       </div>
 
       {/* 카테고리 탭 */}
-      <Tabs value={activeCategory} onValueChange={v => { setActiveCategory(v); }}>
+      <Tabs value={activeCategory} onValueChange={changeCategory}>
         <TabsList className="mb-6">
           {CATEGORIES.map(c => (
             <TabsTrigger key={c.id} value={c.id} className="text-sm">{c.label}</TabsTrigger>
@@ -424,7 +442,7 @@ export default function GameContentManager() {
                     <SelectValue placeholder="학년 선택" />
                   </SelectTrigger>
                   <SelectContent>
-                    {GRADES.filter(g => g.id !== "adult").map(g => (
+                    {SCHOOL_GRADES.map(g => (
                       <SelectItem key={g.id} value={g.id}>{g.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -469,17 +487,22 @@ export default function GameContentManager() {
               <span className="text-sm font-semibold text-primary">
                 {GAME_TYPES.find(g => g.id === activeGame)?.label} ·{" "}
                 {LEVELS.find(l => l.id === activeLevel)?.label}
-                {activeCategory === "school" && ` · ${GRADES.find(g => g.id === activeGrade)?.label}`}
+                {activeCategory === "school" && ` · ${SCHOOL_GRADES.find(g => g.id === effectiveGrade)?.label}`}
               </span>
               <span className={`text-xs px-3 py-1 rounded-full font-semibold ${
                 filtered.length >= 10 ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"
               }`}>
                 총 {filtered.length}문항
-                {filtered.length < 10 && ` (게임 실행 최소 10 문항 필요 — ${10 - filtered.length}문항 부족)`}
+                {filtered.length > 0 && filtered.length < 10 && ` (게임에는 그대로 출제되고, 모자란 ${10 - filtered.length}문항은 기본 문제로 채워집니다)`}
               </span>
               {filtered.length >= 10 && (
                 <span className="text-xs px-3 py-1 rounded-full bg-green-100 text-green-700 font-semibold">
                   ✓ 게임 실행 가능
+                </span>
+              )}
+              {filtered.length === 0 && (
+                <span className="text-xs px-3 py-1 rounded-full bg-red-100 text-red-700 font-semibold">
+                  이 조건에는 문제가 없어 기본 문제로 게임이 열립니다
                 </span>
               )}
             </div>
@@ -622,8 +645,15 @@ export default function GameContentManager() {
               {CATEGORIES.find(c => c.id === activeCategory)?.label} ·{" "}
               {GAME_TYPES.find(g => g.id === activeGame)?.label} ·{" "}
               {LEVELS.find(l => l.id === activeLevel)?.label}
-              {activeCategory === "school" && ` · ${GRADES.find(g => g.id === activeGrade)?.label}`}
+              {activeCategory === "school" && ` · ${SCHOOL_GRADES.find(g => g.id === effectiveGrade)?.label}`}
             </div>
+            {activeCategory === "school" && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+                <b>학교교재게임은 학년까지 맞아야 학습자 화면에 나옵니다.</b><br />
+                지금 저장 위치는 <b>{SCHOOL_GRADES.find(g => g.id === effectiveGrade)?.label}</b> 입니다.
+                다른 학년에 올리려면 목록 위의 학년 선택을 먼저 바꿔 주세요.
+              </div>
+            )}
 
             {/* 붙여넣기 형식 안내 */}
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">

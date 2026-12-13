@@ -85,20 +85,29 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
     if (category === "school" && grade) query.grade = grade;
     else query.category = category || "english";
     const dbContents = await base44.entities.GameContent.filter(query);
-    if (dbContents.length >= TOTAL) {
+    if (dbContents.length > 0) {
       const recentResults = await base44.entities.LearningResult.filter({ user_id: userId, game_type: "typing" }, "-played_at", 50);
       const recentAnswers = new Set();
       recentResults.forEach(r => (r.wrong_words || []).forEach(w => recentAnswers.add(w)));
       const unseen = dbContents.filter(c => !recentAnswers.has(c.answer));
       const pool   = unseen.length >= TOTAL ? unseen : dbContents;
       const picked = shuffleArray(pool).slice(0, TOTAL);
-      return picked.map(c => ({
+      const dbQuestions = picked.map(c => ({
         en: c.answer, ko: c.question, emoji: getEmoji(c.answer),
         hint: c.hint || "", example: c.example || "",
         example_translation: c.example_translation || "",
         korean_pronunciation: c.korean_pronunciation || "",
         fromDB: true, id: c.id,
       }));
+      // 업로드 교재가 10문항에 모자라면 기본 단어로 채워 게임을 끝까지 진행한다.
+      if (dbQuestions.length < TOTAL) {
+        const used = new Set(dbQuestions.map(q => (q.en || "").toLowerCase()));
+        const fillers = shuffleArray(getWordsForLevel(userLevel || 1))
+          .filter(w => !used.has((w.en || "").toLowerCase()))
+          .slice(0, TOTAL - dbQuestions.length);
+        return [...dbQuestions, ...fillers];
+      }
+      return dbQuestions;
     }
   } catch (e) {
     console.warn("DB 문제 로드 실패, 기존 데이터 사용:", e);

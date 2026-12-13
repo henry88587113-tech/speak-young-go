@@ -24,7 +24,13 @@ export function dbLevelToGameLevel(dbLevel) {
 /**
  * GameContent에서 활성 문제를 조회한다.
  * @param {object} params - { gameType, userLevel, category, grade, minCount }
- * @returns {Promise<Array|null>} - 충분한 데이터가 있으면 배열, 없으면 null (fallback 신호)
+ * @returns {Promise<Array|null>} - 등록된 문제가 1개라도 있으면 그 배열, 없으면 null (fallback 신호)
+ *
+ * 성헌님 지시(2026-12-13): "업로드한 교재가 학습자 게임에 반영되지 않는다".
+ * 예전에는 10문항 미만이면 통째로 기본 문제로 되돌아가서, 관리자가 3~9문항만 올리면
+ * 라이브 게임에는 한 문제도 나오지 않았다. 이제는 올린 문제를 그대로 쓰고,
+ * 10문항에 모자라면 각 게임이 기본 문제로 채운다.
+ * (4지선다·패턴처럼 최소 문항이 꼭 필요한 게임은 게임 쪽에서 다시 확인한다.)
  */
 export async function loadGameContent({ gameType, userLevel, category, grade, minCount = 10 }) {
   try {
@@ -37,7 +43,9 @@ export async function loadGameContent({ gameType, userLevel, category, grade, mi
     }
 
     const contents = await base44.entities.GameContent.filter(query);
-    if (contents.length >= minCount) {
+    if (contents.length > 0) {
+      // minCount 는 더 이상 '전부 아니면 기본값' 기준이 아니다. 참고값으로만 남긴다.
+      void minCount;
       return shuffleArray(contents);
     }
   } catch (e) {
