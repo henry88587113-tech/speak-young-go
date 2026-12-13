@@ -23,6 +23,7 @@ export const ASSIGN_ENTITY = 'AiCallAssignment';
 export const USAGE_ENTITY = 'AiUsageDaily';
 export const STAT_ENTITY = 'AiCallStat';
 export const REPLAY_ENTITY = 'AiCallReplay';
+export const DEVICE_ENTITY = 'AiCallDevice';
 
 /** Gemini 무료 한도(하루) — 화면 게이지 기준 */
 export const DAILY_FREE_LIMIT = 500;
@@ -370,6 +371,74 @@ export async function saveStudentTime(assignment, hour, minute) {
   } catch (e) {
     return { ok: false, error: e?.code || e?.message || 'write_failed', hour: h, minute: m, docId };
   }
+}
+
+/* ─────────────────────── 기기 등록(관리자 배정 목록) ─────────────────────── */
+
+const DEVICE_REG_KEY = 'younggo_call_device_reg_v1';
+
+/**
+ * 이 기기를 관리자 배정 목록에 올린다 — 학생이 #/ai-tutor 를 열기만 해도
+ * 관리자 화면 「회원 AI 전화 배정」에 '기기' 줄로 나타나 바로 배정할 수 있다.
+ * 10분에 한 번만 서버에 쓴다(불필요한 쓰기 방지).
+ */
+export async function registerDevice(force = false) {
+  const id = myIdentity();
+  const stamp = `${id.device_id}|${id.user_id}|${id.name}`;
+  try {
+    const raw = localStorage.getItem(DEVICE_REG_KEY);
+    const prev = raw ? JSON.parse(raw) : null;
+    if (!force && prev && prev.stamp === stamp && Date.now() - Number(prev.at || 0) < 600000) {
+      return { ok: true, skipped: true };
+    }
+  } catch (e) {
+    /* noop */
+  }
+  const row = {
+    __entity: DEVICE_ENTITY,
+    __updated: Date.now(),
+    device_id: id.device_id,
+    student_name: id.name,
+    student_email: id.email,
+    student_user_id: id.user_id,
+    role: id.role,
+    timezone: timezoneName(),
+    at: Date.now(),
+  };
+  try {
+    const db = await signedInDb();
+    await setDoc(doc(db, RECORDS, `${DEVICE_ENTITY}:${safeId(id.device_id)}`), row, { merge: true });
+  } catch (e) {
+    return { ok: false, error: e?.code || e?.message || 'write_failed' };
+  }
+  try {
+    localStorage.setItem(DEVICE_REG_KEY, JSON.stringify({ stamp, at: Date.now() }));
+  } catch (e) {
+    /* noop */
+  }
+  return { ok: true };
+}
+
+/** 관리자: 학생 기기 목록 실시간 구독 */
+export function subscribeDevices(onData, onError) {
+  let closed = false;
+  let unsub = null;
+  (async () => {
+    try {
+      const db = await signedInDb();
+      if (closed) return;
+      const q = query(collection(db, RECORDS), where('__entity', '==', DEVICE_ENTITY));
+      unsub = onSnapshot(q, (snap) => {
+        onData?.((snap?.docs || []).map((d) => ({ id: d.id, ...(d.data() || {}) })));
+      }, (err) => onError?.(err));
+    } catch (e) {
+      onError?.(e);
+    }
+  })();
+  return () => {
+    closed = true;
+    try { unsub?.(); } catch (e) { /* noop */ }
+  };
 }
 
 /* ─────────────────────── 오늘 AI 사용량 · 학생별 월 통계 ─────────────────────── */

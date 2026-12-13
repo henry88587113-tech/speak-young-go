@@ -10,7 +10,7 @@ import {
 import {
   DAILY_FREE_LIMIT, DEFAULT_CALL_MINUTES, MINUTE_OPTIONS, PERIOD_OPTIONS, fetchCallReplay,
   keyForDevice, keyForProfile, removeAssignment, saveAssignment,
-  subscribeAssignments, subscribeMonthlyStats, subscribeUsageToday, usagePercent,
+  subscribeAssignments, subscribeDevices, subscribeMonthlyStats, subscribeUsageToday, usagePercent,
 } from '@/lib/callAssignment';
 import CallReplayModal from '@/components/tutor/CallReplayModal';
 
@@ -189,6 +189,7 @@ export default function ScheduledCallAdmin() {
   const [usage, setUsage] = useState({ turns: 0, minutes: 0 });
   const [monthly, setMonthly] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [assignErr, setAssignErr] = useState('');
   const [savingKey, setSavingKey] = useState('');
   const [members, setMembers] = useState([]);
@@ -278,6 +279,12 @@ export default function ScheduledCallAdmin() {
     return () => { un1?.(); un2?.(); };
   }, []);
 
+  /* 학생 기기 목록(학생이 #/ai-tutor 를 열면 등록됨) — 실시간 */
+  useEffect(() => {
+    const un = subscribeDevices((rows) => setDevices(rows), () => {});
+    return () => un?.();
+  }, []);
+
   /* 배정 목록 — 실시간 */
   useEffect(() => {
     const un = subscribeAssignments((rows) => {
@@ -333,25 +340,42 @@ export default function ScheduledCallAdmin() {
       list.push({ key, name, email, type: 'member', assignment: byKey.get(key) || null });
     });
 
-    const seenDevice = new Set();
-    [...(data.schedules || []), ...logs].forEach((x) => {
-      const id = x.device_id;
-      if (!id || seenDevice.has(id)) return;
-      seenDevice.add(id);
-      const key = keyForDevice(id);
-      const name = x.student_name || '기기';
-      const email = x.student_email || '';
-      if (q && !`${name} ${email} ${id}`.toLowerCase().includes(q)) return;
-      list.push({
-        key,
-        name,
-        email,
-        type: 'device',
-        device_id: id,
-        last_at: Number(x.at) || Number(x.updated_at) || 0,
-        assignment: byKey.get(key) || null,
+    /* 기기: 등록된 기기(AiCallDevice) + 예약/이벤트에 남은 기기를 합친다 */
+    const deviceMap = new Map();
+    (devices || []).forEach((d) => {
+      const id = d.device_id;
+      if (!id) return;
+      deviceMap.set(id, {
+        name: d.student_name || '기기',
+        email: d.student_email || '',
+        last_at: Number(d.__updated) || Number(d.at) || 0,
       });
     });
+    [...(data.schedules || []), ...logs].forEach((x) => {
+      const id = x.device_id;
+      if (!id) return;
+      const prev = deviceMap.get(id) || {};
+      deviceMap.set(id, {
+        name: x.student_name || prev.name || '기기',
+        email: x.student_email || prev.email || '',
+        last_at: Math.max(Number(prev.last_at) || 0, Number(x.at) || Number(x.updated_at) || 0),
+      });
+    });
+    Array.from(deviceMap.entries())
+      .sort((a, b) => (b[1].last_at || 0) - (a[1].last_at || 0))
+      .forEach(([id, v]) => {
+        const key = keyForDevice(id);
+        if (q && !`${v.name} ${v.email} ${id}`.toLowerCase().includes(q)) return;
+        list.push({
+          key,
+          name: v.name,
+          email: v.email,
+          type: 'device',
+          device_id: id,
+          last_at: v.last_at,
+          assignment: byKey.get(key) || null,
+        });
+      });
 
     (assignments || []).forEach((a) => {
       if (list.some((r) => r.key === a.student_key)) return;
@@ -365,7 +389,7 @@ export default function ScheduledCallAdmin() {
       });
     });
     return list;
-  }, [assignments, members, data, logs, search, showAllMembers]);
+  }, [assignments, members, devices, data, logs, search, showAllMembers]);
 
   const assignedCount = useMemo(() => (assignments || []).filter((a) => a.enabled).length, [assignments]);
 

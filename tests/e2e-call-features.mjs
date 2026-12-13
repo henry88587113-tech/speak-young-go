@@ -130,6 +130,8 @@ await admin.waitForSelector('[aria-label="예약 전화 현황 열기"]', { time
 await admin.click('[aria-label="예약 전화 현황 열기"]');
 await admin.waitForSelector('[data-testid="admin-assign-panel"]', { timeout: 30000 });
 check('① 관리자 화면에 회원 AI 전화 배정 패널이 있다', true);
+const deviceRows = await admin.locator('[data-student-key^="device:"]').count();
+check('① 학생이 #/ai-tutor 를 열면 관리자 배정 목록에 그 기기가 나타난다', deviceRows >= 1, `${deviceRows}대`);
 
 const usageBefore = await admin.locator('[data-testid="admin-usage-text"]').innerText();
 check('④ 오늘 AI 사용량 게이지가 보인다', /\/ 500회/.test(usageBefore), usageBefore.replace(/\s+/g, ' '));

@@ -20,7 +20,7 @@ import { isLikelyEcho, rememberAiSpeech } from '@/lib/echoGuard';
 import { logCallEvent, getDeviceId } from '@/lib/callTelemetry';
 import {
   DEFAULT_CALL_MINUTES, assignmentToSchedule, bumpAiUsage, bumpCallStat,
-  isAdminIdentity, myIdentity, myStatKey, saveCallReplay, subscribeMyAssignment,
+  isAdminIdentity, myIdentity, myStatKey, registerDevice, saveCallReplay, subscribeMyAssignment,
 } from '@/lib/callAssignment';
 import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
@@ -176,6 +176,8 @@ export default function AiTutorPage() {
   /* 내 AI 전화 배정 — 관리자가 배정하면 바로 화면에 반영된다 */
   useEffect(() => {
     let alive = true;
+    // 이 기기를 관리자 「회원 AI 전화 배정」 목록에 올린다(학생은 열기만 하면 배정 대상이 된다)
+    registerDevice().catch(() => {});
     const unsub = subscribeMyAssignment((found) => {
       if (!alive) return;
       setAssignment(found);
