@@ -10,6 +10,7 @@ import {
   formatEscapeClock, formatEscapeKorean, nextStepToward,
 } from '@/lib/escapeMaze';
 import { buildEscapeDeck, deckSizeFor } from '@/lib/escapeQuiz';
+import { ESCAPE_QUESTION_BANK } from '@/lib/escapeQuestionBank';
 import {
   ESCAPE_MAX_PLAYERS, closeEscapeRoom, createEscapeRoom, finishEscapePlayer, getEscapePid,
   getEscapeRoom, joinEscapeRoom, leaveEscapeRoom, sortEscapePlayers, startEscapeRoom,
@@ -934,7 +935,7 @@ export default function EscapePage() {
           <h1 className="mt-1 text-[21px] font-black tracking-tight sm:text-[26px]">{t('esc.headline')}</h1>
           <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-white/70">{t('esc.desc')}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px] font-semibold text-white/70">
-            <span className="rounded-full bg-white/10 px-2 py-0.5">{t('esc.bankInfo', { n: 180 })}</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5">{t('esc.bankInfo', { n: ESCAPE_QUESTION_BANK.length })}</span>
             <span className="rounded-full bg-white/10 px-2 py-0.5">{t('esc.randomInfo')}</span>
           </div>
         </div>
