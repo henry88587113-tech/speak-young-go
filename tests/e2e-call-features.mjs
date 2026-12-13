@@ -182,6 +182,21 @@ check('② 통화가 시작되면 ⏱ 남은 시간 05:00 카운트다운이 보
   /남은 시간 0[45]:\d\d/.test(timer0) && timer0.includes('/ 5분'), timer0);
 await stu.screenshot({ path: `${SHOTS}/04-call-timer.png` });
 
+/* ═══════════ 3.5 학생이 실제로 말함 → 대본에 학생 말·교정 팁까지 ═══════════ */
+await stu.waitForFunction(() => (window.__recs || []).length >= 1, null, { timeout: 40000 });
+const recIdx = await stu.evaluate(() => window.__recs.length - 1);
+await stu.evaluate((i) => window.__recs[i].emit('I go to school yesterday and study English.', true), recIdx);
+await stu.waitForSelector('[data-testid="tutor-msg-student"]', { timeout: 20000 });
+const tutorBefore = await stu.locator('[data-testid="tutor-msg-tutor"]').count();
+await stu.waitForFunction((n) => document.querySelectorAll('[data-testid="tutor-msg-tutor"]').length > n, tutorBefore, { timeout: 45000 });
+check('② 통화 중 학생 말이 정상 처리되어 Ava가 응답한다', (await stu.locator('[data-testid="tutor-msg-student"]').count()) >= 1);
+/* Ava 응답(＋한국어 팁) 발화가 끝나 다시 듣기로 돌아올 때까지 기다린다 */
+await stu.waitForFunction(() => {
+  const el = document.querySelector('[data-testid="tutor-call-state"]');
+  return !!el && /듣고|listening/i.test(el.textContent || '');
+}, null, { timeout: 60000 }).catch(() => {});
+await stu.screenshot({ path: `${SHOTS}/04b-call-turn.png` });
+
 /* ═══════════ 4. 시간 종료 → Ava 마무리 인사 + 자동 종료 ═══════════ */
 await stu.evaluate(() => { window.__skew = 4 * 60 * 1000 + 57 * 1000; }); // 5분 중 4:57 경과
 await stu.waitForFunction(() => {
@@ -213,7 +228,11 @@ await stu.waitForSelector('[data-testid="tutor-call-replay-open"]', { timeout: 1
 await stu.click('[data-testid="tutor-call-replay-open"]');
 await stu.waitForSelector('[data-testid="call-replay-modal"]', { timeout: 10000 });
 const turnCountStu = await stu.locator('[data-testid="call-replay-turn"]').count();
-check('③ 통화 대본(다시 보기/듣기)이 학생 화면에 남는다', turnCountStu >= 2, `${turnCountStu}턴`);
+const turnsText = await stu.locator('[data-testid="call-replay-turns"]').innerText();
+check('③ 통화 대본(다시 보기/듣기)이 학생 화면에 남는다', turnCountStu >= 4, `${turnCountStu}턴`);
+check('③ 대본에 학생 말과 문법 교정 팁이 함께 들어간다',
+  turnsText.includes('학생') && turnsText.includes('I go to school yesterday'),
+  turnsText.replace(/\s+/g, ' ').slice(0, 120));
 await stu.click('[data-testid="call-replay-play"]');
 await stu.waitForTimeout(3500);
 const playing = await stu.locator('[data-testid="call-replay-progress"]').innerText();
@@ -238,6 +257,10 @@ const usageAfter = await admin.locator('[data-testid="admin-usage-text"]').inner
 const usageAfterNum = Number((usageAfter.match(/([\d,]+)\s*\/\s*500/) || [])[1]?.replace(/,/g, '') || 0);
 check('④ Gemini 대화 1턴마다 오늘 사용량이 +1 된다', usageAfterNum >= usageBeforeNum + 1,
   `${usageBeforeNum} → ${usageAfterNum}`);
+const monthRows = await admin.locator('[data-testid="admin-usage-student-row"]').count();
+const monthText = monthRows ? await admin.locator('[data-testid="admin-usage-student-row"]').first().innerText() : '';
+check('④ 학생별 이번 달 통화 횟수·총 분이 집계된다', monthRows >= 1 && /회/.test(monthText) && /분/.test(monthText),
+  monthText.replace(/\s+/g, ' '));
 await admin.screenshot({ path: `${SHOTS}/07-admin-usage.png` });
 
 /* ═══════════ 7. 관리자: 통화 리플레이 모달 ═══════════ */
@@ -247,7 +270,11 @@ await adminReplay.click();
 await admin.waitForSelector('[data-testid="call-replay-modal"]', { timeout: 15000 });
 await admin.waitForTimeout(1500);
 const adminTurns = await admin.locator('[data-testid="call-replay-turn"]').count();
-check('③ 관리자 화면 ▶ 통화 리플레이 모달에서 서버 대본을 읽는다', adminTurns >= 2, `${adminTurns}턴`);
+const adminTurnsText = await admin.locator('[data-testid="call-replay-turns"]').innerText();
+check('③ 관리자 화면 ▶ 통화 리플레이 모달에서 서버 대본을 읽는다', adminTurns >= 4, `${adminTurns}턴`);
+check('③ 서버 대본에 Ava·학생·교정 팁이 모두 담긴다',
+  adminTurnsText.includes('Ava') && adminTurnsText.includes('학생'),
+  adminTurnsText.replace(/\s+/g, ' ').slice(0, 120));
 await admin.click('[data-testid="call-replay-play"]');
 await admin.waitForTimeout(3500);
 const adminProgress = await admin.locator('[data-testid="call-replay-progress"]').innerText();

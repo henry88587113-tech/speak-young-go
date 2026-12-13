@@ -602,7 +602,10 @@ export default function AiTutorPage() {
     primeSpeech();
     const opening = buildOpening(scenarioRef.current);
     const call = callRef.current;
-    const limitMin = Number(opts?.minutes) || Number(assignmentRef.current?.minutes) || DEFAULT_CALL_MINUTES;
+    const limitOn = source === 'scheduled' || assigned;
+    const limitMin = limitOn
+      ? (Number(opts?.minutes) || Number(assignmentRef.current?.minutes) || DEFAULT_CALL_MINUTES)
+      : 0;
     call.active = true;
     call.token += 1;
     call.silentTurns = 0;
@@ -614,7 +617,7 @@ export default function AiTutorPage() {
     call.studentKey = myStatKey() || `device:${getDeviceId()}`;
     transcriptRef.current = [];
     setCallLimitMin(limitMin);
-    setRemainingSec(limitMin * 60);
+    setRemainingSec(limitOn ? limitMin * 60 : null);
     setTimeUpNotice('');
     setCallAudioUrl((prev) => {
       if (prev) { try { URL.revokeObjectURL(prev); } catch (e) { /* noop */ } }
@@ -624,13 +627,13 @@ export default function AiTutorPage() {
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
     if (call.countdown) clearInterval(call.countdown);
-    call.countdown = setInterval(() => {
+    call.countdown = limitOn ? setInterval(() => {
       const c = callRef.current;
       if (!c.active) return;
       const left = Math.max(0, Math.round((c.limitMin || DEFAULT_CALL_MINUTES) * 60 - (Date.now() - c.startedAt) / 1000));
       setRemainingSec(left);
       if (left <= 0 && !c.timeUpDone) timeUpRef.current?.();
-    }, 500);
+    }, 500) : null;
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
     setCallActive(true);
     setNotice(micSupported ? '' : t('tutor.call.unsupported'));
@@ -675,7 +678,7 @@ export default function AiTutorPage() {
     }
     if (callRecRef.current) window.setTimeout(() => { startCallRecording(); }, 900);
     return true;
-  }, [micSupported, paidAccess, recordTurn, speak, speakTipKo, setCallPhase, startCallRecording, t]);
+  }, [assigned, micSupported, paidAccess, recordTurn, speak, speakTipKo, setCallPhase, startCallRecording, t]);
   startCallRef.current = startCall;
 
   /* ── 예약 전화 받기 → 자동 통화 시작 (#/ai-tutor?autostart_call=1&scenario=…) ── */
@@ -751,6 +754,11 @@ export default function AiTutorPage() {
     if (geminiRef.current.connected && geminiRef.current.api_key && trialLeft > 0) {
       // 오늘 AI 사용량 게이지용 카운터 — 실패해도 대화는 계속된다(await 하지 않는다)
       bumpAiUsage({ turns: 1 }).catch(() => {});
+      bumpCallStat({
+        studentKey: callRef.current.studentKey || myStatKey(),
+        studentName: identity.name,
+        turns: 1,
+      }).catch(() => {});
       const g = await requestGeminiTutor({
         apiKey: geminiRef.current.api_key,
         model: geminiRef.current.model || GEMINI_MODEL,
@@ -830,7 +838,7 @@ export default function AiTutorPage() {
     } else if (soundRef.current) {
       speak(reply.english, tutorMsgId);
     }
-  }, [busy, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
+  }, [busy, identity.name, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
   sendRef.current = send;
 
   function correctionTipFallback(correction) {
