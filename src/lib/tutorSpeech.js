@@ -17,6 +17,20 @@ import {
   speakVoiceApi, stopVoiceAudio, unlockAudioPlayback, estimateVoiceMs,
 } from './voiceTts';
 
+/*
+ * AI 발화 중 표시(speechActive)
+ *  · speakTutor 가 발화를 시작하면 true, 실제로 끝나거나 취소되면 false.
+ *  · createRecognizer 는 이 값이 true 인 동안 들어온 onresult 를 '절대' 처리하지 않는다.
+ *    → 스피커로 나간 Ava 목소리를 마이크가 다시 주워 스스로 대답하는 자문자답 루프의 1차 차단.
+ *  · 취소된 옛 발화가 새 발화의 표시를 꺼 버리지 않도록 세대 번호(speechGen)로 구분한다.
+ */
+let speechActive = false;
+let speechGen = 0;
+
+export function isSpeechActive() {
+  return speechActive;
+}
+
 export function ttsSupported() {
   return typeof window !== 'undefined' && !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function';
 }
@@ -81,21 +95,35 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
   const durationMs = estimateSpeechMs(value);
   let finished = false;
   let raf = 0;
+  let hardTimer = 0;
   let utterance = null;
+  /* 입 모양 타임라인(가상)과 실제 브라우저 음성, 둘 다 끝나야 '발화 종료'로 본다.
+     예상 시간이 짧게 잡혀 실제 음성이 더 길게 나가는 동안 마이크가 켜지면
+     스피커 소리를 자기 말로 듣는 자문자답이 생기기 때문이다. */
+  let virtualDone = false;
+  let realDone = !ttsSupported();
 
   const finish = () => {
     if (finished) return;
     finished = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    if (hardTimer) clearTimeout(hardTimer);
+    hardTimer = 0;
     onEnergy?.(0);
     onEnd?.();
+  };
+  const maybeFinish = () => {
+    if (virtualDone && realDone) finish();
   };
 
   if (!value) {
     onEnd?.();
     return { cancel: () => {}, durationMs: 0 };
   }
+
+  // 실제 음성이 끝나지 않는 브라우저 버그 대비 안전장치(예상 시간의 2.2배 + 1.5초)
+  hardTimer = setTimeout(finish, durationMs * 2.2 + 1500);
 
   // 가상 발화 타임라인 — 실제 음성 유무와 무관하게 입이 움직인다.
   const startedAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -105,7 +133,8 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
     const pulse = Math.abs(Math.sin(t * 9.4)) * 0.62 + Math.abs(Math.sin(t * 21.7)) * 0.28;
     onEnergy?.(Math.min(1, 0.18 + pulse));
     if (t * 1000 >= durationMs) {
-      finish();
+      virtualDone = true;
+      maybeFinish();
       return;
     }
     raf = requestAnimationFrame(tick);
@@ -123,17 +152,19 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
       if (voice) utterance.voice = voice;
       utterance.onend = () => {
         // 음성 장치가 없는 환경(헤드리스·무음)에서는 onend 가 즉시 불린다.
-        // 그때 멈추면 입이 거의 움직이지 않으므로, 예상 발화 시간의 절반 전에 끝나면 무시하고
-        // 가상 타임라인이 끝날 때까지 립싱크를 유지한다.
-        const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
-        if (elapsed >= durationMs * 0.5) finish();
+        // 그래도 가상 타임라인이 끝날 때까지는 발화 중으로 두어 입 모양이 유지된다.
+        realDone = true;
+        maybeFinish();
       };
       utterance.onerror = () => {
         /* 음성 재생 실패 → 가상 타임라인으로 입 모양은 계속 동작 */
+        realDone = true;
+        maybeFinish();
       };
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       /* 음성 실패 → 가상 타임라인만 사용 */
+      realDone = true;
     }
   }
 
@@ -144,6 +175,8 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
       finished = true;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      if (hardTimer) clearTimeout(hardTimer);
+      hardTimer = 0;
       try {
         if (utterance && ttsSupported()) window.speechSynthesis.cancel();
       } catch (e) {
@@ -177,9 +210,21 @@ export function speakTutor({
 
   onStart?.();
 
+  // 이 발화가 '지금 나가는 목소리'임을 표시 — 인식기는 이 동안 결과를 버린다
+  const myGen = ++speechGen;
+  speechActive = true;
+
   let cancelled = false;
+  let finished = false;
   let engine = 'api';
   let active = null;
+
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (myGen === speechGen) speechActive = false;
+    onEnd?.();
+  };
 
   const useBrowser = (remaining) => {
     if (cancelled) return;
@@ -191,7 +236,7 @@ export function speakTutor({
       rate,
       onEnergy,
       onEnd: () => {
-        if (!cancelled) onEnd?.();
+        if (!cancelled) finish();
       },
     });
   };
@@ -203,7 +248,7 @@ export function speakTutor({
     rate: lang.startsWith('ko') ? '-4%' : '-6%',
     onEnergy,
     onEnd: () => {
-      if (!cancelled) onEnd?.();
+      if (!cancelled) finish();
     },
     onError: (err, info) => {
       if (cancelled) return;
@@ -222,6 +267,7 @@ export function speakTutor({
     get engine() { return engine; },
     cancel: () => {
       cancelled = true;
+      if (myGen === speechGen) speechActive = false;
       try { apiHandle.cancel(); } catch (e) { /* noop */ }
       try { active?.cancel?.(); } catch (e) { /* noop */ }
     },
@@ -234,6 +280,9 @@ export function speakKorean(opts) {
 }
 
 export function stopTutorSpeech() {
+  // 진행 중인 발화 표시를 즉시 내린다(다음 speakTutor 가 새 세대로 다시 올린다)
+  speechGen += 1;
+  speechActive = false;
   stopVoiceAudio();
   if (ttsSupported()) {
     try {
@@ -251,8 +300,9 @@ export function stopTutorSpeech() {
  * @param {()=>void} [opts.onEnd]
  * @param {(message:string, code:string)=>void} [opts.onError]
  * @param {boolean} [opts.continuous=false] 통화 모드에서 true 로 두면 문장이 끝나도 계속 듣는다
+ * @param {()=>boolean} [opts.isBlocked] 이 함수가 true 를 돌려주면 결과를 버린다(에코·발화 중 가드)
  */
-export function createRecognizer({ onResult, onEnd, onError, continuous = false }) {
+export function createRecognizer({ onResult, onEnd, onError, continuous = false, isBlocked }) {
   if (!recognitionSupported()) return null;
   const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rec = new Ctor();
@@ -262,6 +312,9 @@ export function createRecognizer({ onResult, onEnd, onError, continuous = false 
   rec.maxAlternatives = 1;
 
   rec.onresult = (event) => {
+    // AI 가 말하는 중이면 어떤 결과도 처리하지 않는다 — 스피커 소리를 자기 말로 듣지 않게
+    if (speechActive) return;
+    if (typeof isBlocked === 'function' && isBlocked()) return;
     let text = '';
     let isFinal = false;
     for (let i = event.resultIndex; i < event.results.length; i += 1) {

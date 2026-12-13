@@ -14,6 +14,7 @@ import {
   TUTOR_SCENARIOS, correctEnglish, buildTutorTurn, buildOpening, getScenario,
 } from '@/lib/aiTutor';
 import { SCENARIO_IDS, buildPhoneGreeting } from '@/lib/scheduledCall';
+import { isLikelyEcho, rememberAiSpeech } from '@/lib/echoGuard';
 import { logCallEvent } from '@/lib/callTelemetry';
 import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
@@ -87,8 +88,13 @@ export default function AiTutorPage() {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const turnRef = useRef(0);
+  /* 자문자답(에코 루프) 차단용 — AI 발화 중에는 어떤 인식 결과도 처리하지 않는다 */
+  const isAiSpeakingRef = useRef(false);
+  const busyRef = useRef(false);
+  const aiSpeechRef = useRef([]); // 직전 1~2턴 AI 발화(문장 유사도 비교용)
+  const resumeListeningSoonRef = useRef(null);
   const soundRef = useRef(soundOn);
-  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, source: null, startedAt: 0, scenario: 'intro' });
+  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, echoDrop: false, source: null, startedAt: 0, scenario: 'intro' });
   const callStateRef = useRef('idle');
   const callTipRef = useRef(callTip);
   const sendRef = useRef(null);
@@ -136,6 +142,14 @@ export default function AiTutorPage() {
     setCallState(phase);
   }, []);
 
+  /* 발화 중 표시(state + ref) — ref 는 인식 결과 차단에 즉시 쓰인다 */
+  const setAiSpeaking = useCallback((value) => {
+    isAiSpeakingRef.current = !!value;
+    setSpeaking(!!value);
+  }, []);
+
+  useEffect(() => { busyRef.current = !!busy; }, [busy]);
+
   const scrollBottom = useCallback(() => {
     requestAnimationFrame(() => {
       if (bottomRef.current) bottomRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -148,14 +162,16 @@ export default function AiTutorPage() {
     if (speechRef.current) speechRef.current.cancel();
     stopTutorSpeech();
     energyRef.current = 0;
-    setSpeaking(false);
+    setAiSpeaking(false);
     setPlayingId(null);
-  }, []);
+  }, [setAiSpeaking]);
 
   /* AI 가 말하는 동안에는 마이크 인식을 멈춘다 — 아바타 목소리를 자기 말로 인식하지 않게 */
   const pauseMicForSpeech = useCallback(() => {
     const call = callRef.current;
     if (call.pauseTimer) { clearTimeout(call.pauseTimer); call.pauseTimer = null; }
+    // 발화 중에 '다시 듣기' 타이머(9초 무음·에코 재청취)가 마이크를 켜지 않도록 함께 지운다
+    if (call.timer) { clearTimeout(call.timer); call.timer = null; }
     if (call.rec) {
       try { call.rec.abort(); } catch (e) { /* noop */ }
       call.rec = null;
@@ -170,37 +186,39 @@ export default function AiTutorPage() {
   const speak = useCallback((text, messageId, onDone) => {
     if (speechRef.current) speechRef.current.cancel();
     pauseMicForSpeech();
-    setSpeaking(true);
+    aiSpeechRef.current = rememberAiSpeech(aiSpeechRef.current, text);
+    setAiSpeaking(true);
     setPlayingId(messageId || null);
     speechRef.current = speakTutor({
       text,
       onEnergy: (energy) => { energyRef.current = energy; },
-      onStart: () => setSpeaking(true),
+      onStart: () => setAiSpeaking(true),
       onEngine: (engine) => setVoiceEngine(engine),
       onEnd: () => {
         energyRef.current = 0;
-        setSpeaking(false);
+        setAiSpeaking(false);
         setPlayingId(null);
         if (onDone) onDone();
       },
     });
-  }, [pauseMicForSpeech]);
+  }, [pauseMicForSpeech, setAiSpeaking]);
 
   const speakTipKo = useCallback((text, onDone) => {
     if (speechRef.current) speechRef.current.cancel();
     pauseMicForSpeech();
-    setSpeaking(true);
+    aiSpeechRef.current = rememberAiSpeech(aiSpeechRef.current, text);
+    setAiSpeaking(true);
     speechRef.current = speakKorean({
       text,
       onEnergy: (energy) => { energyRef.current = energy; },
       onEngine: (engine) => setVoiceEngine(engine),
       onEnd: () => {
         energyRef.current = 0;
-        setSpeaking(false);
+        setAiSpeaking(false);
         if (onDone) onDone();
       },
     });
-  }, [pauseMicForSpeech]);
+  }, [pauseMicForSpeech, setAiSpeaking]);
 
   /* ── 통화 종료 ── */
   const endCall = useCallback(() => {
@@ -225,6 +243,7 @@ export default function AiTutorPage() {
     callStateRef.current = 'idle';
     setCallState('idle');
     setCallHeard('');
+    aiSpeechRef.current = []; // 다음 통화가 지난 통화의 문장과 비교되지 않게
     // 예약 전화로 시작한 통화는 관리자 현황에 완료로 남긴다
     if (wasScheduled && durationMs > 500) {
       logCallEvent('completed', {
@@ -274,6 +293,12 @@ export default function AiTutorPage() {
   const beginListening = useCallback(() => {
     const call = callRef.current;
     if (!call.active) return;
+    // AI 가 아직 말하거나 답을 만드는 중이면 마이크를 켜지 않는다.
+    // (스피커로 나온 Ava 목소리를 자기 말로 듣는 자문자답 차단 — 끝난 뒤에 다시 예약한다)
+    if (isAiSpeakingRef.current || busyRef.current) {
+      resumeListeningSoonRef.current?.();
+      return;
+    }
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
     if (!recognitionSupported()) {
       setCallPhase('paused');
@@ -285,22 +310,41 @@ export default function AiTutorPage() {
     setCallHeard('');
     const rec = createRecognizer({
       continuous: false,
+      // 라이브러리 차원의 2중 차단 — 발화 중·답변 작성 중이면 인식기가 결과를 버린다
+      isBlocked: () => isAiSpeakingRef.current || busyRef.current,
       onResult: (text, isFinal) => {
         if (!callRef.current.active || callRef.current.token !== token) return;
-        setCallHeard(text);
-        if (isFinal && text) {
+        // ① AI 가 말하는 중에는 onresult 를 절대 처리하지 않는다
+        if (isAiSpeakingRef.current || busyRef.current) return;
+        const heard = String(text || '').trim();
+        if (!heard) return;
+        // ② 스피커 잔향(자문자답) — 방금 AI 가 한 말과 겹치는 문장은 사용자 발화로 보지 않는다
+        if (isLikelyEcho(heard, aiSpeechRef.current)) {
+          if (typeof console !== 'undefined') console.info('[tutor][echo] 스피커 잔향 무시:', heard.slice(0, 60));
+          if (isFinal) {
+            const c = callRef.current;
+            c.echoDrop = true; // onEnd 가 '무음'으로 세지 않게
+            if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
+            setCallHeard('');
+            resumeListeningSoonRef.current?.(400);
+          }
+          return;
+        }
+        setCallHeard(heard);
+        if (isFinal) {
           const c = callRef.current;
           c.silentTurns = 0;
           if (c.timer) { clearTimeout(c.timer); c.timer = null; }
           setCallPhase('thinking');
           if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
-          sendRef.current?.(text, { fromCall: true });
+          sendRef.current?.(heard, { fromCall: true });
         }
       },
       onEnd: () => {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
         if (callStateRef.current !== 'listening') return;
+        if (c.echoDrop) { c.echoDrop = false; return; } // 에코로 버린 경우 — 재청취는 따로 예약돼 있다
         if (c.timer) { clearTimeout(c.timer); c.timer = null; }
         // 말이 끝난 뒤 결과가 없으면 한 번 더 듣는다. 두 번 비면 잠시 멈춘다.
         c.silentTurns += 1;
@@ -344,8 +388,8 @@ export default function AiTutorPage() {
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
 
-  /* AI 발화가 끝난 뒤 200ms 쉬었다가 다시 듣기 시작 — 오디오 잔향으로 자기 목소리를 인식하지 않게 */
-  const resumeListeningSoon = useCallback((delay = 200) => {
+  /* AI 발화가 끝난 뒤 650ms 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
+  const resumeListeningSoon = useCallback((delay = 650) => {
     const call = callRef.current;
     if (!call.active) return;
     const token = call.token;
@@ -356,7 +400,6 @@ export default function AiTutorPage() {
       beginListeningRef.current?.();
     }, delay);
   }, []);
-  const resumeListeningSoonRef = useRef(null);
   resumeListeningSoonRef.current = resumeListeningSoon;
 
   const startCall = useCallback((opts = {}) => {
@@ -376,6 +419,7 @@ export default function AiTutorPage() {
     call.source = source;
     call.startedAt = Date.now();
     call.scenario = scenarioRef.current;
+    aiSpeechRef.current = [];
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
@@ -397,7 +441,12 @@ export default function AiTutorPage() {
     };
 
     if (greeting) {
-      // 예약 전화 — Ava 가 먼저 "전화 왔어요" 인사를 건네고 주제 대화로 이어진다
+      // 예약 전화 — 인사와 시나리오 첫 문장을 '한 번의 발화'로 읽고,
+      // 그 발화가 완전히 끝난 뒤에만 마이크를 켠다(이중 인사·발화 중 마이크 겹침 방지)
+      // buildPhoneGreeting 이 이미 인사+첫 문장을 합쳐 주므로, 또 붙이지 않는다.
+      const firstLine = (!opening.english || greeting.includes(opening.english))
+        ? greeting
+        : `${greeting} ${opening.english}`;
       setMessages((prev) => [...prev, {
         id: `t-greet-${Date.now()}`,
         role: 'tutor',
@@ -406,9 +455,9 @@ export default function AiTutorPage() {
         chips: [],
         phone: true,
       }]);
-      speak(greeting, null, () => {
+      speak(firstLine, null, () => {
         if (!callRef.current.active) return;
-        setTimeout(speakOpening, 240);
+        resumeListeningSoonRef.current?.();
       });
     } else {
       speakOpening();
@@ -431,7 +480,8 @@ export default function AiTutorPage() {
     if (autostartRef.current.timer) clearTimeout(autostartRef.current.timer);
     autostartRef.current.timer = setTimeout(() => {
       const started = startCallRef.current?.({
-        greeting: buildPhoneGreeting(getScenario(id).en_title),
+        // 인사 + 그 시나리오의 첫 문장을 합쳐 한 번의 발화로 — 예전의 이중 인사 제거
+        greeting: buildPhoneGreeting(getScenario(id).en_title, getScenario(id).opener),
         source: 'scheduled',
       });
       if (started !== false) {
@@ -459,6 +509,7 @@ export default function AiTutorPage() {
     setInput('');
     setNotice('');
     setBusy(true);
+    busyRef.current = true; // 답을 만드는 동안에는 마이크를 켜지 않는다(타이머 경합 방지)
     stopAllAudio();
     primeSpeech(); // 사용자 제스처(전송·엔터·말풍선·마이크) 안에서 오디오 잠금 해제
 
@@ -537,6 +588,7 @@ export default function AiTutorPage() {
       corrections: s.corrections + (correction.hasIssues ? 1 : 0),
     }));
     setBusy(false);
+    busyRef.current = false;
 
     const finishTurn = () => {
       if (fromCall && callRef.current.active) resumeListeningSoonRef.current?.();
@@ -575,12 +627,22 @@ export default function AiTutorPage() {
     primeSpeech();
     const rec = createRecognizer({
       continuous: false,
+      isBlocked: () => isAiSpeakingRef.current,
       onResult: (text, isFinal) => {
-        setInput(text);
-        if (isFinal && text) {
+        // AI 가 말하는 중이면 처리하지 않는다(스피커 목소리를 자기 말로 인식 방지)
+        if (isAiSpeakingRef.current) return;
+        const heard = String(text || '').trim();
+        if (!heard) return;
+        // 방금 AI 가 한 말이 그대로 돌아온 스피커 잔향은 버린다
+        if (isLikelyEcho(heard, aiSpeechRef.current)) {
+          if (typeof console !== 'undefined') console.info('[tutor][echo] 스피커 잔향 무시(마이크):', heard.slice(0, 60));
+          return;
+        }
+        setInput(heard);
+        if (isFinal) {
           if (recogRef.current) { try { recogRef.current.abort(); } catch (e) { /* noop */ } recogRef.current = null; }
           setListening(false);
-          sendRef.current?.(text);
+          sendRef.current?.(heard);
         }
       },
       onEnd: () => setListening(false),

@@ -367,8 +367,13 @@ export function stopVibrate() {
   }
 }
 
-/** 영어 전화 인사 — 예약 전화를 받으면 Ava가 먼저 건네는 말 */
-export function buildPhoneGreeting(topicEn) {
+/** 영어 전화 인사 — 예약 전화를 받으면 Ava가 먼저 건네는 말.
+ *  openerEn(그 시나리오의 첫 문장)을 넘기면 인사와 첫 문장을 '한 번의 발화'로 합친다.
+ *  (예전에는 인사 → 240ms 쉼 → 시나리오 첫 인사가 따로 두 번 나가 이중 인사처럼 들렸다) */
+export function buildPhoneGreeting(topicEn, openerEn) {
   const topic = String(topicEn || 'English conversation').trim();
-  return `Hi! It's Ava calling for your scheduled English practice — ${topic}. Can you hear me? Let's begin!`;
+  const head = `Hi! It's Ava calling for your scheduled English practice — ${topic}.`;
+  const opener = String(openerEn || '').trim();
+  if (!opener) return `${head} Can you hear me? Let's begin!`;
+  return `${head} ${opener}`;
 }
