@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import TeamBattleAdmin from "@/components/admin/TeamBattleAdmin";
 import PromoVideoAdmin from "@/components/admin/PromoVideoAdmin";
 import AdminOverview, { maskEmail } from "@/components/admin/AdminOverview";
+import ScheduledCallAdmin from "@/components/admin/ScheduledCallAdmin";
 import ListenRepeatAnalytics from "@/components/admin/listen-repeat/ListenRepeatAnalytics";
 import WebzineListeningAnalytics from "@/components/admin/webzine-listening/WebzineListeningAnalytics";
 import NotificationSender from "@/components/admin/NotificationSender";
@@ -23,7 +24,7 @@ import {
   Users, UserCheck, Gamepad2, BookOpen, Shield,
   ChevronRight, Star, AlertCircle, BarChart2,
   GraduationCap, CheckCircle2, XCircle, Clock, Heart,
-  ChevronDown, ChevronUp, Eye, Phone, Bell,
+  ChevronDown, ChevronUp, Eye, Phone, PhoneIncoming, Bell,
   TrendingUp, Trophy, Target, Video,
   RefreshCw, LayoutDashboard, Activity, FileText, Brain, Headphones, ClipboardList, BookOpenCheck
 } from "lucide-react";
@@ -559,6 +560,7 @@ export default function AdminDashboard() {
         {/* 왼쪽 메뉴 — 상단 정렬, 길면 패널 내 스크롤 */}
         <TabsList className="flex flex-row lg:flex-col h-auto w-full gap-1 bg-white border border-border rounded-2xl p-2 overflow-x-auto lg:overflow-visible lg:overflow-y-auto lg:w-56 lg:flex-shrink-0 lg:self-start lg:justify-start lg:items-stretch lg:max-h-[calc(100vh-220px)]">
           <TabsTrigger value="overview"     className="gap-2 justify-start w-full whitespace-nowrap"><LayoutDashboard className="w-4 h-4"/> 전체 현황</TabsTrigger>
+          <TabsTrigger value="sched-calls"   className="gap-2 justify-start w-full whitespace-nowrap"><PhoneIncoming    className="w-4 h-4"/> 예약 전화 현황</TabsTrigger>
           <TabsTrigger value="webzines"     className="gap-2 justify-start w-full whitespace-nowrap"><BookOpen        className="w-4 h-4"/> 웹교재 관리</TabsTrigger>
           <TabsTrigger value="promovideo"   className="gap-2 justify-start w-full whitespace-nowrap"><Video           className="w-4 h-4"/> 홍보영상 관리</TabsTrigger>
           <TabsTrigger value="game-content" className="gap-2 justify-start w-full whitespace-nowrap"><BookOpen        className="w-4 h-4"/> 게임 교재 관리</TabsTrigger>
@@ -589,6 +591,11 @@ export default function AdminDashboard() {
         {/* ── 전체 현황 ── */}
         <TabsContent value="overview">
           <AdminOverview profiles={profiles} learningResults={learningResults} todayStr={todayStr} />
+        </TabsContent>
+
+        {/* ── 예약 전화 실시간 현황 ── */}
+        <TabsContent value="sched-calls">
+          <ScheduledCallAdmin />
         </TabsContent>
 
         {/* ── 승인 관리 ── */}

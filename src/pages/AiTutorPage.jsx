@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Mic, MicOff, Square, Send, Volume2, VolumeX, RotateCcw, Sparkles,
   Phone, PhoneOff, Loader2, Wand2, AlertCircle, MessageSquare, Gamepad2, ChevronRight,
@@ -9,9 +9,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
 import TutorAvatarStage from '@/components/tutor/TutorAvatarStage';
+import ScheduledCallCard from '@/components/tutor/ScheduledCallCard';
 import {
   TUTOR_SCENARIOS, correctEnglish, buildTutorTurn, buildOpening, getScenario,
 } from '@/lib/aiTutor';
+import { SCENARIO_IDS, buildPhoneGreeting } from '@/lib/scheduledCall';
+import { logCallEvent } from '@/lib/callTelemetry';
 import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
   createRecognizer, ttsSupported,
@@ -21,7 +24,7 @@ import {
   testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
 } from '@/lib/geminiTutor';
 import {
-  GUEST_TRIAL_LIMIT, getTrialUsed, addTrialTurn, resetTrial, onTrialChange,
+  GUEST_TRIAL_LIMIT, getTrialUsed, addTrialTurn, onTrialChange,
 } from '@/lib/tutorTrial';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -50,6 +53,8 @@ function writeBool(key, value) {
 
 export default function AiTutorPage() {
   const { t, isKo } = useI18n();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [scenarioId, setScenarioId] = useState('intro');
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -83,7 +88,7 @@ export default function AiTutorPage() {
   const inputRef = useRef(null);
   const turnRef = useRef(0);
   const soundRef = useRef(soundOn);
-  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0 });
+  const callRef = useRef({ active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, source: null, startedAt: 0, scenario: 'intro' });
   const callStateRef = useRef('idle');
   const callTipRef = useRef(callTip);
   const sendRef = useRef(null);
@@ -92,6 +97,8 @@ export default function AiTutorPage() {
   const scenarioRef = useRef(scenarioId);
   const historyRef = useRef([]);
   const geminiRef = useRef(gemini);
+  const startCallRef = useRef(null);
+  const autostartRef = useRef({ key: '', timer: null });
 
   const micSupported = useMemo(() => recognitionSupported(), []);
   /* 폴백(브라우저 내장 음성) 가능 여부 — 실제 재생은 성우 음성 우선 */
@@ -198,8 +205,13 @@ export default function AiTutorPage() {
   /* ── 통화 종료 ── */
   const endCall = useCallback(() => {
     const call = callRef.current;
+    const wasScheduled = call.active && call.source === 'scheduled';
+    const durationMs = call.active && call.startedAt ? Date.now() - call.startedAt : 0;
+    const callScenario = call.scenario || scenarioRef.current;
     call.active = false;
     call.token += 1;
+    call.source = null;
+    call.startedAt = 0;
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
     if (call.pauseTimer) { clearTimeout(call.pauseTimer); call.pauseTimer = null; }
@@ -213,6 +225,14 @@ export default function AiTutorPage() {
     callStateRef.current = 'idle';
     setCallState('idle');
     setCallHeard('');
+    // 예약 전화로 시작한 통화는 관리자 현황에 완료로 남긴다
+    if (wasScheduled && durationMs > 500) {
+      logCallEvent('completed', {
+        scenario: callScenario,
+        durationMs,
+        detail: `duration ${Math.round(durationMs / 1000)}s`,
+      });
+    }
   }, [stopAllAudio]);
   endCallRef.current = endCall;
 
@@ -339,11 +359,13 @@ export default function AiTutorPage() {
   const resumeListeningSoonRef = useRef(null);
   resumeListeningSoonRef.current = resumeListeningSoon;
 
-  const startCall = useCallback(() => {
+  const startCall = useCallback((opts = {}) => {
+    const greeting = typeof opts?.greeting === 'string' ? opts.greeting.trim() : '';
+    const source = opts?.source === 'scheduled' ? 'scheduled' : 'manual';
     if (getTrialUsed() >= GUEST_TRIAL_LIMIT) {
       // 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
       setPaywallOpen(true);
-      return;
+      return false;
     }
     primeSpeech();
     const opening = buildOpening(scenarioRef.current);
@@ -351,6 +373,9 @@ export default function AiTutorPage() {
     call.active = true;
     call.token += 1;
     call.silentTurns = 0;
+    call.source = source;
+    call.startedAt = Date.now();
+    call.scenario = scenarioRef.current;
     if (call.timer) clearTimeout(call.timer);
     call.timer = null;
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
@@ -358,15 +383,59 @@ export default function AiTutorPage() {
     setNotice(micSupported ? '' : t('tutor.call.unsupported'));
     setCallHeard('');
     setCallPhase('speaking');
-    speak(opening.english, null, () => {
+
+    const speakOpening = () => {
       if (!callRef.current.active) return;
-      if (callTipRef.current && opening.korean) {
-        speakTipKo(opening.korean, () => resumeListeningSoonRef.current?.());
-      } else {
-        resumeListeningSoonRef.current?.();
-      }
-    });
+      speak(opening.english, null, () => {
+        if (!callRef.current.active) return;
+        if (callTipRef.current && opening.korean) {
+          speakTipKo(opening.korean, () => resumeListeningSoonRef.current?.());
+        } else {
+          resumeListeningSoonRef.current?.();
+        }
+      });
+    };
+
+    if (greeting) {
+      // 예약 전화 — Ava 가 먼저 "전화 왔어요" 인사를 건네고 주제 대화로 이어진다
+      speak(greeting, null, () => {
+        if (!callRef.current.active) return;
+        setTimeout(speakOpening, 240);
+      });
+    } else {
+      speakOpening();
+    }
+    return true;
   }, [micSupported, speak, speakTipKo, setCallPhase, t]);
+  startCallRef.current = startCall;
+
+  /* ── 예약 전화 받기 → 자동 통화 시작 (#/ai-tutor?autostart_call=1&scenario=…) ── */
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('autostart_call') !== '1') return;
+    const key = location.search;
+    if (autostartRef.current.key === key) return;
+    autostartRef.current.key = key;
+    const requested = params.get('scenario');
+    const id = SCENARIO_IDS.includes(requested) ? requested : 'intro';
+    const isTest = params.get('test') === '1';
+    resetScenario(id);
+    if (autostartRef.current.timer) clearTimeout(autostartRef.current.timer);
+    autostartRef.current.timer = setTimeout(() => {
+      const started = startCallRef.current?.({
+        greeting: buildPhoneGreeting(getScenario(id).en_title),
+        source: 'scheduled',
+      });
+      if (started !== false) {
+        logCallEvent('answered', { scenario: id, test: isTest, detail: 'scheduled call answered' });
+      }
+      navigate('/ai-tutor', { replace: true });
+    }, 320);
+  }, [location.search, navigate, resetScenario]);
+
+  useEffect(() => () => {
+    if (autostartRef.current.timer) clearTimeout(autostartRef.current.timer);
+  }, []);
 
   /* ── 한 턴 보내기 (텍스트 · 음성 공용) ── */
   const send = useCallback(async (raw, opts = {}) => {
@@ -669,7 +738,7 @@ export default function AiTutorPage() {
                 <>
                 <button
                   type="button"
-                  onClick={startCall}
+                  onClick={() => startCall()}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-secondary to-emerald-500 px-3 py-3 text-[13px] font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99]"
                   data-testid="tutor-call-start"
                 >
@@ -764,6 +833,9 @@ export default function AiTutorPage() {
               ))}
             </div>
           </div>
+
+          {/* 예약 전화 — 시간을 정하면 Ava 가 먼저 전화한다 (0원 구조) */}
+          <ScheduledCallCard />
 
           {/* 엔진 상태 — 사실대로 표시 */}
           <div className="rounded-2xl border border-border bg-muted/40 p-3" data-testid="tutor-engine-status">

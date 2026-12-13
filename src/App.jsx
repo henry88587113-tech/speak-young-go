@@ -10,6 +10,7 @@ import { useEffect, useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import RoleGuard from './components/RoleGuard';
 import StandaloneDock from './components/system/StandaloneDock';
+import ScheduledCallWatcher from './components/tutor/ScheduledCallWatcher';
 
 import AppLayout from './components/layout/AppLayout';
 import Landing from './pages/Landing';
@@ -209,6 +210,8 @@ function App() {
         <QueryClientProvider client={queryClientInstance}>
           <Router>
             <AuthenticatedApp />
+            {/* 예약 전화 — 앱 어느 화면을 보고 있어도 예약 시각에 전화 수신 화면을 띄운다 */}
+            <ScheduledCallWatcher />
             <StandaloneDock />
           </Router>
           <Toaster />
