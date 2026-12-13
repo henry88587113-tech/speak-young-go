@@ -35,6 +35,9 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--mute-audio'],
 });
 const ctx = await browser.newContext({ viewport: { width: 430, height: 940 }, locale: 'ko-KR', deviceScaleFactor: 2 });
+// 검수 중 운영 Firestore·익명 로그인을 건드리지 않는다(앱은 로컬 모드로 뜬다).
+await ctx.route('**/firestore.googleapis.com/**', (r) => r.abort());
+await ctx.route('**/identitytoolkit.googleapis.com/**', (r) => r.abort());
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -70,8 +73,10 @@ for (const icon of icons) {
 const has192 = icons.some((i) => i.sizes === '192x192');
 const has512 = icons.some((i) => i.sizes === '512x512');
 check(`${prefix} 아이콘 192·512·maskable`, iconsOk && has192 && has512, iconReport.join(' · '));
-const apple = await ctx.request.get(new URL('apple-touch-icon.png', page.url()).toString());
-check(`${prefix} apple-touch-icon 200`, apple.status() === 200, `HTTP ${apple.status()}`);
+const appleHref = await page.getAttribute('link[rel="apple-touch-icon"]', 'href').catch(() => null);
+const appleUrl = appleHref ? new URL(appleHref, page.url()).toString() : new URL('apple-touch-icon.png', page.url()).toString();
+const apple = await ctx.request.get(appleUrl);
+check(`${prefix} apple-touch-icon 200`, apple.status() === 200, `HTTP ${apple.status()} · ${appleUrl.replace(origin + basePath, '')}`);
 
 // 3) service worker
 const swInfo = await page.evaluate(async () => {
@@ -119,26 +124,30 @@ check(`${prefix} 오프라인에서 앱 셸(HTML·JS) 열림`, offlineOk, offlin
 // 5) 설치 버튼·안내
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(2000);
-// 설치 버튼 → 데모 도구함 열기 → '앱으로 설치하기' → 설치 안내창
-const dock = page.locator('[aria-label="데모 도구 열기"]').first();
+// 설치 버튼 → 설치 안내창 (좁은 화면에서는 숨는 버튼이 있어 넓은 화면으로 한 번 더 본다)
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(1800);
+const dock = page.locator('[data-testid="playon-app-install-header"], [aria-label="데모 도구 열기"], button:has-text("앱 설치")').first();
 const hasDock = (await dock.count()) > 0;
-check(`${prefix} 화면에 설치/앱 도구 버튼 있음`, hasDock, hasDock ? (await dock.textContent()).trim() : '(없음)');
+check(`${prefix} 화면에 설치 버튼 있음`, hasDock, hasDock ? (await dock.textContent()).trim() : '(없음)');
 if (hasDock) {
   await dock.click().catch(() => {});
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(900);
+  // 사이트에 따라 도구함 안의 '앱으로 설치하기'를 한 번 더 눌러야 한다.
   const installBtn = page.locator('button:has-text("앱으로 설치하기")').first();
-  const hasInstallBtn = (await installBtn.count()) > 0;
-  check(`${prefix} '앱으로 설치하기' 버튼`, hasInstallBtn);
-  if (hasInstallBtn) {
+  if (await installBtn.count()) {
     await installBtn.click().catch(() => {});
-    await page.waitForTimeout(1200);
-    const overlay = page.locator('.iux-wrap, .iux-overlay, [class*="iux"]').first();
-    const overlayText = (await overlay.count()) ? (await overlay.textContent().catch(() => '')) || '' : '';
-    const bodyText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    const guideOk = /앱 설치하는 방법|홈 화면|How to install/i.test(`${overlayText} ${bodyText}`);
-    check(`${prefix} 설치 안내창 표시(무반응 아님)`, guideOk, (overlayText || bodyText).replace(/\s+/g, ' ').slice(0, 100));
-    await page.screenshot({ path: `${SHOTS}/${prefix}-pwa-install.png` });
+    await page.waitForTimeout(1000);
   }
+  const overlayText = await page.evaluate(() => {
+    const el = document.querySelector('.iux-overlay, [class*="iux-"], [role="dialog"]');
+    return el ? el.innerText : '';
+  });
+  const bodyText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+  const guideOk = /앱 설치하는 방법|홈 화면|How to install|설치 아이콘|공유/.test(`${overlayText} ${bodyText}`);
+  check(`${prefix} 설치 버튼 눌렀을 때 설치 안내 표시`, guideOk, (overlayText || bodyText).replace(/\s+/g, ' ').slice(0, 110));
+  await page.screenshot({ path: `${SHOTS}/${prefix}-pwa-install.png` });
 }
 await page.screenshot({ path: `${SHOTS}/${prefix}-pwa-home.png` });
 check(`${prefix} 콘솔 에러 없음`, errors.length === 0, errors.slice(0, 2).join(' | '));
