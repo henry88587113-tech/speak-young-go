@@ -65,7 +65,7 @@ export default function StudyBanner() {
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
-              to="/study#apply"
+              to="/study"
               className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/5 px-5 py-3.5 text-[13.5px] font-bold text-white hover:bg-white/10 transition-colors"
             >
               <PhoneCall className="h-4 w-4" />

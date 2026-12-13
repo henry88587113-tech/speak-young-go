@@ -10,7 +10,7 @@ import {
 import {
   Gamepad2, Video, Bot, PhoneCall, Repeat, CheckCircle2, ArrowRight,
   BookOpen, Mic, Sparkles, Clock, ShieldCheck, PlayCircle, Users,
-  GraduationCap, Star, ChevronRight, Phone, MessageCircle, Loader2,
+  GraduationCap, Star, ChevronRight, MessageCircle, Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
@@ -211,7 +211,7 @@ const FAQ = [
   },
   {
     q: "초등학생도 들을 수 있나요?",
-    a: "가능합니다. 초등 저학년은 게임 비중을 높인 커리큘럼으로 진행하고, 학부모님께 학습 리포트를 보내 드립니다. 상담 때아이 나이를 알려 주세요.",
+    a: "가능합니다. 초등 저학년은 게임 비중을 높인 커리큘럼으로 진행하고, 학부모님께 학습 리포트를 보내 드립니다. 상담 때 아이 나이를 알려 주세요.",
   },
   {
     q: "결제와 수강 기간은 어떻게 되나요?",
@@ -227,9 +227,7 @@ const FAQ = [
   },
 ];
 
-const PHONE_DISPLAY = "02-0000-0000";
-
-function PriceCard({ item, type }) {
+function PriceCard({ item, type, onApply }) {
   return (
     <div
       className={`relative rounded-3xl border bg-white p-6 flex flex-col transition-all hover:shadow-xl ${
@@ -272,8 +270,9 @@ function PriceCard({ item, type }) {
         </ul>
       )}
 
-      <a
-        href="#apply"
+      <button
+        type="button"
+        onClick={onApply}
         className={`mt-5 inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-3 text-sm font-black transition-colors ${
           item.featured
             ? "bg-secondary text-white hover:bg-secondary/90"
@@ -281,7 +280,7 @@ function PriceCard({ item, type }) {
         }`}
       >
         이 과정으로 상담받기 <ArrowRight className="h-4 w-4" />
-      </a>
+      </button>
     </div>
   );
 }
@@ -576,7 +575,9 @@ export default function StudyPage() {
             <span className="text-[12px] font-bold text-muted-foreground">1:1 전용 · 60분 / 90분</span>
           </div>
           <div className="grid md:grid-cols-2 gap-5">
-            {PERSONAL.map((p) => <PriceCard key={p.name} item={p} type="personal" />)}
+            {PERSONAL.map((p) => (
+              <PriceCard key={p.name} item={p} type="personal" onApply={() => { setForm((f) => ({ ...f, program: `${p.name === "PERSONAL 60" ? "1:1 PERSONAL 60 (월 199,000원)" : "1:1 PERSONAL 90 (월 299,000원)"}` })); scrollTo(applyRef); }} />
+            ))}
           </div>
         </div>
 
@@ -587,7 +588,9 @@ export default function StudyPage() {
             <span className="text-[12px] font-bold text-muted-foreground">90분 수업 · 소수정예</span>
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
-            {GROUP.map((g) => <PriceCard key={g.name} item={g} type="group" />)}
+            {GROUP.map((g) => (
+              <PriceCard key={g.name} item={g} type="group" onApply={() => { setForm((f) => ({ ...f, program: `GROUP SPEAKING ${g.name} (월 ${g.price}원)` })); scrollTo(applyRef); }} />
+            ))}
           </div>
 
           <div className="mt-5 rounded-3xl border border-accent/25 bg-accent/5 p-5 sm:p-6">
@@ -652,11 +655,13 @@ export default function StudyPage() {
             </div>
 
             <div className="mt-5 rounded-2xl bg-primary text-white p-5">
-              <div className="text-[11.5px] font-bold text-white/60">전화 문의</div>
-              <a href={`tel:${PHONE_DISPLAY.replace(/[^0-9]/g, "")}`} className="mt-1 flex items-center gap-2 text-2xl font-black tracking-tight">
-                <Phone className="h-5 w-5 text-secondary" /> {PHONE_DISPLAY}
-              </a>
-              <div className="mt-1 text-[11.5px] font-semibold text-white/60">평일 10:00 ~ 19:00 · 문자 남겨 주셔도 됩니다</div>
+              <div className="text-[11.5px] font-bold text-white/60">전화 상담 가능 시간</div>
+              <div className="mt-1 flex items-center gap-2 text-xl font-black tracking-tight">
+                <Clock className="h-5 w-5 text-secondary" /> 평일 10:00 ~ 19:00
+              </div>
+              <div className="mt-1 text-[11.5px] font-semibold text-white/60">
+                아래 신청서를 남겨 주시면 고르신 시간에 맞춰 담당 선생님이 전화드립니다.
+              </div>
             </div>
           </div>
 
