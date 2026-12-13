@@ -37,7 +37,9 @@ export default function ScheduledCallCard({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const assigned = !!assignment?.enabled;
-  const locked = !adminMode && !assigned;
+  /* 기존에 켜 둔 예약은 끌 수 있어야 한다(잠금은 '새 예약'에만 적용) */
+  const legacyOn = !adminMode && !assigned && schedule.enabled;
+  const locked = !adminMode && !assigned && !legacyOn;
   const assignedMinutes = assignment?.minutes || callMinutes;
 
   /* 배정받은 시간이 바뀌면 초안도 맞춘다 */
@@ -146,7 +148,7 @@ export default function ScheduledCallCard({
       setMsg('관리자 배정 시간은 선생님이 정해요. 시간만 바꿀 수 있어요.');
       return;
     }
-    if (!adminMode) {
+    if (on && !adminMode) {
       setMsg('관리자 승인 후 이용 가능합니다.');
       return;
     }
@@ -254,6 +256,12 @@ export default function ScheduledCallCard({
                 })
                 : t('sched.cardOff')}
           </p>
+          {legacyOn && (
+            <p className="mt-1 flex items-start gap-1 rounded-lg bg-amber-50 px-2 py-1.5 text-[10.5px] font-semibold leading-relaxed text-amber-800" data-testid="sched-legacy-on">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+              기존 예약이 켜져 있어요. 새 예약은 관리자 배정 후 이용할 수 있어요.
+            </p>
+          )}
           {assigned && (
             <p className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] font-bold text-secondary" data-testid="sched-assigned">
               <ShieldCheck className="h-3 w-3" /> 관리자 배정 · {periodText(assignment.period)} · {minutesToLabel(assignedMinutes)} 통화
