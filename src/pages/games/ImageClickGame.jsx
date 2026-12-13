@@ -51,9 +51,9 @@ async function loadQuestions(userId, userLevel, category, grade) {
       7:"advanced", 8:"advanced", 9:"advanced", 10:"advanced",
     };
     const dbLevel = levelMap[userLevel] || "beginner";
-    const query   = { game_type:"image-click", level:dbLevel, is_active:true };
-    if (category === "school" && grade) query.grade = grade;
-    else query.category = category || "english";
+    const query = category === "school" && grade
+      ? { game_type: "image-click", grade, is_active: true }
+      : { game_type: "image-click", level: dbLevel, is_active: true, category: category || "english" };
 
     const dbContents = await base44.entities.GameContent.filter(query);
 

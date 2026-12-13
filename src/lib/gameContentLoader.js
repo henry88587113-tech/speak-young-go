@@ -35,12 +35,11 @@ export function dbLevelToGameLevel(dbLevel) {
 export async function loadGameContent({ gameType, userLevel, category, grade, minCount = 10 }) {
   try {
     const dbLevel = levelToDbLevel(userLevel);
-    const query = { game_type: gameType, level: dbLevel, is_active: true };
-    if (category === "school" && grade) {
-      query.grade = grade;
-    } else {
-      query.category = category || "english";
-    }
+    // 학교교재게임은 '학년'이 기준이다. 학습자 레벨(초급/중급/고급)로 다시 걸러 버리면
+    // 같은 학년 교재를 올려도 레벨이 다른 학생에게는 한 문제도 안 나온다.
+    const query = category === "school" && grade
+      ? { game_type: gameType, grade, is_active: true }
+      : { game_type: gameType, level: dbLevel, is_active: true, category: category || "english" };
 
     const contents = await base44.entities.GameContent.filter(query);
     if (contents.length > 0) {

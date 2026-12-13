@@ -56,13 +56,9 @@ function toSteps(rec) {
 async function loadSets({ userLevel, category, grade }) {
   try {
     const dbLevel = levelToDbLevel(userLevel);
-    const query = { game_type: "pattern-expansion", level: dbLevel, is_active: true };
-    if (category === "school" && grade) {
-      query.category = "school";
-      query.grade = grade;
-    } else {
-      query.category = "english";
-    }
+    const query = category === "school" && grade
+      ? { game_type: "pattern-expansion", category: "school", grade, is_active: true }
+      : { game_type: "pattern-expansion", level: dbLevel, category: "english", is_active: true };
     const dbData = await base44.entities.GameContent.filter(query);
     if (dbData.length >= 3) {
       return shuffleArray(dbData).map(rec => ({

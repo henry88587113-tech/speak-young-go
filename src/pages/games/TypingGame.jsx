@@ -81,9 +81,10 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
       7: "advanced", 8: "advanced", 9: "advanced", 10: "advanced",
     };
     const dbLevel = levelMap[userLevel] || "beginner";
-    const query = { game_type: "typing", level: dbLevel, is_active: true };
-    if (category === "school" && grade) query.grade = grade;
-    else query.category = category || "english";
+    // 학교교재는 학년으로만 고른다(학습자 레벨로 걸러 버리면 업로드 교재가 안 나온다).
+    const query = category === "school" && grade
+      ? { game_type: "typing", grade, is_active: true }
+      : { game_type: "typing", level: dbLevel, is_active: true, category: category || "english" };
     const dbContents = await base44.entities.GameContent.filter(query);
     if (dbContents.length > 0) {
       const recentResults = await base44.entities.LearningResult.filter({ user_id: userId, game_type: "typing" }, "-played_at", 50);

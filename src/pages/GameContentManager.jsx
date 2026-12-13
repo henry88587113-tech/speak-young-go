@@ -652,6 +652,7 @@ export default function GameContentManager() {
                 <b>학교교재게임은 학년까지 맞아야 학습자 화면에 나옵니다.</b><br />
                 지금 저장 위치는 <b>{SCHOOL_GRADES.find(g => g.id === effectiveGrade)?.label}</b> 입니다.
                 다른 학년에 올리려면 목록 위의 학년 선택을 먼저 바꿔 주세요.
+                학교교재는 <b>학년</b>으로 출제되므로, 위의 초급·중급·고급 선택과 상관없이 그 학년 학생 모두에게 나옵니다.
               </div>
             )}
 
