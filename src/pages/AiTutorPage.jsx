@@ -611,8 +611,10 @@ export default function AiTutorPage() {
   const startCall = useCallback((opts = {}) => {
     const greeting = typeof opts?.greeting === 'string' ? opts.greeting.trim() : '';
     const source = opts?.source === 'scheduled' ? 'scheduled' : 'manual';
-    if (!paidAccess && getTrialUsed() >= GUEST_TRIAL_LIMIT) {
-      // 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
+    // 예약 전화, 테스트 통화, 배정된 통화는 5회 텍스트 체험 제한에 막히지 않고 정상 시작된다
+    const isCallAllowed = source === 'scheduled' || !!opts?.greeting || assigned || paidAccess;
+    if (!isCallAllowed && getTrialUsed() >= GUEST_TRIAL_LIMIT) {
+      // 일반 웹 텍스트 무료 체험 소진 — 통화 버튼은 잠그고 유료 전환 안내를 띄운다
       setPaywallOpen(true);
       return false;
     }
@@ -789,7 +791,9 @@ export default function AiTutorPage() {
     let reply = null;
     let usedEngine = 'local';
     const trialLeft = paidAccess ? GUEST_TRIAL_LIMIT : GUEST_TRIAL_LIMIT - getTrialUsed();
-    const engine = trialLeft > 0 ? await ensureGeminiEngine() : null;
+    // 전화 통화 중(fromCall)이거나 배정/관리자거나 무료체험이 남아있으면 100% 무조건 Gemini 호출!
+    const allowGemini = fromCall || paidAccess || trialLeft > 0;
+    const engine = allowGemini ? await ensureGeminiEngine() : null;
     if (engine?.connected && engine.api_key) {
       // 오늘 AI 사용량 게이지용 카운터 — 실패해도 대화는 계속된다(await 하지 않는다)
       bumpAiUsage({ turns: 1 }).catch(() => {});
@@ -830,13 +834,16 @@ export default function AiTutorPage() {
     setLastEngine(usedEngine);
     historyRef.current = [...historyRef.current, { role: 'student', text }, { role: 'tutor', text: reply.english }].slice(-12);
 
-    const usedNow = paidAccess ? trialUsed : addTrialTurn();
-    if (!paidAccess) setTrialUsed(usedNow);
-    if (!paidAccess && usedNow >= GUEST_TRIAL_LIMIT) {
-      // 마지막 무료 턴 — 이 답변까지만 보여 주고 대화를 잠근다
-      setEngineNotice('');
-      if (fromCall) endCallRef.current?.();
-      setPaywallOpen(true);
+    // 전화 통화 중(fromCall)에는 5턴 제한으로 통화를 강제 종료하지 않는다!
+    // 통화는 오직 5분 타이머(시간 종료)나 수동 대화 종료로만 끝난다.
+    if (!fromCall) {
+      const usedNow = paidAccess ? trialUsed : addTrialTurn();
+      if (!paidAccess) setTrialUsed(usedNow);
+      if (!paidAccess && usedNow >= GUEST_TRIAL_LIMIT) {
+        // 마지막 무료 턴 — 이 답변까지만 보여 주고 대화를 잠근다
+        setEngineNotice('');
+        setPaywallOpen(true);
+      }
     }
 
     const tutorMsgId = `t-${Date.now()}`;
