@@ -58,6 +58,7 @@ import AiTutorPage from './pages/AiTutorPage';
 import EscapePage from './pages/EscapePage';
 import CurriculumPage from './pages/CurriculumPage';
 import ZoomGuidePage from './pages/ZoomGuidePage';
+import StudyPage from './pages/StudyPage';
 import CompanyIntroPage from './pages/CompanyIntroPage';
 import WebzineLibraryPage from './pages/WebzineLibraryPage';
 import AdminWebzinePage from './pages/AdminWebzinePage';
@@ -72,7 +73,7 @@ import WebzineListeningPlayer from './pages/WebzineListeningPlayer';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
 
-const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy'];
+const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy', '/study'];
 
 const RoleSelectGuard = ({ user }) => {
   const navigate = useNavigate();
@@ -183,6 +184,7 @@ const AuthenticatedApp = () => {
         <Route path="/escape" element={<EscapePage />} />
         <Route path="/curriculum" element={<CurriculumPage />} />
         <Route path="/zoom-guide" element={<ZoomGuidePage />} />
+        <Route path="/study" element={<StudyPage />} />
         <Route path="/company" element={<CompanyIntroPage />} />
         <Route path="/webzine" element={<WebzineLibraryPage />} />
         <Route path="/younggo-tv" element={<YoungGoTVPage />} />

@@ -14,6 +14,7 @@ import RecordRankingSection from "../components/landing/RecordRankingSection";
 import PromoVideoSection from "../components/landing/PromoVideoSection";
 import TrustSection from "../components/landing/TrustSection";
 import CTASection from "../components/landing/CTASection";
+import StudyBanner from "../components/landing/StudyBanner";
 
 export default function Landing() {
   const { user } = useOutletContext();
@@ -27,6 +28,7 @@ export default function Landing() {
       <CurriculumSection />
       <TextbookListeningSection />
       <LiveClassSection />
+      <StudyBanner />
       <SuccessStorySection />
       <LevelsSection />
       <RecordRankingSection />

@@ -26,6 +26,7 @@ const MENU_GROUPS = [
   {
     labelKey: "nav.learning",
     items: [
+      { labelKey: "nav.personalLesson", path: "/study" },
       { labelKey: "nav.englishLearning", path: "/dashboard" },
       { labelKey: "nav.gameLearning", path: "/games" },
       { labelKey: "nav.aiTutor", path: "/ai-tutor" },
@@ -250,6 +251,16 @@ export default function Navbar({ user }) {
           {/* 오른쪽 */}
           <div className="flex items-center gap-1 ml-auto shrink-0">
 
+            {/* 개인레슨 신청 — 상담 신청 페이지로 바로 */}
+            <Link
+              to="/study"
+              title={t("nav.personalLesson")}
+              className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors whitespace-nowrap"
+            >
+              <GraduationCap className="w-4 h-4 shrink-0 text-secondary" />
+              {t("nav.personalLesson")}
+            </Link>
+
             {/* 앱 다운로드 — 상단에서 바로 보이는 설치 버튼 */}
             <button
               onClick={installApp}
@@ -392,6 +403,15 @@ export default function Navbar({ user }) {
       {/* 모바일 메뉴 */}
       <div className={`lg:hidden border-t border-border bg-white transition-all duration-300 ease-in-out overflow-hidden ${mobileOpen ? "max-h-[80vh] overflow-y-auto opacity-100" : "max-h-0 opacity-0"}`}>
         <div className="px-4 py-3 space-y-1.5">
+          {/* 모바일 개인레슨 신청 */}
+          <Link
+            to="/study"
+            onClick={() => { setMobileOpen(false); setOpenMobileGroup(null); }}
+            className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-primary text-white text-[15px] font-bold"
+          >
+            <GraduationCap className="w-4 h-4 text-secondary" /> {t("nav.personalLesson")}
+          </Link>
+
           {/* 모바일 앱 다운로드 */}
           <button
             onClick={() => { setMobileOpen(false); installApp(); }}

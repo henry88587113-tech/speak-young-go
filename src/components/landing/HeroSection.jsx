@@ -1,7 +1,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { ArrowRight, Gamepad2, BookOpen, Video, Sparkles, Smartphone } from "lucide-react";
+import { ArrowRight, Gamepad2, BookOpen, Video, Sparkles, Smartphone, GraduationCap } from "lucide-react";
 import { motion } from "framer-motion";
 import HeroLearningPreview from "./HeroLearningPreview";
 import { useI18n } from "@/lib/i18n";
@@ -113,6 +113,19 @@ export default function HeroSection({ user }) {
                 <Smartphone className="w-5 h-5" />
                 {t("hero.ctaInstall")}
               </button>
+            </div>
+
+            {/* 개인레슨 신청 — 대표 상담 CTA */}
+            <div className="mt-4 flex flex-wrap items-center justify-center lg:justify-start gap-2">
+              <Link
+                to="/study"
+                className="inline-flex items-center gap-2 rounded-2xl bg-white/10 border border-secondary/40 backdrop-blur-sm px-4 py-2.5 text-sm font-bold text-white hover:bg-secondary/20 transition-colors"
+              >
+                <GraduationCap className="w-4 h-4 text-secondary" />
+                {t("nav.personalLesson")}
+                <ArrowRight className="w-4 h-4 text-secondary" />
+              </Link>
+              <span className="text-[11.5px] font-semibold text-white/55">1:1 · 그룹 스피킹 · 전화상담</span>
             </div>
 
             {/* 외국인 수업 안내 링크 */}
