@@ -33,6 +33,16 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, locale: 'ko-KR' });
 const page = await ctx.newPage();
+// 캔버스 깜박임 계측 — canvas.width 에 값이 다시 대입되면 캔버스가 지워진다.
+await page.addInitScript(() => {
+  window.__canvasResets = 0;
+  const desc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) { window.__canvasResets += 1; desc.set.call(this, v); },
+  });
+});
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => {
@@ -51,6 +61,10 @@ await page.waitForTimeout(200);
 await page.click('[data-testid="escape-start"]');
 await page.waitForSelector('[data-testid="escape-play"]', { timeout: 20000 });
 await page.waitForTimeout(1500);
+await page.evaluate(() => { window.__canvasResets = 0; });
+await page.waitForTimeout(4000);
+const canvasResets = await page.evaluate(() => window.__canvasResets);
+check(`미로 캔버스 재초기화 없음`, canvasResets <= 2, `4초 동안 ${canvasResets}회`);
 
 const types = await page.evaluate(() => window.younggoEscape.deckTypes());
 console.log('   문 구성:', JSON.stringify(types));
@@ -59,6 +73,7 @@ check('일반 문에 타이핑 존재', types.some((t) => t === 'typing'));
 check('일반 문에 문장 나열 존재', types.some((t) => t === 'order'));
 
 const seen = new Set();
+let nfcTested = false;
 let guard = 0;
 let answered = 0;
 const progress = [];
@@ -71,6 +86,18 @@ async function answerOpenQuiz() {
   if (!quiz) return null;
   seen.add(quiz.type);
   if (quiz.type === 'typing') {
+    const nfd = String(quiz.answer).normalize('NFD');
+    if (!nfcTested && nfd !== quiz.answer) {
+      nfcTested = true;
+      await page.fill('[data-testid="escape-quiz-typing-input"]', nfd);
+      await page.click('[data-testid="escape-quiz-submit"]');
+      await page.waitForTimeout(500);
+      const res = (await page.textContent('[data-testid="escape-quiz-result"]').catch(() => '')).replace(/\s+/g, ' ').trim();
+      check('자모 분리(NFD) 입력도 정답', /정답|Correct/.test(res), res.slice(0, 60));
+      await page.screenshot({ path: `${SHOTS}/live-nfd-${COURSE}.png` });
+      answered += 1;
+      return quiz;
+    }
     await page.fill('[data-testid="escape-quiz-typing-input"]', quiz.answer);
     await page.click('[data-testid="escape-quiz-submit"]');
   } else if (quiz.type === 'order') {

@@ -117,6 +117,10 @@ export default function EscapePage() {
 
   const deckLevel = roomLevel || level;
   const totalDoors = roomLevel?.doorTotal ?? 0;
+  // 미로 미리보기 — 예전에는 화면을 그릴 때마다 buildEscapeLevel() 로 새 미로 객체를 만들어
+  // 타이머(150ms)가 화면을 다시 그릴 때마다 캔버스가 새 미로로 판단하고 width 를 다시 잡았다(깜박임 원인).
+  // 같은 레벨이면 같은 객체를 계속 쓰도록 메모한다.
+  const previewLevel = useMemo(() => buildEscapeLevel(level, 1), [level]);
 
   useEffect(() => { screenRef.current = screen; }, [screen]);
   useEffect(() => { roomRef.current = room; }, [room]);
@@ -199,6 +203,14 @@ export default function EscapePage() {
     beginPlay(levelObj, questions, Date.now());
   };
 
+  /* 방 코드를 주소에 남긴다 — 새로고침해도 같은 방으로 다시 들어와 방장 자리·참가자 신원을 잃지 않는다. */
+  const syncRoomUrl = useCallback((code) => {
+    try {
+      const next = code ? `#/escape?room=${normalizeEscapeCode(code)}` : '#/escape';
+      if (window.location.hash !== next) window.history.replaceState(null, '', next);
+    } catch (e) { /* 주소를 못 바꿔도 게임은 그대로 된다 */ }
+  }, []);
+
   const createRoom = async () => {
     if (!realtime) {
       setNotice(t('esc.err.realtime'));
@@ -224,6 +236,7 @@ export default function EscapePage() {
       setRoom(created);
       roomRef.current = created;
       setScreen('lobby');
+      syncRoomUrl(created.code);
     } catch (e) {
       setNotice(isAuthError(e) ? t('esc.err.auth') : (e?.message || t('esc.err.create')));
     }
@@ -260,11 +273,20 @@ export default function EscapePage() {
       setRoom(fresh);
       roomRef.current = fresh;
       setScreen('lobby');
+      syncRoomUrl(fresh.code);
     } catch (e) {
       setNotice(isAuthError(e) ? t('esc.err.auth') : t('esc.err.join'));
     }
     setBusy(false);
   };
+
+  /* 초대 링크(#/escape?room=CODE)나 새로고침으로 들어오면 방 코드를 다시 누르지 않아도 바로 입장한다. */
+  const autoJoinRef = useRef(false);
+  useEffect(() => {
+    if (!initialCode || initialCode.length !== 6 || realtime !== true || autoJoinRef.current) return;
+    autoJoinRef.current = true;
+    joinRoom();
+  }, [initialCode, realtime]);
 
   const startRoom = async () => {
     if (!room?.code) return;
@@ -290,6 +312,7 @@ export default function EscapePage() {
     setScreen('setup');
     setNotice('');
     setShowRank(false);
+    syncRoomUrl('');
   };
 
   /* ───────────── 방 상태 폴링 ───────────── */
@@ -324,7 +347,6 @@ export default function EscapePage() {
     tick();
     const tm = setInterval(tick, gap);
     return () => { stop = true; clearInterval(tm); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.code, screen]);
 
   useEffect(() => { roomLevelRef.current = roomLevel; }, [roomLevel]);
@@ -744,7 +766,7 @@ export default function EscapePage() {
     const myRank = players.findIndex((p) => p.pid === myPid) + 1;
     const cd = Math.max(0, Math.ceil(countdownLeft / 1000));
     // 탈출구 안내 — 남은 칸수와 방향 화살표. 문을 다 열면 더 뚜렷하게 보여 준다.
-    const guideLevel = roomLevel || buildEscapeLevel(level, 1);
+    const guideLevel = roomLevel || previewLevel;
     const exitPath = shortestPath(guideLevel.cells, guideLevel.cols, guideLevel.rows, pos, guideLevel.exit) || [];
     const exitDist = Math.max(0, exitPath.length - 1);
     const exitDeg = Math.atan2(guideLevel.exit.y - pos.y, guideLevel.exit.x - pos.x) * (180 / Math.PI);
@@ -804,7 +826,7 @@ export default function EscapePage() {
 
             <div ref={canvasWrapRef} className="relative flex justify-center">
               <EscapeMazeCanvas
-                level={roomLevel || buildEscapeLevel(level, 1)}
+                level={roomLevel || previewLevel}
                 pos={pos}
                 openedDoors={openIds}
                 cooldownUntil={cooldowns}
