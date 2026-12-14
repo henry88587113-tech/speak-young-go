@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, PhoneCall, Gamepad2, Bot, Video } from "lucide-react";
+import { ArrowRight, PhoneCall, Gamepad2, Bot, Video, FileText } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -40,7 +40,7 @@ export default function StudyBanner() {
             </h2>
             <p className="mt-2 text-[13px] sm:text-sm font-medium text-white/70 max-w-xl leading-relaxed">
               {t("study.badge")} — 1:1 PERSONAL과 GROUP SPEAKING, 수업 안내와 요금제를 한 페이지에서 확인하고
-              편한 시간에 전화상담을 신청하세요.
+              원하는 과정을 골라 바로 수업을 신청하세요.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-1.5">
@@ -61,15 +61,15 @@ export default function StudyBanner() {
               to="/study"
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-secondary px-5 py-3.5 text-[14.5px] font-black text-white shadow-lg shadow-secondary/25 hover:bg-secondary/90 transition-colors"
             >
-              수업 안내 · 상담 신청
+              수업 안내 보기
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               to="/study"
               className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/5 px-5 py-3.5 text-[13.5px] font-bold text-white hover:bg-white/10 transition-colors"
             >
-              <PhoneCall className="h-4 w-4" />
-              전화상담 신청
+              <FileText className="h-4 w-4" />
+              수업 신청하기
             </Link>
           </div>
         </div>
