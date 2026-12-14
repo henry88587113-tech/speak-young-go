@@ -7,7 +7,11 @@
  */
 import { getDb } from './localDb.js';
 
-const SESSION_KEY = 'younggo_demo_role_v2';
+// v3 — 저장 키를 올려, 예전 버전이 브라우저에 자동 저장해 둔 데모 역할도 함께 초기화한다.
+// (첫 방문자는 반드시 로그아웃(비로그인) 상태로 시작한다.)
+const SESSION_KEY = 'younggo_demo_role_v3';
+/** 예전 버전 키 — 값이 남아 있어도 읽지 않고 지운다 */
+const LEGACY_SESSION_KEYS = ['younggo_demo_role_v2', 'younggo_demo_role_v1'];
 /** 실제 회원(이메일 가입) 세션 — 이 브라우저에만 저장한다 */
 const REAL_SESSION_KEY = 'younggo_session_user_v1';
 /** 실제 로그아웃 상태 — 어떤 데모 역할도 선택되지 않은 상태 */
@@ -77,21 +81,28 @@ function emit() {
 
 export function getDemoRoleKey() {
   try {
-    const stored = localStorage.getItem(SESSION_KEY);
-    if (DEMO_ROLES.some((r) => r.key === stored)) return stored;
-    if (stored === LOGGED_OUT) return null;
+    for (const legacy of LEGACY_SESSION_KEYS) localStorage.removeItem(legacy);
   } catch (e) {
     /* noop */
   }
-  return 'learner';
+  try {
+    const stored = localStorage.getItem(SESSION_KEY);
+    if (DEMO_ROLES.some((r) => r.key === stored)) return stored;
+  } catch (e) {
+    /* noop */
+  }
+  // 저장된 값이 없으면 로그아웃(비로그인) 상태 — 예전처럼 '학생'으로 자동 로그인하지 않는다.
+  return null;
 }
 
-/** 로그아웃 상태인지 (역할 미선택) */
+/** 로그아웃 상태인지 — 실제 로그인도 없고, 데모 역할도 선택되지 않은 상태 */
 export function isLoggedOut() {
   try {
-    return localStorage.getItem(SESSION_KEY) === LOGGED_OUT;
+    if (localStorage.getItem(REAL_SESSION_KEY)) return false;
+    const stored = localStorage.getItem(SESSION_KEY);
+    return !DEMO_ROLES.some((r) => r.key === stored);
   } catch (e) {
-    return false;
+    return true;
   }
 }
 

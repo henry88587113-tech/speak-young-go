@@ -102,6 +102,14 @@ export default function StandaloneDock() {
                   );
                 })}
               </div>
+              {roleKey && (
+                <button
+                  onClick={() => { base44.auth.logout(); }}
+                  className="mt-1.5 w-full px-3 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:bg-muted/60"
+                >
+                  로그아웃 (비로그인 상태로 보기)
+                </button>
+              )}
             </div>
 
             <div className="pt-2 border-t border-border">
