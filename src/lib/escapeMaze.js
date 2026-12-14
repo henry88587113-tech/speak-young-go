@@ -186,7 +186,9 @@ export function buildEscapeLevel(courseId, seed) {
 
   // ── 반드시 길이 뚫려 있는지 BFS 로 검증하고, 막힌 곳이 있으면 즉시 뚫는다.
   //    (시작점 → 모든 문 → 탈출구 도달 가능 보장 — '벽에 막혀 못 깨는 판' 원천 차단)
-  const reach = repairEscapeReachability(result);
+  const before = verifyEscapeReachability(result);
+  const reach = before.ok ? before : repairEscapeReachability(result);
+  result.repaired = !before.ok; // 만들자마자 막힌 칸이 있어 길을 뚫었는지(검수·통계용)
   result.reachability = reach;
   if (!reach.ok && typeof console !== 'undefined') {
     console.warn('[escapeMaze] 도달성 검증 실패 — 길을 뚫었지만 여전히 막힌 칸이 있습니다:', reach);

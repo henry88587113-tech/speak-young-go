@@ -165,6 +165,9 @@ while (guard < 400) {
         check('오답 뒤 5초 잠금 안내', /초|잠겼|locked/.test(notice), notice.slice(0, 40));
       }
       await page.waitForTimeout(5200);
+      const leftover = (await page.textContent('[data-testid="escape-notice"]').catch(() => '')).trim();
+      check('잠금 안내가 5초 뒤 사라짐', !/잠겼|locked/i.test(leftover), leftover.slice(0, 40));
+      await page.screenshot({ path: `${SHOTS}/live-after-lock-${COURSE}.png` });
       continue;
     }
     const q = await answerOpenQuiz();

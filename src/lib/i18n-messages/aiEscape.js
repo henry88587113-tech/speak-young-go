@@ -176,6 +176,7 @@ export default {
   'esc.people': ['{n}명', '{n} players', '{n}人', '{n}人', '{n} jugadores', '{n} người'],
   'esc.startSolo': ['혼자 시작하기', 'Start solo', 'ひとりで始める', '单人开始', 'Empezar solo', 'Bắt đầu một mình'],
   'esc.startRoom': ['방 만들고 시작', 'Create room and start', '部屋を作って開始', '创建房间并开始', 'Crear sala y empezar', 'Tạo phòng và bắt đầu'],
+  'esc.startNow': ['시작하기', 'Start now', '開始する', '开始', 'Empezar', 'Bắt đầu'],
   'esc.joinTitle': ['친구 방 코드로 입장', 'Join with a room code', '友達のコードで入室', '用房号加入', 'Unirse con un código', 'Vào bằng mã phòng'],
   'esc.codePh': ['6자리 코드', '6-letter code', '6文字コード', '6位房号', 'Código de 6 letras', 'Mã 6 ký tự'],
   'esc.join': ['입장', 'Join', '入室', '加入', 'Unirse', 'Vào'],

@@ -204,9 +204,11 @@ export default function EscapeMazeCanvas({
           ctx.fillText('♛', 0, -r * 0.92);
         }
 
-        // 오답 후 재도전 대기(5초) 남은 시간
-        const cd = st.cooldownUntil?.[d.id] || 0;
-        if (!open && cd > now) {
+        // 오답 후 재도전 대기(5초) 남은 시간 — 정수 초만, 한 곳에만 표시한다.
+        // (예전에는 rAF 시간(now)과 Date.now() 타임스탬프를 빼서 1.7e12 같은 긴 숫자가 미로 위에 겹쳐 찍혔다)
+        const cd = Number(st.cooldownUntil?.[d.id]) || 0;
+        const cdLeftMs = cd - Date.now();
+        if (!open && cdLeftMs > 0) {
           ctx.fillStyle = 'rgba(8,15,28,0.82)';
           ctx.beginPath();
           ctx.roundRect(-r * 1.05, -r * 1.05, r * 2.1, r * 2.1, cell * 0.16);
@@ -215,7 +217,7 @@ export default function EscapeMazeCanvas({
           ctx.font = `800 ${Math.round(cell * 0.46)}px system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(Math.ceil((cd - now) / 1000)), 0, 0);
+          ctx.fillText(String(Math.max(1, Math.ceil(cdLeftMs / 1000))), 0, 0);
         }
         ctx.restore();
       }
