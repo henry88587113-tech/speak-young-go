@@ -10,17 +10,17 @@ import { shortestPath } from '@/lib/escapeMaze';
  * · 폰에서는 칸이 작아지지 않도록 아바타 주변을 확대해 따라가는 카메라를 쓴다.
  */
 export default function EscapeMazeCanvas({
-  level, pos, openedDoors, cooldownUntil, frozen, size = 340, wrongFlash = 0, noFog = false,
+  level, pos, openedDoors, cooldownUntil, frozen, size = 340, wrongFlash = 0, noFog = false, allDoorsOpen = false,
 }) {
   const canvasRef = useRef(null);
   const viewRef = useRef({ x: pos.x, y: pos.y });
   const visitedRef = useRef(new Set());
-  const stateRef = useRef({ pos, openedDoors, cooldownUntil, frozen, wrongFlash });
+  const stateRef = useRef({ pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen });
   const guideRef = useRef([]);
 
   useEffect(() => {
-    stateRef.current = { pos, openedDoors, cooldownUntil, frozen, wrongFlash };
-  }, [pos, openedDoors, cooldownUntil, frozen, wrongFlash]);
+    stateRef.current = { pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen };
+  }, [pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen]);
 
   // 탈출구까지 가는 다음 칸들(빛나는 발자국) — 벽에 막혀 헤매지 않게 길을 보여 준다.
   // 잠긴 문은 문제를 풀면 열리므로 길로 본다(문에 닿으면 문제가 열린다).
@@ -203,6 +203,15 @@ export default function EscapeMazeCanvas({
 
       // 탈출구 문
       ctx.save();
+      // 문을 다 연 뒤에는 탈출구가 더 또렷하게 보이도록 바깥으로 퍼지는 초록 파문을 한 번 더 그린다
+      if (st.allDoorsOpen) {
+        const ringR = cell * (0.55 + ((now / 900) % 1) * 0.7);
+        ctx.beginPath();
+        ctx.arc(ex, ey, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(52,211,153,${Math.max(0, 0.5 - ((now / 900) % 1) * 0.5)})`;
+        ctx.lineWidth = Math.max(2, cell * 0.09);
+        ctx.stroke();
+      }
       ctx.fillStyle = 'rgba(0,199,138,0.22)';
       ctx.strokeStyle = 'rgba(52,211,153,0.9)';
       ctx.lineWidth = Math.max(1.4, cell * 0.07);
@@ -375,6 +384,43 @@ export default function EscapeMazeCanvas({
         fog.addColorStop(1, 'rgba(4,7,18,0.7)');
         ctx.fillStyle = fog;
         ctx.fillRect(0, 0, size, size);
+      }
+
+      // 문을 다 연 뒤에는 손전등 시야 밖이어도 탈출구 방향 화살표를 항상 띄운다
+      if (st.allDoorsOpen) {
+        const exitCx = px(level.exit.x) + cell / 2;
+        const exitCy = py(level.exit.y) + cell / 2;
+        const onScreen = exitCx > cell * 0.7 && exitCx < size - cell * 0.7 && exitCy > cell * 0.7 && exitCy < size - cell * 0.7;
+        const cxp = Math.max(cell * 0.7, Math.min(size - cell * 0.7, exitCx));
+        const cyp = Math.max(cell * 0.7, Math.min(size - cell * 0.7, exitCy));
+        const ang = Math.atan2(exitCy - ay, exitCx - ax);
+        if (!onScreen) {
+          ctx.save();
+          ctx.translate(cxp, cyp);
+          ctx.rotate(ang);
+          ctx.fillStyle = 'rgba(52,211,153,0.95)';
+          ctx.shadowColor = 'rgba(52,211,153,0.8)';
+          ctx.shadowBlur = cell * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(cell * 0.34, 0);
+          ctx.lineTo(-cell * 0.18, cell * 0.24);
+          ctx.lineTo(-cell * 0.18, -cell * 0.24);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else {
+          // 화면 안에 보이면 아바타에서 탈출구로 향하는 점선 화살표
+          ctx.save();
+          ctx.strokeStyle = 'rgba(110,231,183,0.85)';
+          ctx.lineWidth = Math.max(2, cell * 0.08);
+          ctx.lineCap = 'round';
+          ctx.setLineDash([cell * 0.18, cell * 0.16]);
+          ctx.beginPath();
+          ctx.moveTo(ax + Math.cos(ang) * cell * 0.55, ay + Math.sin(ang) * cell * 0.55);
+          ctx.lineTo(cxp - Math.cos(ang) * cell * 0.5, cyp - Math.sin(ang) * cell * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       if (st.wrongFlash && now - st.wrongFlash < 320) {

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import {
   ESCAPE_COURSES, buildEscapeLevel, canWalk, stepOf, doorAt, dirFromKey,
-  formatEscapeClock, formatEscapeKorean, nextStepToward,
+  formatEscapeClock, formatEscapeKorean, nextStepToward, shortestPath,
 } from '@/lib/escapeMaze';
 import { buildEscapeDeck, deckSizeFor } from '@/lib/escapeQuiz';
 import { ESCAPE_QUESTION_BANK } from '@/lib/escapeQuestionBank';
@@ -379,6 +379,16 @@ export default function EscapePage() {
     }
   }, [level, myPid]);
 
+  /* 탈출구 도달 안전장치 — 어떤 경로로든 내 칸이 출구 칸과 같아지면 반드시 성공 화면으로 넘어간다.
+     (마지막 문을 열고 출구 칸으로 들어섰는데 화면이 그대로인 경우를 막는다) */
+  useEffect(() => {
+    if (screen !== 'play' || quiz) return;
+    if (finishedRef.current) return;
+    const lvl = roomLevelRef.current;
+    if (!lvl) return;
+    if (pos.x === lvl.exit.x && pos.y === lvl.exit.y) endRun();
+  }, [pos, screen, quiz, endRun]);
+
   /* ───────────── 문제(잠긴 문) ───────────── */
 
   const openQuiz = useCallback((door) => {
@@ -678,6 +688,12 @@ export default function EscapePage() {
     )));
     const myRank = players.findIndex((p) => p.pid === myPid) + 1;
     const cd = Math.max(0, Math.ceil(countdownLeft / 1000));
+    // 탈출구 안내 — 남은 칸수와 방향 화살표. 문을 다 열면 더 뚜렷하게 보여 준다.
+    const guideLevel = roomLevel || buildEscapeLevel(level, 1);
+    const exitPath = shortestPath(guideLevel.cells, guideLevel.cols, guideLevel.rows, pos, guideLevel.exit) || [];
+    const exitDist = Math.max(0, exitPath.length - 1);
+    const exitDeg = Math.atan2(guideLevel.exit.y - pos.y, guideLevel.exit.x - pos.x) * (180 / Math.PI);
+    const allDoorsOpen = totalDoors > 0 && doorsDone >= totalDoors;
     return (
       <Shell>
         <div data-testid="escape-play" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
@@ -713,6 +729,24 @@ export default function EscapePage() {
               </div>
             </div>
 
+            <div
+              data-testid="escape-exit-guide"
+              className={cn(
+                'mb-2 flex items-center justify-center gap-2 rounded-xl px-3 py-1.5 text-[11.5px] font-bold',
+                allDoorsOpen
+                  ? 'bg-emerald-400/20 text-emerald-100 ring-1 ring-inset ring-emerald-300/50'
+                  : 'bg-white/[0.06] text-white/60',
+              )}
+            >
+              <span className={cn('flex h-6 w-6 items-center justify-center rounded-full', allDoorsOpen ? 'bg-emerald-400/30' : 'bg-white/10')}>
+                <ArrowUp
+                  className={cn('h-4 w-4', allDoorsOpen ? 'text-emerald-200' : 'text-emerald-300/70')}
+                  style={{ transform: `rotate(${exitDeg + 90}deg)` }}
+                />
+              </span>
+              <span>{allDoorsOpen ? t('esc.exitGuideOpen', { n: exitDist }) : t('esc.exitGuide', { n: exitDist })}</span>
+            </div>
+
             <div ref={canvasWrapRef} className="relative flex justify-center">
               <EscapeMazeCanvas
                 level={roomLevel || buildEscapeLevel(level, 1)}
@@ -721,6 +755,7 @@ export default function EscapePage() {
                 cooldownUntil={cooldowns}
                 frozen={frozen}
                 wrongFlash={wrongFlash}
+                allDoorsOpen={allDoorsOpen}
                 size={canvasSize}
               />
               {cd > 0 ? (

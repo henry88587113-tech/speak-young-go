@@ -125,7 +125,7 @@ export default function Navbar({ user }) {
             <img
               src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/%EC%83%81%EB%8B%A8%EC%99%BC%EC%AA%BD%EB%A1%9C%EA%B3%A0.png"
               alt={t("hero.logoAlt")}
-              className="h-8 sm:h-12 md:h-12 w-auto max-w-[92px] sm:max-w-none object-contain shrink-0"
+              className="h-9 sm:h-12 md:h-12 w-auto max-w-[140px] sm:max-w-none object-contain shrink-0"
             />
             <span className="hidden sm:block font-black text-lg text-primary whitespace-nowrap">{t("footer.brand")}</span>
           </Link>

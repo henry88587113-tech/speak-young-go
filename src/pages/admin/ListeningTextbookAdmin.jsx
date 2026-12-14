@@ -197,7 +197,7 @@ function TextbookAdminRow({ textbook, onEdit, onDelete, onManage, actionLoading 
             <img
               src={cover}
               alt={textbook.title}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain p-0.5"
               onError={() => setImgError(true)}
             />
           ) : (

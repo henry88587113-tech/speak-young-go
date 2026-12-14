@@ -82,7 +82,7 @@ export default function WebzineCard({ webzine, hasListening = false }) {
               }
             : undefined
         }
-        className={`aspect-[3/4] bg-gradient-to-br from-muted to-muted/30 relative overflow-hidden flex items-center justify-center p-3 group ${
+        className={`aspect-[3/4] bg-gradient-to-br from-muted to-muted/30 relative overflow-hidden flex items-center justify-center group ${
           coverClickable ? "cursor-pointer" : ""
         }`}
       >
@@ -123,11 +123,11 @@ export default function WebzineCard({ webzine, hasListening = false }) {
             </Badge>
           </div>
         )}
-        {/* 표지 위 책 열기 안내 — 눌러서 여는 교재에만 표시 */}
+        {/* 표지 위 책 열기 안내 — 표지 그림을 가리지 않도록 모서리에 작은 알약으로 표시 */}
         {coverClickable && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-gradient-to-t from-black/55 to-transparent py-2 text-[11px] font-bold text-white opacity-90">
-            <BookOpenCheck className="w-3.5 h-3.5" />
-            {t("webzine.btnFlip")}
+          <div className="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-primary/90 px-2.5 py-1 text-[10px] font-bold leading-none text-white shadow-md backdrop-blur-sm">
+            <BookOpenCheck className="w-3 h-3 shrink-0" />
+            <span className="whitespace-nowrap">{t("webzine.btnFlip")}</span>
           </div>
         )}
       </div>

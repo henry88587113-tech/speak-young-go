@@ -607,7 +607,7 @@ function WebzineAdminRow({ webzine, gameTextbooks, onEdit, onUnpublish, onRepubl
             <img
               src={webzine.cover_image_url}
               alt={webzine.title}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain p-0.5"
               onError={e => { e.target.style.display = "none"; }}
             />
           ) : (

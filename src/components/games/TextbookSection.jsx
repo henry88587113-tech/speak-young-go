@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { BookOpen, Search, Gamepad2, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { loadPublicTextbooks } from "@/lib/textbookLoader";
+import { resolveWebzineCover } from "@/lib/textbookCover";
 import { useI18n } from "@/lib/i18n";
 
 const TB_CATEGORIES = ["전체", "단어", "회화", "문법", "게임북"];
@@ -53,7 +54,7 @@ export default function TextbookSection() {
         result.push({
           id: `linked_${wz.id}`,
           title: wz.title,
-          cover_url: wz.cover_image_url || null,
+          cover_url: resolveWebzineCover(wz),
           category: wz.category || "게임북",
           hasGames: true,
           textbook_id: gt.textbook_id,
@@ -86,7 +87,7 @@ export default function TextbookSection() {
         result.push({
           id: `wz_${wz.id}`,
           title: wz.title,
-          cover_url: wz.cover_image_url || null,
+          cover_url: resolveWebzineCover(wz),
           category: wz.category || "게임북",
           hasGames: false,
           textbook_id: null,
@@ -204,8 +205,8 @@ export default function TextbookSection() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-            gap: "14px",
+            gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+            gap: "12px",
           }}
         >
           {filteredList.map((tb, i) => (
@@ -222,22 +223,42 @@ export default function TextbookSection() {
                 border: "1.5px solid #e2e8f0",
                 boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
                 display: "flex",
-                flexDirection: "column",
+                flexDirection: "row",
+                alignItems: "stretch",
               }}
             >
-              {/* 표지 */}
+              {/* 표지 — 3:4 교재 표지를 잘리지 않게 그대로 보여 준다 */}
               <div
                 style={{
-                  height: "90px",
-                  background: tb.cover_url
-                    ? `url(${tb.cover_url}) center/cover`
-                    : "#eff6ff",
+                  width: "104px",
+                  flexShrink: 0,
+                  padding: "10px 8px",
+                  background: tb.cover_url ?
+                    "linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%)" :
+                    "#eff6ff",
+                  borderRight: "1px solid #eef2f7",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                {!tb.cover_url && <BookOpen size={28} color="#2563eb" />}
+                {tb.cover_url ? (
+                  <img
+                    src={tb.cover_url}
+                    alt={`${tb.title} 표지`}
+                    loading="lazy"
+                    style={{
+                      width: "88px",
+                      height: "117px",
+                      objectFit: "contain",
+                      borderRadius: "6px",
+                      boxShadow: "0 2px 6px rgba(15,23,42,0.14)",
+                      display: "block",
+                    }}
+                  />
+                ) : (
+                  <BookOpen size={28} color="#2563eb" />
+                )}
               </div>
 
               {/* 정보 */}
@@ -245,6 +266,7 @@ export default function TextbookSection() {
                 style={{
                   padding: "12px 14px",
                   flex: 1,
+                  minWidth: 0,
                   display: "flex",
                   flexDirection: "column",
                 }}
@@ -265,15 +287,18 @@ export default function TextbookSection() {
                   {tCategory(tb.category)}
                 </span>
                 <h3
+                  title={tb.title}
                   style={{
                     fontSize: "14px",
                     fontWeight: 800,
                     color: "#1e293b",
                     margin: "0 0 8px",
-                    lineHeight: 1.3,
+                    lineHeight: 1.35,
                     overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    wordBreak: "keep-all",
                   }}
                 >
                   {tb.title}
@@ -291,7 +316,7 @@ export default function TextbookSection() {
                     >
                       {t("hub.tbGamesAvailable", { n: tb.games.length })}
                     </p>
-                    <div style={{ marginTop: "auto", display: "flex", gap: "6px" }}>
+                    <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: "6px" }}>
                       <button
                         onClick={() => navigate("/webzine")}
                         style={{
