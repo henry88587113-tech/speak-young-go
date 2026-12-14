@@ -1328,6 +1328,10 @@ function DpadButton({ dir, onMove, label, children }) {
 
 function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
   const [left, setLeft] = useState(Math.max(0, Math.ceil((quiz.deadline - Date.now()) / 1000)));
+  // 새 문제(보스 다음 문제 포함)는 가득 찬 시간에서 다시 센다 — 정답 순간에 시간이 늘어나 보이지 않게
+  useEffect(() => {
+    setLeft(Math.max(0, Math.ceil((quiz.deadline - Date.now()) / 1000)));
+  }, [quiz.deadline]);
   useEffect(() => {
     if (quiz.result) return undefined;
     const tm = setInterval(() => {
