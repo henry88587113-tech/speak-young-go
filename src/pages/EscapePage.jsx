@@ -424,7 +424,7 @@ export default function EscapePage() {
     if (!code) return undefined;
     if (!['lobby', 'play', 'result'].includes(screen)) return undefined;
     let stop = false;
-    const gap = screen === 'lobby' ? 600 : 2600; // 대기실은 시작을 빨리 알아채도록 0.6초
+    const gap = screen === 'lobby' ? 900 : 2600; // 읽기 요금을 아끼려 대기실은 0.9초
     const tick = async () => {
       try {
         const fresh = await getEscapeRoom(code);
