@@ -1,5 +1,6 @@
 import React from "react";
 import AppFallbackNotice from "@/components/system/AppFallbackNotice";
+import { reportRuntimeError } from "@/lib/errorReporter";
 
 // React 렌더링 오류 시 흰 화면 대신 안내 화면을 표시합니다.
 // 모듈 로딩 단계 오류는 이 경계로 잡히지 않습니다(별도 미해결 항목).
@@ -13,9 +14,16 @@ export default class ErrorBoundary extends React.Component {
     return { hasError: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error, info) {
     // 개인정보·토큰이 섞일 수 있는 상세 값은 남기지 않고 사실만 기록합니다.
     console.error("화면 렌더링 오류가 발생해 안내 화면을 표시했습니다.");
+    // 2026-12-15: 크래시를 관제탑(bmn-monitor)으로 자동 전송한다.
+    reportRuntimeError({
+      site: "younggo",
+      message: `[React] ${error?.message || error}`,
+      stack: `${error?.stack || ""}\n${info?.componentStack || ""}`,
+      source: "boundary",
+    });
   }
 
   render() {

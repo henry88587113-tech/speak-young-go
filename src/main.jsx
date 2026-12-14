@@ -7,12 +7,20 @@ import { initCloud } from '@/api/cloudSync'
 import { dumpAll, applyRemote, setServerSnapshot } from '@/api/localDb'
 import { syncWebzineSeed, syncDemoBuddyLinks } from '@/api/seedSync'
 import '@/index.css'
+import { installErrorCollector, installBugButton } from '@/lib/errorReporter'
 
 // 데모 역할 전환 등에서 react-router 밖에서도 화면을 옮길 수 있게 연결한다.
 registerNavigator((path) => {
   if (typeof path === 'string' && path.startsWith('/')) window.location.hash = `#${path}`
   else window.location.assign(path)
 })
+
+// 실시간 오류 자동 수집 + 🐛 버그 신고 버튼 (관제탑 bmn-monitor 연동)
+installErrorCollector({ site: 'younggo' })
+if (typeof document !== 'undefined') {
+  if (document.body) installBugButton({ site: 'younggo' })
+  else document.addEventListener('DOMContentLoaded', () => installBugButton({ site: 'younggo' }))
+}
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
 
