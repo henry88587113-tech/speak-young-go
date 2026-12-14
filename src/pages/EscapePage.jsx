@@ -424,7 +424,7 @@ export default function EscapePage() {
     if (!code) return undefined;
     if (!['lobby', 'play', 'result'].includes(screen)) return undefined;
     let stop = false;
-    const gap = screen === 'lobby' ? 1100 : 2600;
+    const gap = screen === 'lobby' ? 600 : 2600; // 대기실은 시작을 빨리 알아채도록 0.6초
     const tick = async () => {
       try {
         const fresh = await getEscapeRoom(code);
@@ -441,7 +441,11 @@ export default function EscapePage() {
         if (fresh.status === 'playing' && screenRef.current === 'lobby') {
           const levelObj = roomLevelRef.current || buildEscapeLevel(fresh.level, fresh.seed);
           const startBase = fresh.start_ms || Date.now();
-          const startLocal = startBase + (fresh.start_delay_ms || 3000) - skewRef.current;
+          // 3·2·1 은 '내 화면'이 시작을 확인한 순간부터 최대 3초 — 시계 오차로 더 오래 막히지 않게 한다.
+          const startLocal = Math.min(
+            startBase + (fresh.start_delay_ms || 3000) - skewRef.current,
+            Date.now() + (fresh.start_delay_ms || 3000),
+          );
           beginPlay(levelObj, deckRef.current, startLocal);
         }
       } catch (e) { /* 다음 주기에 재시도 */ }
