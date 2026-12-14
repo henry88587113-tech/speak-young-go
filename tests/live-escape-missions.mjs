@@ -62,6 +62,8 @@ const seen = new Set();
 let guard = 0;
 let answered = 0;
 const progress = [];
+let lockTested = false;
+const LOCK_TEST = process.env.LOCK_TEST === '1';
 
 async function answerOpenQuiz() {
   const st = await page.evaluate(() => window.younggoEscape.state());
@@ -99,6 +101,45 @@ async function answerOpenQuiz() {
 while (guard < 400) {
   guard += 1;
   if (await page.locator('[data-testid="escape-quiz"]').count()) {
+    // LOCK_TEST=1 — 라이브에서 오답 5초 잠금이 실제로 걸리는지 한 번 확인한다
+    if (LOCK_TEST && !lockTested && (await page.evaluate(() => window.younggoEscape.state())).quiz?.boss === false) {
+      lockTested = true;
+      const st0 = await page.evaluate(() => window.younggoEscape.state());
+      const quiz0 = st0.quiz;
+      if (quiz0.type === 'typing') {
+        await page.fill('[data-testid="escape-quiz-typing-input"]', 'zzz-wrong');
+        await page.click('[data-testid="escape-quiz-submit"]');
+      } else if (quiz0.type === 'order') {
+        const chips = page.locator('[data-testid="escape-quiz-order-chip"]');
+        const n = await chips.count();
+        for (let i = n - 1; i >= 0; i -= 1) await chips.nth(i).click();
+        await page.click('[data-testid="escape-quiz-submit"]');
+      } else {
+        const opts = page.locator('[data-testid="escape-quiz-option"]');
+        const texts = await opts.allTextContents();
+        const i = texts.findIndex((t) => t.replace(/\s+/g, ' ').trim() !== String(quiz0.answer).replace(/\s+/g, ' ').trim());
+        await opts.nth(Math.max(0, i)).click();
+      }
+      await page.waitForTimeout(400);
+      const res = (await page.textContent('[data-testid="escape-quiz-result"]').catch(() => '')).replace(/\s+/g, ' ').trim();
+      check(`오답 처리(${quiz0.type})`, /아쉬워요|Not quite|5초/.test(res), res.slice(0, 50));
+      await page.screenshot({ path: `${SHOTS}/live-wrong-${COURSE}.png` });
+      await page.waitForTimeout(2600);
+      const dir = await page.evaluate(() => {
+        const st2 = window.younggoEscape.state();
+        const lvl = window.younggoEscape.level();
+        const next = lvl.doors.find((d) => !st2.opened.includes(d.id));
+        return next ? window.younggoEscape.nextStep({ x: next.x, y: next.y }) : null;
+      });
+      if (dir) {
+        await page.keyboard.press(KEY[dir]);
+        await page.waitForTimeout(200);
+        const notice = (await page.textContent('[data-testid="escape-notice"]').catch(() => '')).trim();
+        check('오답 뒤 5초 잠금 안내', /초|잠겼|locked/.test(notice), notice.slice(0, 40));
+      }
+      await page.waitForTimeout(5200);
+      continue;
+    }
     const q = await answerOpenQuiz();
     if (!q || q.ok === false) { check('문제 풀이', false, q?.reason || '상태 없음'); break; }
     await page.waitForTimeout(400);
