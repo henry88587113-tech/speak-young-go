@@ -24,7 +24,7 @@ const page = await ctx.newPage();
 page.on('console', (m) => { if (/loadGameContent|DB 문제|폴백|fallback/.test(m.text())) console.log('[console]', m.text()); });
 
 await page.goto(`${base}/#/admin/game-content`, { waitUntil: 'domcontentloaded' });
-await page.evaluate(() => localStorage.setItem('younggo_demo_role_v2', 'admin'));
+await page.evaluate(() => localStorage.setItem('younggo_demo_role_v3', 'admin'));
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForSelector('text=게임 교재 관리', { timeout: 30000 });
 await page.click('text=🏫 학교교재게임 (초/중/고)');
@@ -51,7 +51,7 @@ console.log('user:', await page.evaluate(() => {
   return (db.User || []).find((u) => u.id === 'u_demo_learner')?.profile?.level;
 }));
 
-await page.evaluate(() => localStorage.setItem('younggo_demo_role_v2', 'learner'));
+await page.evaluate(() => localStorage.setItem('younggo_demo_role_v3', 'learner'));
 await page.goto(`${base}/#/game/typing?mode=study&category=school&grade=elem34`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(3000);
 console.log('URL:', page.url());

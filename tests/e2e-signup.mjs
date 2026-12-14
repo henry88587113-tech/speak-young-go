@@ -121,7 +121,7 @@ check('같은 이메일로 또 가입하면 막아 준다', dupMsg.includes('이
 /* ── 4. 관리자 회원 목록에 새 회원이 보인다 ── */
 await page.evaluate(() => {
   localStorage.removeItem('younggo_session_user_v1');
-  localStorage.setItem('younggo_demo_role_v2', 'admin');
+  localStorage.setItem('younggo_demo_role_v3', 'admin');
 });
 await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' });
 await page.reload({ waitUntil: 'domcontentloaded' });

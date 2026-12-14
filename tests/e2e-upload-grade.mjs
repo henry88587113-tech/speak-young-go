@@ -48,7 +48,7 @@ page.on('pageerror', (e) => console.log('   [pageerror]', e.message));
 
 // 관리자 데모 역할로 시작
 await page.goto(`${base}/#/admin/game-content`, { waitUntil: 'domcontentloaded' });
-await page.evaluate(() => localStorage.setItem('younggo_demo_role_v2', 'admin'));
+await page.evaluate(() => localStorage.setItem('younggo_demo_role_v3', 'admin'));
 await page.goto(`${base}/#/admin/game-content`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('text=게임 교재 관리', { timeout: 45000 });
 
@@ -92,7 +92,7 @@ const stored = await page.evaluate(() => {
 check('업로드 문항이 grade=elem34 · category=school 로 저장', stored.length === 3 && stored.every((r) => r.grade === 'elem34' && r.category === 'school'), JSON.stringify(stored));
 
 // 학습자 역할로 학교교재 타이핑 게임 진입
-await page.evaluate(() => localStorage.setItem('younggo_demo_role_v2', 'learner'));
+await page.evaluate(() => localStorage.setItem('younggo_demo_role_v3', 'learner'));
 await page.goto(`${base}/#/game/typing?mode=study&category=school&grade=elem34`, { waitUntil: 'domcontentloaded' });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(3000);
@@ -123,7 +123,7 @@ check('게임이 10문제로 채워져 진행', seen.length >= 10, `${seen.lengt
 await page.screenshot({ path: `${SHOTS}/syg-learner-school-typing-2.png` });
 
 // 영어교재게임(일반)은 여전히 adult 로 저장되는지 — 회귀 확인
-await page.evaluate(() => localStorage.setItem('younggo_demo_role_v2', 'admin'));
+await page.evaluate(() => localStorage.setItem('younggo_demo_role_v3', 'admin'));
 await page.goto(`${base}/#/admin/game-content`, { waitUntil: 'domcontentloaded' });
 await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForSelector('text=게임 교재 관리');

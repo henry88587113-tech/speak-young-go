@@ -73,7 +73,7 @@ const ttsTexts = [];
 async function newPage(role, viewport = { width: 1180, height: 1000 }) {
   const ctx = await browser.newContext({ viewport, locale: 'ko-KR' });
   await ctx.addInitScript((demoRole) => {
-    try { localStorage.setItem('younggo_demo_role_v2', demoRole); } catch (e) { /* noop */ }
+    try { localStorage.setItem('younggo_demo_role_v3', demoRole); } catch (e) { /* noop */ }
     window.__recs = [];
     const realNow = Date.now.bind(Date);
     window.__skew = 0;
