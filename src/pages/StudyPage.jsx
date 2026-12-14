@@ -10,7 +10,7 @@ import {
 import {
   Gamepad2, Video, Bot, PhoneCall, Repeat, CheckCircle2, ArrowRight,
   BookOpen, Mic, Sparkles, Clock, ShieldCheck, PlayCircle, Users,
-  GraduationCap, Star, ChevronRight, MessageCircle, Loader2,
+  GraduationCap, Star, ChevronRight, MessageCircle, Loader2, FileText, Send,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
@@ -228,7 +228,7 @@ const FAQ = [
   },
 ];
 
-function PriceCard({ item, type, onApply }) {
+function PriceCard({ item, type, onApply, applyLabel }) {
   return (
     <div
       className={`relative rounded-3xl border bg-white p-6 flex flex-col transition-all hover:shadow-xl ${
@@ -280,7 +280,7 @@ function PriceCard({ item, type, onApply }) {
             : "bg-primary text-white hover:bg-primary/90"
         }`}
       >
-        이 과정으로 상담받기 <ArrowRight className="h-4 w-4" />
+        {applyLabel} <ArrowRight className="h-4 w-4" />
       </button>
     </div>
   );
@@ -307,6 +307,7 @@ export default function StudyPage() {
 
   const applyRef = useRef(null);
   const formRef = useRef(null);
+  const nameRef = useRef(null);
 
   // 영업사원 링크(?ref=) 코드 — 게임·교재를 구경하고 돌아와도 유지된다.
   useEffect(() => {
@@ -319,6 +320,32 @@ export default function StudyPage() {
 
   const scrollTo = (ref) => {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  /**
+   * 「수업 신청하기」 — 신청서로 이동하면서 이름 입력칸에 바로 커서를 놓는다.
+   *  · 요금제 카드에서 누르면 그 과정이 미리 선택된다.
+   *  · 이미 신청을 마친 상태(done)면 새 신청서로 초기화한다.
+   */
+  const goApply = (program) => {
+    if (done) {
+      setDone(null);
+      setStoredOffline(false);
+      setErrors({});
+      setForm({ name: "", phone: "", program: program || PROGRAMS[0], callTime: "", callTimeCustom: "", memo: "" });
+    } else if (program) {
+      setForm((f) => ({ ...f, program }));
+    }
+    setTimeout(() => scrollTo(applyRef), 30);
+    setTimeout(() => {
+      const el = nameRef.current;
+      if (!el) return;
+      try {
+        el.focus({ preventScroll: true });
+      } catch (e) {
+        el.focus();
+      }
+    }, 450);
   };
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -338,7 +365,19 @@ export default function StudyPage() {
   const submit = async (e) => {
     e.preventDefault();
     if (submitting) return;
-    if (!validate()) return;
+    if (!validate()) {
+      if (!form.name.trim()) {
+        const el = nameRef.current;
+        if (el) {
+          try {
+            el.focus({ preventScroll: true });
+          } catch (err) {
+            el.focus();
+          }
+        }
+      }
+      return;
+    }
     setSubmitting(true);
     const res = await submitSalesLead({
       name: form.name,
@@ -403,10 +442,10 @@ export default function StudyPage() {
             <div className="mt-7 flex flex-col sm:flex-row gap-2.5">
               <button
                 type="button"
-                onClick={() => scrollTo(applyRef)}
+                onClick={() => goApply()}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-secondary px-6 py-4 text-[15px] font-black text-white shadow-lg shadow-secondary/25 hover:bg-secondary/90 transition-colors"
               >
-                <PhoneCall className="h-5 w-5" />
+                <FileText className="h-5 w-5" />
                 {t("study.ctaConsult")}
               </button>
               <button
@@ -578,7 +617,13 @@ export default function StudyPage() {
           </div>
           <div className="grid md:grid-cols-2 gap-5">
             {PERSONAL.map((p) => (
-              <PriceCard key={p.name} item={p} type="personal" onApply={() => { setForm((f) => ({ ...f, program: `${p.name === "PERSONAL 60" ? "1:1 PERSONAL 60 (월 199,000원)" : "1:1 PERSONAL 90 (월 299,000원)"}` })); scrollTo(applyRef); }} />
+              <PriceCard
+                key={p.name}
+                item={p}
+                type="personal"
+                applyLabel={t("study.ctaConsult")}
+                onApply={() => goApply(`${p.name === "PERSONAL 60" ? "1:1 PERSONAL 60 (월 199,000원)" : "1:1 PERSONAL 90 (월 299,000원)"}`)}
+              />
             ))}
           </div>
         </div>
@@ -591,7 +636,13 @@ export default function StudyPage() {
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
             {GROUP.map((g) => (
-              <PriceCard key={g.name} item={g} type="group" onApply={() => { setForm((f) => ({ ...f, program: `GROUP SPEAKING ${g.name} (월 ${g.price}원)` })); scrollTo(applyRef); }} />
+              <PriceCard
+                key={g.name}
+                item={g}
+                type="group"
+                applyLabel={t("study.ctaConsult")}
+                onApply={() => goApply(`GROUP SPEAKING ${g.name} (월 ${g.price}원)`)}
+              />
             ))}
           </div>
 
@@ -631,7 +682,7 @@ export default function StudyPage() {
         </div>
       </section>
 
-      {/* ─────────── 전화상담 신청 ─────────── */}
+      {/* ─────────── 수업 신청 (신청서) ─────────── */}
       <section ref={applyRef} id="apply" className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20 scroll-mt-20">
         <div className="grid lg:grid-cols-5 gap-6">
           <div className="lg:col-span-2">
@@ -640,8 +691,8 @@ export default function StudyPage() {
 
             <div className="mt-6 space-y-4">
               {[
-                { icon: Clock, title: "통화 가능한 시간에 맞춰 전화", desc: "원하는 시간대를 골라 두시면 그때 전화드립니다." },
-                { icon: ShieldCheck, title: "상담만 받고 결정해도 됩니다", desc: "등록을 권하는 전화가 아닙니다. 요금·일정만 확인하세요." },
+                { icon: Clock, title: "연락 가능한 시간에 맞춰 연락", desc: "신청서에 남긴 시간대를 골라 두시면 그때 연락드립니다." },
+                { icon: ShieldCheck, title: "상담만 받고 결정해도 됩니다", desc: "등록을 권하는 연락이 아닙니다. 수업료·일정만 확인하세요." },
                 { icon: GraduationCap, title: "레벨·목표에 맞춰 과정 추천", desc: "1:1과 그룹 중 어느 쪽이 맞는지 함께 정합니다." },
               ].map((b) => (
                 <div key={b.title} className="flex items-start gap-3 rounded-2xl border border-border bg-white p-4">
@@ -657,12 +708,12 @@ export default function StudyPage() {
             </div>
 
             <div className="mt-5 rounded-2xl bg-primary text-white p-5">
-              <div className="text-[11.5px] font-bold text-white/60">전화 상담 가능 시간</div>
+              <div className="text-[11.5px] font-bold text-white/60">연락 가능 시간</div>
               <div className="mt-1 flex items-center gap-2 text-xl font-black tracking-tight">
                 <Clock className="h-5 w-5 text-secondary" /> 평일 10:00 ~ 19:00
               </div>
               <div className="mt-1 text-[11.5px] font-semibold text-white/60">
-                아래 신청서를 남겨 주시면 고르신 시간에 맞춰 담당 선생님이 전화드립니다.
+                수업 신청서를 남겨 주시면 고르신 시간에 맞춰 담당 선생님이 연락드립니다.
               </div>
             </div>
           </div>
@@ -676,6 +727,7 @@ export default function StudyPage() {
                   </div>
                   <h3 className="mt-4 text-2xl font-black text-primary tracking-tight">{t("study.successTitle")}</h3>
                   <p className="mt-2 text-[13.5px] font-medium text-muted-foreground leading-relaxed">{t("study.successDesc")}</p>
+                  <p className="mt-1.5 text-[12px] font-bold text-secondary">{t("study.successShared")}</p>
 
                   <div className="mt-5 rounded-2xl bg-background border border-border p-4 text-left space-y-1.5">
                     <div className="flex justify-between text-[13px] font-semibold"><span className="text-muted-foreground">이름</span><span className="font-black text-foreground">{done.name}</span></div>
@@ -716,6 +768,7 @@ export default function StudyPage() {
                         </label>
                         <input
                           id="st-name"
+                          ref={nameRef}
                           value={form.name}
                           onChange={(e) => set("name", e.target.value)}
                           placeholder="홍길동"
@@ -818,7 +871,7 @@ export default function StudyPage() {
                     disabled={submitting}
                     className="mt-5 w-full rounded-2xl bg-secondary px-5 py-4 text-[15.5px] font-black text-white shadow-lg shadow-secondary/25 hover:bg-secondary/90 disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2"
                   >
-                    {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <PhoneCall className="h-5 w-5" />}
+                    {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                     {submitting ? "보내는 중..." : t("study.fSubmit")}
                   </button>
                   <p className="mt-3 text-center text-[11.5px] font-medium text-muted-foreground">{t("study.fPrivacy")}</p>
