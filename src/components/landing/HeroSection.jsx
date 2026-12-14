@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Gamepad2, BookOpen, Video, Sparkles, Smartphone, GraduationCap } from "lucide-react";
 import { motion } from "framer-motion";
 import HeroLearningPreview from "./HeroLearningPreview";
+import ShareButton from "@/components/ShareButton";
 import { useI18n } from "@/lib/i18n";
 import "@/lib/installux";
 
@@ -49,9 +50,15 @@ export default function HeroSection({ user }) {
             transition={{ duration: 0.7 }}
             className="flex-1 text-center lg:text-left"
           >
-            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-5 py-2 mb-7 text-sm font-semibold border border-white/10">
-              <Sparkles className="w-4 h-4 text-secondary" />
-              {t("hero.badge")}
+            <div className="mb-7 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+              <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-full px-5 py-2 text-sm font-semibold border border-white/10">
+                <Sparkles className="w-4 h-4 text-secondary" />
+                {t("hero.badge")}
+              </div>
+              {/* 공유하기 — 히어로 상단에서 바로 보이게 (모바일 공유 시트 · PC 링크 복사) */}
+              <ShareButton
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white/85 backdrop-blur-sm transition-colors hover:border-secondary/60 hover:bg-secondary/20 hover:text-white"
+              />
             </div>
 
             <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-black tracking-tight mb-6 leading-[1.25]">

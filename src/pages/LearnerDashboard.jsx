@@ -11,6 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recha
 import { DAILY_SENTENCES } from "../lib/gameData";
 import { useI18n } from "@/lib/i18n";
 import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
+import ShareButton from "@/components/ShareButton";
 import { gameLabel } from "@/lib/homeworkStatus";
 
 const LEVEL_NAMES = { 1: "Starter", 2: "Beginner", 3: "Elementary", 4: "Pre-Intermediate", 5: "Intermediate", 6: "Upper-Intermediate", 7: "Advanced", 8: "Expert", 9: "Master", 10: "Champion" };
@@ -139,7 +140,7 @@ export default function LearnerDashboard() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
 
       {/* 헤더 */}
-      <div className="flex items-center gap-4 mb-8">
+      <div className="flex flex-wrap items-center gap-4 mb-8">
         <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white font-black text-2xl shadow-lg">
           {(user?.full_name || "U")[0]}
         </div>
@@ -159,6 +160,11 @@ export default function LearnerDashboard() {
             </span>
           </div>
         </div>
+        {/* 공유하기 — 친구에게 영고를 알려 주는 버튼 (모바일 공유 시트 · PC 링크 복사) */}
+        <ShareButton
+          text={t("share.mypageText")}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-white px-4 py-2 text-sm font-bold text-primary shadow-sm transition-colors hover:border-primary/50 hover:bg-primary/5"
+        />
       </div>
 
       {/* 밀린 숙제 — 알림 벨과 같은 판정, 누르면 바로 그 게임으로 */}

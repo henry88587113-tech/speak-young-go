@@ -5,6 +5,49 @@
  * 순서는 LANG_ORDER(ko, en, ja, zh, es, vi)와 같습니다.
  */
 export default {
+  // ── 공유하기 (홈·마이페이지) ─────────────────────────────
+  "share.button": ["공유하기", "Share", "共有する", "分享", "Compartir", "Chia sẻ"],
+  "share.title": [
+    "영고 English Go — 게임으로 배우는 영어",
+    "YoungGo English Go — learn English with games",
+    "ヤングゴ English Go — ゲームで学ぶ英語",
+    "YoungGo English Go — 用游戏学英语",
+    "YoungGo English Go — aprende inglés con juegos",
+    "YoungGo English Go — học tiếng Anh qua trò chơi",
+  ],
+  "share.text": [
+    "게임·교재·AI 튜터·1:1 수업을 한 곳에서! 영고 English Go를 함께 해요 🙂",
+    "Games, textbooks, AI tutor and 1:1 lessons in one place. Join me on YoungGo English Go 🙂",
+    "ゲーム・教材・AIチューター・1:1レッスンをまるごと。ヤングゴ English Go を一緒にどうぞ 🙂",
+    "游戏、教材、AI 外教和 1:1 课程一次拥有。一起来用 YoungGo English Go 吧 🙂",
+    "Juegos, libros, tutor con IA y clases 1:1 en un solo lugar. Únete a YoungGo English Go 🙂",
+    "Trò chơi, sách, gia sư AI và lớp 1:1 trong một nơi. Cùng học YoungGo English Go nhé 🙂",
+  ],
+  "share.mypageText": [
+    "친구에게 영고를 알려 주세요 — 링크만 보내면 함께 배울 수 있어요 🙂",
+    "Invite a friend to YoungGo — just send the link and learn together 🙂",
+    "友だちにヤングゴを紹介しましょう — リンクを送るだけ 🙂",
+    "把链接发给朋友，一起学习吧 🙂",
+    "Invita a un amigo a YoungGo — solo envía el enlace 🙂",
+    "Mời bạn bè cùng học YoungGo — chỉ cần gửi liên kết 🙂",
+  ],
+  "share.copied": [
+    "링크가 복사되었습니다. 카카오톡·문자에 붙여넣어 공유하세요.",
+    "Link copied. Paste it in KakaoTalk or a message to share.",
+    "リンクをコピーしました。カカオトークやメッセージに貼り付けて共有してください。",
+    "链接已复制。粘贴到聊天或短信里即可分享。",
+    "Enlace copiado. Pégalo en un chat o mensaje para compartir.",
+    "Đã sao chép liên kết. Dán vào tin nhắn để chia sẻ.",
+  ],
+  "share.failed": [
+    "링크를 복사하지 못했습니다. 주소창의 주소를 복사해 공유해 주세요.",
+    "Couldn't copy the link. Please copy the address bar URL instead.",
+    "リンクをコピーできませんでした。アドレスバーのURLをコピーしてください。",
+    "无法复制链接。请复制地址栏的网址。",
+    "No se pudo copiar el enlace. Copia la URL de la barra de direcciones.",
+    "Không sao chép được liên kết. Hãy sao chép địa chỉ trên thanh địa chỉ.",
+  ],
+
   // ── 앱 설치 ──────────────────────────────────────────────
   "app.install": ["앱 다운로드", "Install app", "アプリをダウンロード", "下载应用", "Descargar app", "Tải ứng dụng"],
   "app.installShort": ["설치", "Install", "インストール", "安装", "Instalar", "Cài đặt"],
