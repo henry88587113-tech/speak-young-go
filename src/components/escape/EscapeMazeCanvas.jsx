@@ -11,16 +11,17 @@ import { shortestPath } from '@/lib/escapeMaze';
  */
 export default function EscapeMazeCanvas({
   level, pos, openedDoors, cooldownUntil, frozen, size = 340, wrongFlash = 0, noFog = false, allDoorsOpen = false,
+  bossDoorId = '',
 }) {
   const canvasRef = useRef(null);
   const viewRef = useRef({ x: pos.x, y: pos.y });
   const visitedRef = useRef(new Set());
-  const stateRef = useRef({ pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen });
+  const stateRef = useRef({ pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen, bossDoorId });
   const guideRef = useRef([]);
 
   useEffect(() => {
-    stateRef.current = { pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen };
-  }, [pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen]);
+    stateRef.current = { pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen, bossDoorId };
+  }, [pos, openedDoors, cooldownUntil, frozen, wrongFlash, allDoorsOpen, bossDoorId]);
 
   // 탈출구까지 가는 다음 칸들(빛나는 발자국) — 벽에 막혀 헤매지 않게 길을 보여 준다.
   // 잠긴 문은 문제를 풀면 열리므로 길로 본다(문에 닿으면 문제가 열린다).
@@ -183,6 +184,15 @@ export default function EscapeMazeCanvas({
           ctx.beginPath();
           ctx.arc(0, 0, cell * 0.045, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // 보스 문 — 잠긴 동안 왕관을 얹어 한눈에 구분한다 (연속 3~5문제 미션)
+        if (!open && st.bossDoorId && d.id === st.bossDoorId) {
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = `700 ${Math.round(cell * 0.42)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('♛', 0, -r * 0.92);
         }
 
         // 오답 후 재도전 대기(5초) 남은 시간

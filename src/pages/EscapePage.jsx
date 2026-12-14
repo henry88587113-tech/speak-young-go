@@ -11,6 +11,11 @@ import {
 } from '@/lib/escapeMaze';
 import { buildEscapeDeck, deckSizeFor } from '@/lib/escapeQuiz';
 import { ESCAPE_QUESTION_BANK } from '@/lib/escapeQuestionBank';
+import { ESCAPE_MISSION_TOTAL } from '@/lib/escapeMissionBank';
+import {
+  MISSION_BOSS, MISSION_ORDER, MISSION_TYPING,
+  bossProgress, isMissionCorrect, missionSeconds,
+} from '@/lib/escapeMissions';
 import {
   ESCAPE_MAX_PLAYERS, closeEscapeRoom, createEscapeRoom, finishEscapePlayer, getEscapePid,
   getEscapeRoom, joinEscapeRoom, leaveEscapeRoom, sortEscapePlayers, startEscapeRoom,
@@ -392,10 +397,30 @@ export default function EscapePage() {
   /* ───────────── 문제(잠긴 문) ───────────── */
 
   const openQuiz = useCallback((door) => {
-    const q = deckRef.current[doorsRef.current] || deckRef.current[deckRef.current.length - 1];
-    if (!q) return;
-    const seconds = roomLevelRef.current?.meta?.quizSeconds || 35;
-    const st = { doorId: door.id, q, result: '', choice: '', seconds, deadline: Date.now() + seconds * 1000 };
+    // 문 번호(d1·d2…)에 맞는 미션 슬롯을 쓴다 — 앞 문을 건너뛰고 뒤 문에 닿아도 순서가 어긋나지 않는다.
+    const doorNo = Number(String(door.id || '').replace(/\D/g, '')) || 1;
+    const slot = deckRef.current[doorNo - 1]
+      || deckRef.current[doorsRef.current]
+      || deckRef.current[deckRef.current.length - 1];
+    if (!slot) return;
+    const base = roomLevelRef.current?.meta?.quizSeconds || 35;
+    if (slot.type === MISSION_BOSS && Array.isArray(slot.items) && slot.items.length) {
+      const first = slot.items[0];
+      const seconds = missionSeconds(first.type, base);
+      const st = {
+        doorId: door.id, boss: true, need: slot.missionSize || slot.items.length,
+        streak: 0, step: 0, mission: slot.items, q: first,
+        result: '', choice: '', seconds, deadline: Date.now() + seconds * 1000,
+      };
+      quizRef.current = st;
+      setQuiz(st);
+      return;
+    }
+    const seconds = missionSeconds(slot.type, base);
+    const st = {
+      doorId: door.id, boss: false, need: 1, streak: 0, step: 0, mission: [slot], q: slot,
+      result: '', choice: '', seconds, deadline: Date.now() + seconds * 1000,
+    };
     quizRef.current = st;
     setQuiz(st);
   }, []);
@@ -412,13 +437,34 @@ export default function EscapePage() {
   const answerQuiz = useCallback((choice) => {
     const st = quizRef.current;
     if (!st || st.result) return;
-    const ok = String(choice) === String(st.q.answer);
-    const nextState = { ...st, result: ok ? 'correct' : 'wrong', choice };
+    const ok = isMissionCorrect(st.q, choice);
+    const streak = ok ? (st.streak || 0) + 1 : 0;
+    const nextState = { ...st, result: ok ? 'correct' : 'wrong', choice, streak };
     quizRef.current = nextState;
     setQuiz(nextState);
     if (ok) {
       correctRef.current += 1;
       setCorrect(correctRef.current);
+      // 보스 미션 — 아직 남았으면 다음 미션 문제로 넘어간다(문은 그대로 잠김)
+      if (st.boss && streak < st.need) {
+        const step = (st.step || 0) + 1;
+        const nextQ = st.mission[step];
+        if (nextQ) {
+          const base = roomLevelRef.current?.meta?.quizSeconds || 35;
+          const seconds = missionSeconds(nextQ.type, base);
+          const advance = { ...nextState, step, q: nextQ, seconds, deadline: Date.now() + seconds * 1000 };
+          quizRef.current = advance;
+          setQuiz(advance);
+          setTimeout(() => {
+            const cur = quizRef.current;
+            if (!cur || cur.doorId !== st.doorId || cur.step !== step || cur.result !== 'correct') return;
+            const cleared = { ...cur, result: '', choice: '' };
+            quizRef.current = cleared;
+            setQuiz(cleared);
+          }, 1100);
+          return;
+        }
+      }
       setTimeout(() => {
         const lvl = roomLevelRef.current;
         openRef.current.add(st.doorId);
@@ -447,7 +493,7 @@ export default function EscapePage() {
       setTimeout(() => {
         quizRef.current = null;
         setQuiz(null);
-      }, 2000);
+      }, 2400);
     }
   }, [endRun, pushSnapshot]);
 
@@ -561,15 +607,24 @@ export default function EscapePage() {
         countdownLeft: Math.max(0, startRef.current - Date.now()),
         quiz: quizRef.current ? {
           id: quizRef.current.q.id,
+          type: quizRef.current.q.type || 'choice',
           level: quizRef.current.q.level,
           prompt: quizRef.current.q.prompt,
           options: quizRef.current.q.options,
+          tokens: quizRef.current.q.tokens,
           answer: quizRef.current.q.answer,
           result: quizRef.current.result,
+          boss: !!quizRef.current.boss,
+          need: quizRef.current.need,
+          streak: quizRef.current.streak,
+          step: quizRef.current.step,
         } : null,
       }),
       level: () => roomLevelRef.current,
       deck: () => deckRef.current.map((q) => q.id),
+      deckTypes: () => deckRef.current.map((q) => (q.type === MISSION_BOSS
+        ? { type: MISSION_BOSS, size: q.missionSize, items: q.items.map((it) => it.type) }
+        : q.type)),
       move,
       nextStep: (target) => nextStepToward(
         roomLevelRef.current,
@@ -756,6 +811,7 @@ export default function EscapePage() {
                 frozen={frozen}
                 wrongFlash={wrongFlash}
                 allDoorsOpen={allDoorsOpen}
+                bossDoorId={roomLevel?.doors?.length ? roomLevel.doors[roomLevel.doors.length - 1].id : ''}
                 size={canvasSize}
               />
               {cd > 0 ? (
@@ -972,6 +1028,7 @@ export default function EscapePage() {
           <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px] font-semibold text-white/70">
             <span className="rounded-full bg-white/10 px-2 py-0.5">{t('esc.bankInfo', { n: ESCAPE_QUESTION_BANK.length })}</span>
             <span className="rounded-full bg-white/10 px-2 py-0.5">{t('esc.randomInfo')}</span>
+            <span data-testid="escape-mission-info" className="rounded-full bg-amber-300/20 px-2 py-0.5 text-amber-100">{t('esc.missionInfo', { n: ESCAPE_MISSION_TOTAL })}</span>
           </div>
         </div>
 
@@ -1161,10 +1218,37 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
     return () => clearInterval(tm);
   }, [quiz.deadline, quiz.result, onTimeout]);
 
+  const q = quiz.q;
+  const type = q.type || 'choice';
+  const isBoss = !!quiz.boss;
+  const need = quiz.need || 1;
+  const streak = quiz.streak || 0;
+
+  /* 타이핑 입력값 · 나열 칩 상태 — 문제가 바뀌면(=보스 다음 문제) 비운다 */
+  const [typed, setTyped] = useState('');
+  const [placed, setPlaced] = useState([]);
+  useEffect(() => {
+    setTyped('');
+    setPlaced([]);
+  }, [q.id, quiz.step]);
+
+  const chips = (q.tokens || []).map((word, i) => ({ id: i, word }));
+  const placedWords = placed.map((id) => chips[id]?.word).filter((w) => w !== undefined);
+  const remaining = chips.filter((c) => !placed.includes(c.id));
+  const canSubmitTyping = !quiz.result && typed.trim().length > 0;
+  const canSubmitOrder = !quiz.result && placed.length === chips.length && chips.length > 0;
+
   const categoryLabel = {
     word: t('esc.cat.word'), phrase: t('esc.cat.phrase'), conversation: t('esc.cat.conversation'),
     grammar: t('esc.cat.grammar'), reading: t('esc.cat.reading'),
-  }[quiz.q.cat] || '';
+    typing: t('esc.cat.typing'), order: t('esc.cat.order'),
+  }[q.cat] || '';
+
+  const typeBadge = type === MISSION_TYPING
+    ? { icon: '⌨️', label: t('esc.quiz.typing') }
+    : type === MISSION_ORDER
+      ? { icon: '🧩', label: t('esc.quiz.order') }
+      : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-3 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" data-testid="escape-quiz">
@@ -1174,8 +1258,19 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
             <Lock className="h-3.5 w-3.5 text-accent" /> {t('esc.quiz.lockedDoor')}
           </p>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-primary/5 px-2 py-0.5 text-[10px] font-bold text-primary/70">{level ? t(`esc.level.${levelKey(level)}`) : ''}</span>
-            <span className="rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-bold text-secondary">{categoryLabel}</span>
+            {isBoss ? (
+              <span data-testid="escape-quiz-boss-badge" className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-700">
+                👑 {t('esc.quiz.boss')} {bossProgress(streak, need)}
+              </span>
+            ) : null}
+            {level ? <span className="rounded-full bg-primary/5 px-2 py-0.5 text-[10px] font-bold text-primary/70">{t(`esc.level.${levelKey(level)}`)}</span> : null}
+            {typeBadge ? (
+              <span data-testid="escape-quiz-type" data-type={type} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                {typeBadge.icon} {typeBadge.label}
+              </span>
+            ) : (
+              <span className="rounded-full bg-secondary/10 px-2 py-0.5 text-[10px] font-bold text-secondary">{categoryLabel}</span>
+            )}
           </div>
         </div>
 
@@ -1186,52 +1281,179 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
               style={{ width: `${Math.max(0, Math.min(100, (left / quiz.seconds) * 100))}%` }}
             />
           </div>
-          <p className="text-right text-[10px] font-bold text-muted-foreground">{t('esc.quiz.secondsLeft', { s: left })}</p>
+          <div className="flex items-center justify-between gap-2">
+            {isBoss ? (
+              <span data-testid="escape-quiz-boss-progress" data-streak={streak} data-need={need} className="flex items-center gap-1">
+                {Array.from({ length: need }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={cn('h-2 w-2 rounded-full', i < streak ? 'bg-amber-500' : 'bg-muted-foreground/25')}
+                  />
+                ))}
+                <span className="ml-1 text-[10.5px] font-black text-amber-700">{bossProgress(streak, need)}</span>
+              </span>
+            ) : <span />}
+            <p className="text-right text-[10px] font-bold text-muted-foreground">{t('esc.quiz.secondsLeft', { s: left })}</p>
+          </div>
 
-          {quiz.q.passage && (
+          {isBoss && !quiz.result ? (
+            <p className="mt-1.5 rounded-lg bg-amber-50 px-2 py-1 text-[10.5px] font-bold text-amber-800" data-testid="escape-quiz-boss-intro">
+              {t('esc.quiz.bossIntro', { n: need })}
+            </p>
+          ) : null}
+
+          {q.passage && (
             <p className="mt-1 rounded-xl bg-muted/60 px-3 py-2 text-[12px] leading-relaxed text-primary/80" data-testid="escape-quiz-passage">
-              {quiz.q.passage}
+              {q.passage}
             </p>
           )}
           <p className="mt-2 text-[14.5px] font-bold leading-relaxed text-primary" data-testid="escape-quiz-prompt">
-            {quiz.q.prompt}
+            {q.prompt}
           </p>
+          {q.hint ? (
+            <p className="mt-1 text-[11px] font-semibold text-muted-foreground" data-testid="escape-quiz-hint">힌트 · {q.hint}</p>
+          ) : null}
 
-          <div className="mt-3 grid gap-2">
-            {quiz.q.options.map((opt) => {
-              const chosen = quiz.choice === opt;
-              const isAnswer = String(opt) === String(quiz.q.answer);
-              const show = !!quiz.result;
-              return (
-                <button
-                  key={opt}
-                  type="button"
-                  disabled={!!quiz.result}
-                  onClick={() => onAnswer(opt)}
-                  data-testid="escape-quiz-option"
-                  className={cn(
-                    'rounded-xl border px-3 py-2.5 text-left text-[13px] font-semibold transition',
-                    !show && 'border-border bg-white text-primary hover:border-secondary/60 hover:bg-secondary/5',
-                    show && isAnswer && 'border-secondary bg-secondary/15 text-primary',
-                    show && chosen && !isAnswer && 'border-rose-300 bg-rose-50 text-rose-700',
-                    show && !isAnswer && !chosen && 'border-border bg-white text-muted-foreground opacity-60'
-                  )}
-                >
-                  {opt}
-                </button>
-              );
-            })}
-          </div>
+          {/* ⌨️ 타이핑 */}
+          {type === MISSION_TYPING ? (
+            <form
+              className="mt-3 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (canSubmitTyping) onAnswer(typed);
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                disabled={!!quiz.result}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                inputMode="text"
+                aria-label={t('esc.quiz.typing')}
+                data-testid="escape-quiz-typing-input"
+                placeholder={t('esc.quiz.typingPlaceholder')}
+                className={cn(
+                  'min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-[14px] font-semibold outline-none transition',
+                  quiz.result
+                    ? (quiz.result === 'correct' ? 'border-secondary bg-secondary/10 text-primary' : 'border-rose-300 bg-rose-50 text-rose-700')
+                    : 'border-border bg-white text-primary focus:border-secondary',
+                )}
+              />
+              <button
+                type="submit"
+                disabled={!canSubmitTyping}
+                data-testid="escape-quiz-submit"
+                className="shrink-0 rounded-xl bg-primary px-3.5 py-2.5 text-[12.5px] font-black text-white transition disabled:opacity-40"
+              >
+                {t('esc.quiz.submit')}
+              </button>
+            </form>
+          ) : null}
+
+          {/* 🧩 문장 순서 나열 */}
+          {type === MISSION_ORDER ? (
+            <div className="mt-3">
+              <div
+                data-testid="escape-quiz-order-answer"
+                className={cn(
+                  'flex min-h-[52px] flex-wrap items-center gap-1.5 rounded-xl border-2 border-dashed px-2 py-2',
+                  quiz.result
+                    ? (quiz.result === 'correct' ? 'border-secondary bg-secondary/5' : 'border-rose-300 bg-rose-50/60')
+                    : 'border-border bg-muted/30',
+                )}
+              >
+                {placedWords.length === 0 ? (
+                  <span className="px-1 text-[11.5px] text-muted-foreground">{t('esc.quiz.orderHint')}</span>
+                ) : placedWords.map((word, i) => (
+                  <button
+                    key={`placed-${placed[i]}`}
+                    type="button"
+                    disabled={!!quiz.result}
+                    onClick={() => setPlaced((cur) => cur.filter((id) => id !== placed[i]))}
+                    data-testid="escape-quiz-order-placed"
+                    className="rounded-lg bg-primary px-2 py-1 text-[12.5px] font-bold text-white"
+                  >
+                    {word}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5" data-testid="escape-quiz-order-pool">
+                {remaining.map((chip) => (
+                  <button
+                    key={`chip-${chip.id}`}
+                    type="button"
+                    disabled={!!quiz.result}
+                    onClick={() => setPlaced((cur) => [...cur, chip.id])}
+                    data-testid="escape-quiz-order-chip"
+                    className="rounded-lg border border-border bg-white px-2.5 py-1.5 text-[12.5px] font-bold text-primary transition hover:border-secondary/60 hover:bg-secondary/5"
+                  >
+                    {chip.word}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={!canSubmitOrder}
+                onClick={() => onAnswer(placedWords)}
+                data-testid="escape-quiz-submit"
+                className="mt-2 w-full rounded-xl bg-primary px-3 py-2.5 text-[12.5px] font-black text-white transition disabled:opacity-40"
+              >
+                {t('esc.quiz.submit')}
+              </button>
+            </div>
+          ) : null}
+
+          {/* 4지선다 */}
+          {type !== MISSION_TYPING && type !== MISSION_ORDER ? (
+            <div className="mt-3 grid gap-2">
+              {(q.options || []).map((opt) => {
+                const chosen = quiz.choice === opt;
+                const isAnswer = String(opt) === String(q.answer);
+                const show = !!quiz.result;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={!!quiz.result}
+                    onClick={() => onAnswer(opt)}
+                    data-testid="escape-quiz-option"
+                    className={cn(
+                      'rounded-xl border px-3 py-2.5 text-left text-[13px] font-semibold transition',
+                      !show && 'border-border bg-white text-primary hover:border-secondary/60 hover:bg-secondary/5',
+                      show && isAnswer && 'border-secondary bg-secondary/15 text-primary',
+                      show && chosen && !isAnswer && 'border-rose-300 bg-rose-50 text-rose-700',
+                      show && !isAnswer && !chosen && 'border-border bg-white text-muted-foreground opacity-60'
+                    )}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
 
           {quiz.result && (
             <div className={cn('mt-3 rounded-xl px-3 py-2', quiz.result === 'correct' ? 'bg-secondary/10' : 'bg-rose-50')} data-testid="escape-quiz-result">
               <p className={cn('text-[12.5px] font-black', quiz.result === 'correct' ? 'text-secondary' : 'text-rose-600')}>
-                {quiz.result === 'correct' ? t('esc.quiz.correct') : t('esc.quiz.wrong')}
+                {quiz.result === 'correct'
+                  ? (isBoss
+                    ? (streak >= need ? t('esc.quiz.bossClear') : t('esc.quiz.bossNext', { s: streak, n: need }))
+                    : t('esc.quiz.correct'))
+                  : (isBoss ? t('esc.quiz.bossFail') : t('esc.quiz.wrong'))}
               </p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-primary/75">{quiz.q.why}</p>
+              {quiz.result === 'wrong' ? (
+                <p className="mt-0.5 text-[11.5px] font-bold leading-relaxed text-primary" data-testid="escape-quiz-answer">
+                  {t('esc.quiz.answerIs', { a: q.answer })}
+                </p>
+              ) : null}
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-primary/75">{q.why}</p>
             </div>
           )}
-          {!quiz.result && (
+          {!quiz.result && type !== MISSION_TYPING && type !== MISSION_ORDER && (
             <p className="mt-2 flex items-center gap-1 text-[10.5px] text-muted-foreground">
               <Sparkles className="h-3 w-3" /> {t('esc.quiz.hint')}
             </p>
