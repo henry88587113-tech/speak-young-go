@@ -10,6 +10,8 @@
  */
 import { base44 } from '@/api/base44Client';
 import { signInRealUser } from '@/api/localSession';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { ensureYounggoApp } from '@/lib/younggoFirebase';
 
 const ITERATIONS = 120000;
 
@@ -190,4 +192,74 @@ export async function signInEmail({ email, password }) {
   }
   signInRealUser(user, profile);
   return { ok: true, user, profile, home: homeForRole(profile?.primary_role || 'learner') };
+}
+
+/** 구글 원클릭 로그인 / 가입 */
+export async function signInGoogle() {
+  try {
+    const { auth } = await ensureYounggoApp();
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const result = await signInWithPopup(auth, provider);
+    const fbUser = result?.user;
+    if (!fbUser) return { ok: false, message: '구글 로그인을 완료하지 못했어요.' };
+
+    const email = normalizeEmail(fbUser.email);
+    const name = String(fbUser.displayName || email.split('@')[0] || '회원').trim();
+
+    let userRow = await findByEmail(email);
+    let profileRow = null;
+
+    if (!userRow) {
+      userRow = await base44.entities.User.create({
+        email,
+        full_name: name,
+        role: 'user',
+        signup_channel: 'google-oauth',
+      });
+      profileRow = await base44.entities.UserProfile.create({
+        user_id: userRow.id,
+        email,
+        display_name: name,
+        nickname: name.split(/\s+/)[0] || '학습자',
+        primary_role: 'learner',
+        approval_status: 'approved',
+        level: 1,
+        school_type: '',
+        total_score: 0,
+        games_completed: 0,
+        streak_days: 0,
+        ranking_public: true,
+        signup_channel: 'google-oauth',
+      });
+    } else {
+      const list = await base44.entities.UserProfile.filter({ user_id: userRow.id });
+      profileRow = list?.[0] || null;
+      if (!profileRow) {
+        try {
+          profileRow = await base44.entities.UserProfile.create({
+            user_id: userRow.id,
+            email,
+            display_name: name,
+            nickname: name.split(/\s+/)[0] || '학습자',
+            primary_role: 'learner',
+            approval_status: 'approved',
+            level: 1,
+            ranking_public: true,
+            signup_channel: 'google-oauth',
+          });
+        } catch (err) {
+          profileRow = null;
+        }
+      }
+    }
+
+    signInRealUser(userRow, profileRow);
+    return { ok: true, user: userRow, profile: profileRow, home: homeForRole(profileRow?.primary_role || 'learner') };
+  } catch (err) {
+    if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+      return { ok: false, message: '구글 로그인을 취소했어요.' };
+    }
+    return { ok: false, message: `구글 로그인 오류: ${err?.message || err?.code || '잠시 후 다시 시도해 주세요.'}` };
+  }
 }
