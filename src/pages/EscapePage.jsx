@@ -729,11 +729,21 @@ export default function EscapePage() {
 
   useEffect(() => {
     const onKey = (e) => {
+      // ⌨️ 한글 조합 중·입력창에서 글자를 칠 때는 이동 키를 절대 가로채지 않는다
+      //    (방탈출 타이핑 문제에서 'at'→'t', 'so'→'o' 처럼 글자가 잘리던 치명 버그)
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented) return;
+      const t = e.target;
+      const tag = String(t?.tagName || '').toUpperCase();
+      const el = typeof document !== 'undefined' ? document.activeElement : null;
+      const activeTag = String(el?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || el?.isContentEditable) return;
       const dir = dirFromKey(e.key);
       if (!dir) return;
       if (screen !== 'play') return;
-      e.preventDefault();// 화살표·스페이스로 화면이 스크롤되지 않게
       if (quiz) return;
+      e.preventDefault();// 화살표·스페이스로 화면이 스크롤되지 않게
       queueMove(dir);
     };
     window.addEventListener('keydown', onKey);
