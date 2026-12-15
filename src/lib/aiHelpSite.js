@@ -64,10 +64,10 @@ export const AI_HELP_SITE = {
         en: ['class', 'lesson', 'enroll', 'apply', 'tuition', 'private'],
       },
       answer: {
-        ko: '수업 신청은 [수업 신청] 화면에서 하시면 돼요. 원하는 시간과 과정을 고르면 담당 선생님이 확인해 드립니다.',
-        en: 'Use Apply for a class — pick a time and course, and a teacher will confirm it.',
+        ko: '수업 신청은 [수업 신청] 화면에서 하시면 돼요. 처음이면 [레벨 테스트]로 실력을 먼저 확인해 보시고, 원하는 시간과 과정을 고르면 담당 선생님이 확인해 드립니다.',
+        en: 'Use Apply for a class — the Level test first if you are new, then pick a time and course and a teacher confirms.',
       },
-      links: ['study', 'guide', 'sales'],
+      links: ['study', 'levelTest', 'sales'],
       followups: {
         ko: ['무료 체험 몇 회?', '가맹점 문의', 'AI 아바타 대화하기'],
         en: ['How many free trials?', 'Academy partnership'],
