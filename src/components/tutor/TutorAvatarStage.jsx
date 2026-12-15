@@ -7,22 +7,34 @@ import { syntheticLipSyncLevel } from '@/lib/lipSync';
  *
  *  · 기본은 사람 선생님 사진(public/tutor-ava-human.jpg) 아바타.
  *  · 사진을 못 불러오면(오프라인·차단) 같은 자리에 SVG 얼굴 아바타로 자동 대체한다.
- *  · 사진 위에 입 모양 오버레이·눈꺼풀·얼굴 뒤 빛·음성 파형을 얹어 "정말 말하는" 느낌을 만든다.
- *  · 말할 때는 **실제 음성 파형**(energyRef · Web Audio AnalyserNode)에 맞춰 입이 열렸다 닫힌다.
+ *  · 사진은 그대로 두고(가짜 입 스티커 없음), 눈꺼풀·테두리 빛 링·음성 파형으로 "정말 말하는" 느낌을 만든다.
+ *  · 말할 때는 **실제 음성 파형**(energyRef · Web Audio AnalyserNode)에 맞춰
+ *    카드 테두리 빛 링이 맥동하고, 하단 파형 막대가 출렁이며, 고개가 말하는 리듬으로 살짝 끄덕인다.
  *    (lib/lipSync.js → lib/voiceTts.js 가 매 프레임 음량을 energyRef 로 넣어 준다)
  *  · 말하지 않을 때는 눈 깜박임·호흡·미세한 끄덕임, 들을 때는 테두리 맥동과 고개 기울임.
  */
 
 const IMG_W = 768;
 const IMG_H = 1152;
-/** 사진 안에서의 입 위치 (비율) */
-const MOUTH = { x: 0.501, y: 0.43 };
+/** 사진에서 화면 중심에 두고 싶은 지점(입 부근) 비율 — 구도 잡기용 */
+const FACE_FOCUS = { y: 0.43 };
 /** 사진 안에서의 눈 위치 (비율) — 깜박임 오버레이용 */
 const EYES = [{ x: 0.349, y: 0.306 }, { x: 0.651, y: 0.306 }];
+/** 음성 파형 막대 — 가운데가 가장 크게 출렁이도록 */
+const BAR_WEIGHTS = [0.56, 0.86, 1, 0.86, 0.56];
 
 /** 다음 깜박임까지 쉬는 시간(ms) */
 function nextBlinkDelay() {
   return 2200 + Math.random() * 3600;
+}
+
+/** '#2563EB' → 'rgba(37,99,235,0.42)' — 프레임마다 빛 세기를 바꿔야 해서 필요하다 */
+function withAlpha(hex, alpha) {
+  const raw = String(hex || '#2563eb').replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  const n = parseInt(full, 16);
+  if (!Number.isFinite(n) || full.length !== 6) return `rgba(37,99,235,${alpha})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 function SvgTutorFace({ speaking, energyRef }) {
@@ -36,8 +48,9 @@ function SvgTutorFace({ speaking, energyRef }) {
       const target = speaking ? Math.min(1, Math.max(0, energyRef?.current || 0)) : 0;
       current += (target - current) * (target > current ? 0.45 : 0.18);
       if (mouthRef.current) {
-        mouthRef.current.setAttribute('ry', String(3 + current * 13));
-        mouthRef.current.setAttribute('opacity', String(0.55 + current * 0.45));
+        // 도형 대체 얼굴은 그림 속 입이므로 살짝만 벌린다(사진 위 스티커 아님)
+        mouthRef.current.setAttribute('ry', String(4 + current * 6));
+        mouthRef.current.setAttribute('opacity', String(0.6 + current * 0.3));
       }
     };
     raf = requestAnimationFrame(tick);
@@ -88,8 +101,10 @@ export default function TutorAvatarStage({
 }) {
   const stageRef = useRef(null);
   const faceRef = useRef(null);
-  const mouthRef = useRef(null);
   const glowRef = useRef(null);
+  const haloRef = useRef(null); // 카드 테두리 빛 링 (음량에 맞춰 맥동)
+  const rippleRef = useRef(null); // 한 박자 늦게 따라오는 안쪽 링 — 파형이 번지는 느낌
+  const barRefs = useRef([]); // 하단 음성 파형 막대
   const lidRefs = useRef([null, null]);
   const localEnergyRef = useRef(0);
   const energyRef = energyRefProp || localEnergyRef;
@@ -117,7 +132,7 @@ export default function TutorAvatarStage({
       const w = IMG_W * scale;
       const h = IMG_H * scale;
       // 세로로 긴 화면에서 입이 이름표에 가리지 않도록 사진을 위로 당긴다.
-      const idealTop = ch * 0.54 - MOUTH.y * h;
+      const idealTop = ch * 0.54 - FACE_FOCUS.y * h;
       const top = Math.max(ch - h, Math.min(0, idealTop));
       setBox({ w, h, left: (cw - w) / 2, top });
     };
@@ -136,6 +151,7 @@ export default function TutorAvatarStage({
     let raf = 0;
     let current = 0; // 입 벌림(부드럽게 따라감)
     let lid = 0; // 눈꺼풀(0=뜸, 1=감음)
+    let lag = 0; // 빛 링이 한 박자 늦게 따라오는 값
     let blinkAt = performance.now() + nextBlinkDelay();
     let blinkStart = 0;
     let last = performance.now();
@@ -156,18 +172,31 @@ export default function TutorAvatarStage({
       // 열 때 빠르게, 닫을 때 부드럽게 — 사람 입과 비슷한 곡선
       current += (raw - current) * (raw > current ? 0.5 : 0.22);
       const open = current;
+      lag += (open - lag) * 0.09; // 테두리 빛이 살짝 늦게 번지며 따라온다
 
-      if (mouthRef.current) {
-        mouthRef.current.style.transform =
-          `translate(-50%, -50%) scale(${1 + open * 0.12}, ${0.6 + open * 0.7})`;
-        mouthRef.current.style.opacity = String(Math.min(0.55, open * 0.62));
-        // QA 확인용: 지금 입 모양이 실제 음성 파형인지(analyser) 대체 파형인지(fallback)
-        mouthRef.current.dataset.lip = useFallback ? 'fallback' : rawEnergy > 0.05 ? 'analyser' : 'silent';
-      }
       if (glowRef.current) {
-        glowRef.current.style.opacity = String(0.16 + open * 0.5);
-        glowRef.current.style.transform = `translate(-50%, -50%) scale(${1 + open * 0.06})`;
+        glowRef.current.style.opacity = String(0.14 + open * 0.46);
+        glowRef.current.style.transform = `translate(-50%, -50%) scale(${1 + open * 0.07})`;
       }
+      /* 목소리 빛 링 — 카드 테두리가 음량에 맞춰 맥동한다(입 스티커 대신) */
+      if (haloRef.current) {
+        haloRef.current.style.opacity = String(0.1 + open * 0.7);
+        haloRef.current.style.transform = `scale(${1 + open * 0.008})`;
+        // QA 확인용: 지금 링이 실제 음성 파형인지(analyser) 대체 파형인지(fallback)
+        haloRef.current.dataset.lip = useFallback ? 'fallback' : rawEnergy > 0.05 ? 'analyser' : 'silent';
+        haloRef.current.dataset.energy = open.toFixed(2);
+      }
+      if (rippleRef.current) {
+        rippleRef.current.style.opacity = String(0.05 + lag * 0.5);
+      }
+      /* 하단 파형 막대 — 실제 음량(open)에 막대별 무게·위상을 곱해 출렁인다 */
+      barRefs.current.forEach((el, i) => {
+        if (!el) return;
+        const weight = BAR_WEIGHTS[i] ?? 0.6;
+        const wobble = 0.62 + 0.38 * Math.sin(t * 8.6 + i * 1.9);
+        el.style.height = `${(3 + open * weight * (10 + 9 * wobble)).toFixed(2)}px`;
+        el.style.opacity = String(open > 0.03 ? 0.55 + Math.min(0.45, open) : 0.3);
+      });
 
       /* 눈 깜박임 — 말하지 않을 때만(가끔), 말할 때는 아주 짧게 */
       if (blinkStart === 0 && now >= blinkAt) blinkStart = now;
@@ -191,10 +220,12 @@ export default function TutorAvatarStage({
       if (faceRef.current) {
         const breath = Math.sin(t * 1.15) * 1.6; // 호흡
         const nod = listeningRef.current ? Math.sin(t * 3.4) * 1.1 : 0;
-        const talk = open * Math.sin(t * 7.2) * 0.9;
-        const tiltX = listeningRef.current ? Math.sin(t * 0.9) * 1.3 : 0;
+        // 말할 때: 말의 리듬으로 살짝 끄덕이고, 음량이 크면 고개가 조금 들린다
+        const talkNod = open * (Math.sin(t * 2.4) * 1.5 + Math.sin(t * 7.2) * 0.6);
+        const bounce = -open * 2.2;
+        const tiltX = listeningRef.current ? Math.sin(t * 0.9) * 1.3 : open * Math.sin(t * 1.6) * 0.5;
         faceRef.current.style.transform =
-          `translateY(${breath + nod + talk}px) rotate(${tiltX}deg) scale(${1 + Math.sin(t * 1.15) * 0.0018})`;
+          `translateY(${breath + nod + talkNod + bounce}px) rotate(${tiltX}deg) scale(${1 + Math.sin(t * 1.15) * 0.0018 + open * 0.004})`;
       }
     };
     raf = requestAnimationFrame(tick);
@@ -275,25 +306,6 @@ export default function TutorAvatarStage({
                   />
                 ))}
 
-                {/* 입 — 실제 음성 파형에 맞춰 열리는 오버레이 */}
-                <div
-                  ref={mouthRef}
-                  className="pointer-events-none absolute rounded-full"
-                  style={{
-                    left: `${MOUTH.x * 100}%`,
-                    top: `${MOUTH.y * 100}%`,
-                    width: '9.5%',
-                    height: '3.8%',
-                    transform: 'translate(-50%, -50%) scale(1, 0.45)',
-                    background:
-                      'radial-gradient(ellipse at 50% 42%, rgba(58,14,22,0.95) 0%, rgba(96,32,42,0.72) 52%, rgba(120,50,55,0.18) 88%, transparent 100%)',
-                    boxShadow: '0 0 10px rgba(0,0,0,0.22)',
-                    filter: 'blur(2px)',
-                    opacity: 0,
-                    willChange: 'transform, opacity',
-                  }}
-                  data-testid="tutor-avatar-mouth"
-                />
               </div>
 
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
@@ -301,6 +313,29 @@ export default function TutorAvatarStage({
           )
         )}
       </div>
+
+      {/* 목소리 빛 링 — 말할 때 실제 음량에 맞춰 카드 테두리가 맥동한다(가짜 입 대신) */}
+      <div
+        ref={haloRef}
+        className="pointer-events-none absolute inset-0 rounded-3xl"
+        style={{
+          boxShadow: `inset 0 0 0 2px ${withAlpha(primaryColor, 0.6)}, inset 0 0 30px ${withAlpha(primaryColor, 0.45)}`,
+          opacity: 0.1,
+          willChange: 'opacity, transform',
+        }}
+        data-testid="tutor-avatar-halo"
+        aria-hidden="true"
+      />
+      <div
+        ref={rippleRef}
+        className="pointer-events-none absolute inset-[8px] rounded-[18px]"
+        style={{
+          boxShadow: `inset 0 0 0 1px ${withAlpha(primaryColor, 0.55)}, inset 0 0 18px ${withAlpha(primaryColor, 0.28)}`,
+          opacity: 0.05,
+          willChange: 'opacity',
+        }}
+        aria-hidden="true"
+      />
 
       {listening && (
         <div
@@ -351,12 +386,17 @@ export default function TutorAvatarStage({
           {subtitle ? <p className="truncate text-[10px] text-white/65">{subtitle}</p> : null}
         </div>
         {speaking ? (
-          <span className="flex h-5 items-end gap-[2px]" data-testid="tutor-avatar-wave" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((i) => (
+          <span className="flex h-6 items-end gap-[3px]" data-testid="tutor-avatar-wave" aria-hidden="true">
+            {BAR_WEIGHTS.map((_, i) => (
               <span
                 key={i}
-                className="w-[2px] animate-pulse rounded-full bg-emerald-300/90"
-                style={{ animationDelay: `${i * 0.12}s`, height: `${6 + (i % 3) * 4}px` }}
+                ref={(el) => { barRefs.current[i] = el; }}
+                className="w-[3px] rounded-full"
+                style={{
+                  height: `${3 + (BAR_WEIGHTS[i] || 0.6) * 12}px`,
+                  background: `linear-gradient(to top, ${withAlpha(primaryColor, 0.55)}, #a7f3d0)`,
+                  willChange: 'height, opacity',
+                }}
               />
             ))}
           </span>
