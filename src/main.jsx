@@ -8,6 +8,8 @@ import { dumpAll, applyRemote, setServerSnapshot } from '@/api/localDb'
 import { syncWebzineSeed, syncDemoBuddyLinks } from '@/api/seedSync'
 import '@/index.css'
 import { installErrorCollector, installBugButton } from '@/lib/errorReporter'
+import { installAiHelp } from '@/lib/aiHelpWidget'
+import { AI_HELP_SITE } from '@/lib/aiHelpSite'
 
 // 데모 역할 전환 등에서 react-router 밖에서도 화면을 옮길 수 있게 연결한다.
 registerNavigator((path) => {
@@ -20,6 +22,12 @@ installErrorCollector({ site: 'younggo' })
 if (typeof document !== 'undefined') {
   if (document.body) installBugButton({ site: 'younggo' })
   else document.addEventListener('DOMContentLoaded', () => installBugButton({ site: 'younggo' }))
+}
+
+// 💬 AI 안내 도우미 — 내장 FAQ(즉시) + 무료 LLM(0원) 폴백 (우하단 🐛 버튼 위에 뜬다)
+if (typeof document !== 'undefined') {
+  if (document.body) installAiHelp(AI_HELP_SITE)
+  else document.addEventListener('DOMContentLoaded', () => installAiHelp(AI_HELP_SITE))
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root'))
