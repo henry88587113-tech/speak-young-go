@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
 
 /**
  * VideoCallStage — AI 선생님과의 대화를 '화상통화' 화면으로 보여 주는 전체 화면 무대.
@@ -42,6 +43,7 @@ export default function VideoCallStage({
   onToggleSound,
   turns = 0,
   primaryColor = '#00c78a',
+  energyRef = null,
   labels = {},
 }) {
   if (!open) return null;
@@ -133,13 +135,25 @@ export default function VideoCallStage({
               )}
               data-testid="video-call-status"
             >
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full bg-current',
-                  (speaking || listening) && 'animate-pulse',
-                  thinking && 'animate-ping'
-                )}
-              />
+              {speaking ? (
+                <VoiceWaveBars
+                  speaking
+                  energyRef={energyRef}
+                  height={12}
+                  barWidth={2.5}
+                  gap={2}
+                  className="text-current"
+                  testId="video-call-wave"
+                />
+              ) : (
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full bg-current',
+                    listening && 'animate-pulse',
+                    thinking && 'animate-ping'
+                  )}
+                />
+              )}
               {statusText}
             </span>
           </div>

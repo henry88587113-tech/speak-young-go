@@ -1544,6 +1544,7 @@ export default function AiTutorPage() {
         )}
         name="Ava"
         subtitle={t('tutor.avatar.sub')}
+        energyRef={energyRef}
         speaking={speaking}
         listening={avatarListening}
         thinking={busy || callState === 'thinking'}
