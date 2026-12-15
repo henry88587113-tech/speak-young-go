@@ -1,14 +1,14 @@
 /**
  * voiceTts.js — 성우급 음성(Edge-TTS) 재생 엔진.
  *
- *   GET https://younggo-voice-api.vercel.app/api/tts?text=...&voice=en-US-AvaMultilingualNeural
+ *   GET https://younggo-voice-api.vercel.app/api/tts?text=...&voice=en-US-JennyNeural
  *   → audio/mpeg (MP3) 를 받아 Audio 엘리먼트로 재생한다.
  *
  * 설계 메모
  *  · 한 개의 공용 <audio> 엘리먼트를 계속 재사용한다.
  *    (안드로이드 크롬·iOS 사파리는 "사용자 제스처 안에서 한 번 재생에 성공한 엘리먼트"를
  *     이후에도 계속 재생할 수 있게 해 주기 때문에, 매번 new Audio() 하면 자동재생이 막힌다)
- *  · 500자 제한 → 120자 문장 단위로 나눠 순차 재생한다(첫소리를 빨리 내기 위해).
+ *  · 500자 제한 → 첫 구절은 58자, 그 뒤는 120자 단위로 나눠 순차 재생한다(첫소리를 빨리 내기 위해).
  *    뒤 문장은 재생되는 동안 미리 병렬로 받아 두어 사이 공백을 줄인다.
  *  · 받은 MP3 는 Blob 으로 메모리에 조금 캐시해 두어 같은 문장을 다시 들을 때 즉시 재생한다.
  *  · 실패(네트워크·타임아웃·HTTP 오류·재생 오류)는 onError 로 알린다.
@@ -24,10 +24,16 @@ export const VOICE_API_BASE = 'https://younggo-voice-api.vercel.app/api/tts';
  * 465자를 한 번에 요청하면 25초 걸린다 → 첫소리가 빨리 나오도록 120자씩 나눈다.
  */
 const MAX_CHARS = 120;
-/** 첫 문장은 이 시간 안에 받지 못하면 실패로 보고 즉시 폴백한다 */
-const FIRST_TIMEOUT_MS = 9000;
+/**
+ * 첫 구절은 더 짧게 — 서버는 합성 시간이 글자 수에 거의 비례한다.
+ *  (실측 2026-12-15: 같은 성우로 60자 ≈ 0.9초 · 140자 ≈ 2.3초 — 첫소리는 첫 구절 길이로 결정된다)
+ * 45~60자로 자르면 첫마디가 훨씬 빨리 들리고, 남은 문장은 그 사이 병렬로 받아 둔다.
+ */
+const FIRST_MAX_CHARS = 58;
+/** 첫 구절은 이 시간 안에 받지 못하면 실패로 보고 즉시 브라우저 음성으로 폴백한다 */
+const FIRST_TIMEOUT_MS = 4500;
 /** 뒤 문장은 재생되는 동안 미리 받으므로 여유를 둔다 */
-const NEXT_TIMEOUT_MS = 20000;
+const NEXT_TIMEOUT_MS = 14000;
 const PREFETCH_MAX = 5;
 const CACHE_LIMIT = 24;
 
@@ -36,7 +42,10 @@ const LATIN = /[A-Za-z]/;
 
 /** 언어별 기본 성우 */
 export const VOICES = {
-  en: 'en-US-AvaMultilingualNeural', // Ava · 영어 아바타
+  // Ava 역 — 다국어 성우(AvaMultilingual)는 이 서버에서 합성이 7배 느렸다.
+  //  실측 2026-12-15: 60자 AvaMultilingual 6.9초 vs Jenny 0.9초, 140자 15.4초 vs 2.3초.
+  //  Jenny 는 같은 미국 여성 대화체라 목소리 결은 그대로면서 첫소리가 2~7초 빨라진다.
+  en: 'en-US-JennyNeural', // Ava · 영어 아바타 (미국 여성 · 친근한 대화체)
   ko: 'ko-KR-SunHiNeural', // 선희 · 한국어 안내
 };
 
@@ -179,6 +188,38 @@ export function splitText(text, max = MAX_CHARS) {
   }
   flush();
   return out.filter(Boolean);
+}
+
+/* ────────────────────────── 자르기: 첫 구절은 짧게 ────────────────────────── */
+
+function cleanSpeechText(text) {
+  return String(text || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+}
+
+/**
+ * 첫 구절을 짧게(기본 58자) 떼고, 나머지는 120자 단위로 나눈다.
+ *  서버가 '문장 전체를 합성한 뒤' 응답하므로, 첫 요청이 짧아야 첫소리가 빨리 난다.
+ *  문장 끝 → 절(, ; :) → 단어 순으로 자연스러운 자리를 고른다.
+ */
+export function splitSpeech(text) {
+  const clean = cleanSpeechText(text);
+  if (!clean) return [];
+  if (clean.length <= FIRST_MAX_CHARS) return [clean];
+
+  const head = clean.slice(0, FIRST_MAX_CHARS);
+  let cut = -1;
+  for (const mark of ['. ', '! ', '? ', '。', '！', '？', ', ', '; ', ' — ', ' - ', ': ']) {
+    const at = head.lastIndexOf(mark);
+    if (at > cut) cut = at + mark.length;
+  }
+  if (cut < 20) {
+    const space = head.lastIndexOf(' ');
+    cut = space > 20 ? space + 1 : FIRST_MAX_CHARS;
+  }
+  const first = clean.slice(0, cut).trim();
+  const rest = clean.slice(cut).trim();
+  if (!first) return splitText(clean);
+  return [first, ...splitText(rest)];
 }
 
 /* ────────────────────────────── 성우 선택 ────────────────────────────── */
@@ -363,7 +404,7 @@ function playBlob(blob, state, onEnergy) {
  */
 export function speakVoiceApi({ text, lang = 'en-US', voice, rate = '-6%', onEnergy, onChunk, onEnd, onError }) {
   const value = String(text || '').trim();
-  const chunks = splitText(value);
+  const chunks = splitSpeech(value);
   const durationMs = estimateVoiceMs(value);
 
   if (!chunks.length) {

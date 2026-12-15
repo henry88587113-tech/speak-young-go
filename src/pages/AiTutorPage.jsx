@@ -27,6 +27,7 @@ import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
   createRecognizer, ttsSupported,
 } from '@/lib/tutorSpeech';
+import { createUtteranceCollector, DEFAULT_SETTLE_MS as HEARD_SETTLE_MS } from '@/lib/tutorUtterance';
 import {
   loadGeminiSettings, saveGeminiSettings, clearGeminiSettings, requestGeminiTutor,
   testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
@@ -517,12 +518,15 @@ export default function AiTutorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ── 통화 모드: 선생님이 말한 뒤 자동으로 듣기 ── */
+  /* ── 통화 모드: 선생님이 말한 뒤 자동으로 듣기 ──
+   *  · 수집기(tutorUtterance)가 내 말을 '한 문장'으로 모은다.
+   *    → 0.5~1초 숨 고르기로는 끊기지 않고, 문장이 끝난 뒤 1.6초 조용해야 넘어간다.
+   *  · [말 끝 · 보내기] 를 누르면 기다리지 않고 바로 넘긴다(수동 전송).
+   *  · AI 가 말하는 중·답을 만드는 중에는 듣지 않는다(스피커 소리를 자기 말로 듣는 자문자답 차단). */
   const beginListening = useCallback(() => {
     const call = callRef.current;
     if (!call.active) return;
     // AI 가 아직 말하거나 답을 만드는 중이면 마이크를 켜지 않는다.
-    // (스피커로 나온 Ava 목소리를 자기 말로 듣는 자문자답 차단 — 끝난 뒤에 다시 예약한다)
     if (isAiSpeakingRef.current || busyRef.current) {
       resumeListeningSoonRef.current?.();
       return;
@@ -536,89 +540,36 @@ export default function AiTutorPage() {
     const token = call.token;
     setNotice('');
     setCallHeard('');
-    const rec = createRecognizer({
-      continuous: false,
-      // 라이브러리 차원의 2중 차단 — 발화 중·답변 작성 중이면 인식기가 결과를 버린다
+    const listener = createUtteranceCollector({
+      settleMs: HEARD_SETTLE_MS,
       isBlocked: () => isAiSpeakingRef.current || busyRef.current,
-      onResult: (text, isFinal) => {
-        if (!callRef.current.active || callRef.current.token !== token) return;
-        // ① AI 가 말하는 중에는 onresult 를 절대 처리하지 않는다
-        if (isAiSpeakingRef.current || busyRef.current) return;
-        const heard = String(text || '').trim();
-        if (!heard) return;
-        // ② 스피커 잔향(자문자답) — 방금 AI 가 한 말과 겹치는 문장은 사용자 발화로 보지 않는다
-        if (isLikelyEcho(heard, aiSpeechRef.current)) {
-          if (typeof console !== 'undefined') console.info('[tutor][echo] 스피커 잔향 무시:', heard.slice(0, 60));
-          if (isFinal) {
-            const c = callRef.current;
-            c.echoDrop = true; // onEnd 가 '무음'으로 세지 않게
-            if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
-            setCallHeard('');
-            resumeListeningSoonRef.current?.(400);
-          }
-          return;
-        }
-        setCallHeard(heard);
-        if (isFinal) {
-          const c = callRef.current;
-          c.silentTurns = 0;
-          if (c.timer) { clearTimeout(c.timer); c.timer = null; }
-          setCallPhase('thinking');
-          if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
-          sendRef.current?.(heard, { fromCall: true });
-        }
-      },
-      onEnd: () => {
+      // 스피커로 나간 Ava 목소리가 그대로 돌아온 잔향은 문장에 넣지 않는다
+      isEcho: (text) => isLikelyEcho(text, aiSpeechRef.current),
+      onHeard: (text) => {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
-        if (callStateRef.current !== 'listening') return;
-        if (c.echoDrop) { c.echoDrop = false; return; } // 에코로 버린 경우 — 재청취는 따로 예약돼 있다
-        if (c.timer) { clearTimeout(c.timer); c.timer = null; }
-        // 통화가 끝날 때까지는 계속 듣는다 — 무음 몇 번으로 마이크를 끄지 않는다.
-        // (모바일 크롬은 no-speech·일시 끊김이 잦아 '중간에 통화가 끊긴' 것처럼 보였다)
-        c.silentTurns += 1;
-        setCallHeard('');
-        const delay = c.silentTurns >= 3 ? 1200 : 600;
-        c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, delay);
+        setCallHeard(text);
+      },
+      onUtterance: (text) => {
+        const c = callRef.current;
+        if (!c.active || c.token !== token) return;
+        c.rec = null;
+        c.silentTurns = 0;
+        setCallHeard(text);
+        setCallPhase('thinking');
+        sendRef.current?.(text, { fromCall: true });
       },
       onError: (message, code) => {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
-        // 마이크 권한이 거부된 경우에만 멈춘다. 나머지 일시 오류는 다시 듣는다.
-        if (code === 'not-allowed' || code === 'service-not-allowed') {
-          setNotice(message);
-          setCallPhase('paused');
-          return;
-        }
-        if (c.timer) { clearTimeout(c.timer); c.timer = null; }
-        c.silentTurns += 1;
-        setNotice(c.silentTurns >= 4 ? message : '');
-        c.timer = setTimeout(() => { c.timer = null; beginListeningRef.current?.(); }, 900);
+        setNotice(message);
+        // 마이크 권한이 거부된 경우에만 멈춘다 — 나머지는 수집기가 계속 다시 듣는다
+        if (code === 'not-allowed' || code === 'service-not-allowed') setCallPhase('paused');
       },
     });
-    if (!rec) {
-      setCallPhase('paused');
-      setNotice(t('tutor.call.unsupported'));
-      return;
-    }
-    call.rec = rec;
+    call.rec = listener;
     setCallPhase('listening');
-    try {
-      rec.start();
-    } catch (e) {
-      setCallPhase('paused');
-      setNotice(t('tutor.call.unsupported'));
-      return;
-    }
-    if (call.timer) clearTimeout(call.timer);
-    call.timer = setTimeout(() => {
-      const c = callRef.current;
-      c.timer = null;
-      if (!c.active) return;
-      c.silentTurns += 1;
-      if (c.rec) { try { c.rec.abort(); } catch (e) { /* noop */ } c.rec = null; }
-      // abort → onEnd 가 잠시 뒤 다시 듣기를 시작한다(9초 무음으로 통화를 멈추지 않는다)
-    }, 9000);
+    listener.start();
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
 
@@ -635,6 +586,13 @@ export default function AiTutorPage() {
     }, delay);
   }, []);
   resumeListeningSoonRef.current = resumeListeningSoon;
+
+  /* 화면의 [말 끝 · 보내기] — 침묵 1.6초를 기다리지 않고 지금까지 들린 문장을 바로 보낸다 */
+  const sendHeardNow = useCallback(() => {
+    const c = callRef.current;
+    if (!c.active) return;
+    c.rec?.flush?.();
+  }, []);
 
   const startCall = useCallback((opts = {}) => {
     const greeting = typeof opts?.greeting === 'string' ? opts.greeting.trim() : '';
@@ -819,8 +777,10 @@ export default function AiTutorPage() {
       setStats((s) => ({ ...s, corrections: s.corrections + 1 }));
     }
 
-    // 잠깐 생각하는 틈 — 화면이 즉시 튀지 않게
-    await new Promise((resolve) => setTimeout(resolve, correction.hasIssues ? 420 : 260));
+    // 잠깐 생각하는 틈 — 화면이 즉시 튀지 않게 (통화 중에는 이 기다림을 넣지 않는다: 응답이 그만큼 늦어진다)
+    if (!fromCall) {
+      await new Promise((resolve) => setTimeout(resolve, correction.hasIssues ? 420 : 260));
+    }
 
     const turn = turnRef.current;
     turnRef.current = turn + 1;
@@ -1560,12 +1520,14 @@ export default function AiTutorPage() {
         micLabel={micSupported ? t('tutor.micOn') : t('tutor.call.unsupported')}
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((v) => !v)}
+        onSendHeard={sendHeardNow}
         turns={stats.turns}
         labels={{
           speaking: t('tutor.call.speaking'),
           listening: t('tutor.call.listening'),
           thinking: t('tutor.call.thinking'),
           heard: t('tutor.call.heard'),
+          sendHeard: '말 끝 · 보내기',
           end: t('tutor.call.end'),
           me: t('tutor.call.me'),
           minimize: t('tutor.call.minimize'),

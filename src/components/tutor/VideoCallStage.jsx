@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
 
@@ -10,6 +10,7 @@ import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
  *  · 가운데: 선생님 아바타가 화면 가득, 아래쪽에 자막(선생님이 말하는 문장 / 내가 한 말)
  *  · 오른쪽 아래: 내 화면(셀프뷰) — 마이크 상태와 음량 막대
  *  · 아래: 내 마이크 · 티키타카 상태 · 소리 · 통화 종료
+ *  · 말하는 중에도 바로 넘길 수 있게 [말 끝 · 보내기] 를 둔다(침묵을 기다리지 않고 전송).
  *
  *  아바타의 입 모양·눈 깜박임은 각 사이트의 아바타 컴포넌트가 담당한다.
  *  이 컴포넌트는 '화상통화처럼 보이는 틀'만 그린다. (비용 0원 — 브라우저 안에서만 동작)
@@ -41,6 +42,7 @@ export default function VideoCallStage({
   micLabel = '내 마이크',
   soundOn = true,
   onToggleSound,
+  onSendHeard = null,
   turns = 0,
   primaryColor = '#00c78a',
   energyRef = null,
@@ -250,6 +252,19 @@ export default function VideoCallStage({
         </div>
 
         <div className="flex items-center justify-center gap-4">
+          {onSendHeard && listening ? (
+            <button
+              type="button"
+              onClick={onSendHeard}
+              disabled={!heard}
+              className="flex h-11 items-center gap-1.5 rounded-full bg-emerald-500 px-4 text-[13px] font-black text-white shadow-lg transition hover:bg-emerald-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/60"
+              aria-label={labels.sendHeard || '말 끝 · 보내기'}
+              data-testid="video-call-send-heard"
+            >
+              <Check className="h-4 w-4" />
+              {labels.sendHeard || '말 끝 · 보내기'}
+            </button>
+          ) : null}
           {onToggleSound && (
             <button
               type="button"

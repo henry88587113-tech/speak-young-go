@@ -321,8 +321,10 @@ export function stopTutorSpeech() {
  * @param {(message:string, code:string)=>void} [opts.onError]
  * @param {boolean} [opts.continuous=false] 통화 모드에서 true 로 두면 문장이 끝나도 계속 듣는다
  * @param {()=>boolean} [opts.isBlocked] 이 함수가 true 를 돌려주면 결과를 버린다(에코·발화 중 가드)
+ * @param {boolean} [opts.fullSession=false] true 면 onResult 3번째 인자로 '이 세션에서 들린 문장 전체'를 준다.
+ *   (조각만 이어 붙이면 중간결과→최종결과로 바뀔 때 같은 말이 두 번 들어가므로, 통화 모드는 전체 문장을 쓴다)
  */
-export function createRecognizer({ onResult, onEnd, onError, continuous = false, isBlocked }) {
+export function createRecognizer({ onResult, onEnd, onError, continuous = false, isBlocked, fullSession = false }) {
   if (!recognitionSupported()) return null;
   const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rec = new Ctor();
@@ -336,12 +338,17 @@ export function createRecognizer({ onResult, onEnd, onError, continuous = false,
     if (speechActive) return;
     if (typeof isBlocked === 'function' && isBlocked()) return;
     let text = '';
+    let whole = '';
     let isFinal = false;
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      text += event.results[i][0].transcript;
-      if (event.results[i].isFinal) isFinal = true;
+    for (let i = 0; i < event.results.length; i += 1) {
+      const part = event.results[i]?.[0]?.transcript || '';
+      whole += part;
+      if (i >= event.resultIndex) {
+        text += part;
+        if (event.results[i].isFinal) isFinal = true;
+      }
     }
-    onResult?.(text.trim(), isFinal);
+    onResult?.(text.trim(), isFinal, fullSession ? whole.trim() : undefined);
   };
   rec.onerror = (event) => {
     const code = event?.error || 'unknown';
