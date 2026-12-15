@@ -145,9 +145,19 @@ export default function EscapePage() {
     let alive = true;
     const check = () => isRealtimeAvailable().then((ok) => { if (alive) setRealtime(ok); });
     check();
-    const tm = setInterval(check, 300000);
+    // 5분에 한 번만 확인하면, 앱을 켜자마자 초대 링크로 들어온 학생이 '서버 연결 중' 상태로
+    // 최대 5분을 기다리게 된다 — 15초마다 다시 확인하고, 시작을 누를 때도 한 번 더 확인한다.
+    const tm = setInterval(check, 15000);
     return () => { alive = false; clearInterval(tm); };
   }, []);
+
+  /** 서버 연결이 아직 확정되지 않았으면 지금 다시 확인한다 (방 만들기·입장 버튼에서) */
+  const ensureRealtime = useCallback(async () => {
+    if (realtime === true) return true;
+    const ok = await isRealtimeAvailable();
+    setRealtime(ok);
+    return ok;
+  }, [realtime]);
 
   useEffect(() => {
     if (screen !== 'play') return undefined;
@@ -301,7 +311,7 @@ export default function EscapePage() {
   }, []);
 
   const createRoom = async () => {
-    if (!realtime) {
+    if (!(await ensureRealtime())) {
       setNotice(t('esc.err.realtime'));
       return;
     }
@@ -330,7 +340,7 @@ export default function EscapePage() {
   };
 
   const joinRoom = async () => {
-    if (!realtime) {
+    if (!(await ensureRealtime())) {
       setNotice(t('esc.err.realtime'));
       return;
     }
@@ -1316,7 +1326,7 @@ export default function EscapePage() {
           <button
             type="button"
             data-testid="escape-start"
-            disabled={busy || (mode !== 'solo' && !realtime)}
+            disabled={busy}
             onClick={() => (mode === 'solo' ? startSolo() : createRoom())}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-secondary to-emerald-500 px-4 py-3 text-[14px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-40"
           >
@@ -1342,7 +1352,7 @@ export default function EscapePage() {
               <button
                 type="button"
                 data-testid="escape-join"
-                disabled={busy || !realtime}
+                disabled={busy}
                 onClick={joinRoom}
                 className="rounded-xl bg-primary px-4 py-2 text-[12.5px] font-bold text-white hover:bg-primary/90 disabled:opacity-40"
               >
