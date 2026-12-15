@@ -14,6 +14,7 @@ export const AI_HELP_SITE = {
     levelTest: { ko: '레벨 테스트', en: 'Level test', href: '#/level-test' },
     games: { ko: '게임 모아보기', en: 'All games', href: '#/games' },
     escape: { ko: '영어 방탈출', en: 'English escape room', href: '#/escape' },
+    teamBattle: { ko: '팀 배틀 (방 코드)', en: 'Team battle (room code)', href: '#/team-battle' },
     webzine: { ko: '교재·웹진', en: 'Textbooks & webzine', href: '#/webzine' },
     listening: { ko: '듣기 교재', en: 'Listening textbooks', href: '#/listening-textbooks' },
     dashboard: { ko: '내 학습 화면', en: 'My learning', href: '#/dashboard' },
@@ -37,6 +38,8 @@ export const AI_HELP_SITE = {
     '- AI 대화 무료 체험은 5회다. 5회를 다 쓰면 유료 안내가 뜬다.',
     '- AI 선생님이 먼저 전화드리는 예약 통화가 있다. AI 대화 화면에서 시간을 예약하면 정한 시간에 앱으로 전화가 온다.',
     '- 게임 15종과 영어 미로 방탈출 340문항이 있다.',
+    '- 친구와 같은 방에서 겨루는 "팀 배틀"이 있다. 방 코드로 입장하고, 종목은 타이핑·스펠링·빈칸 채우기·어휘·문맥 어휘 중에 고르며, 개인전부터 5vs5까지 인원을 고를 수 있다.',
+    '- 영고에는 공개 대회 참가 신청 메뉴가 없다. 대회 형식은 팀 배틀(방 코드)로 진행한다.',
     '- 게임·수업·숙제 기록이 자동으로 쌓여 성장 리포트와 실력 그래프로 보인다.',
     '- 개인레슨(수업) 신청은 사이트의 "수업 신청" 화면에서 한다.',
     '- 학원 가맹·도입 상담은 통합 영업센터에서 신청을 받는다.',
@@ -99,6 +102,22 @@ export const AI_HELP_SITE = {
       followups: {
         ko: ['수업 신청 어떻게 해요?', 'AI 아바타 대화하기'],
         en: ['How do I apply for a class?'],
+      },
+    },
+    {
+      id: 'teambattle',
+      keywords: {
+        ko: ['대회', '배틀', '팀 배틀', '팀전', '방 코드', '경쟁', '겨루', '참가 신청'],
+        en: ['tournament', 'battle', 'team battle', 'competition', 'versus', 'room code'],
+      },
+      answer: {
+        ko: '영고에는 공개 대회 대신 [팀 배틀]이 있어요. 방 코드로 친구와 같은 방에 들어가 개인전부터 5vs5까지 겨룰 수 있고, 종목은 타이핑·스펠링·빈칸 채우기·어휘 중에서 고르면 됩니다.',
+        en: 'Instead of public tournaments there is Team battle: share a room code, pick typing, spelling, fill-in-the-blank or vocabulary, and play from solo up to 5v5.',
+      },
+      links: ['teamBattle', 'games', 'guide'],
+      followups: {
+        ko: ['게임 모아보기', '무료 체험 몇 회?'],
+        en: ['All games'],
       },
     },
     {
