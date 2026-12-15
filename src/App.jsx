@@ -104,11 +104,18 @@ const AuthenticatedApp = () => {
 
   // PWA 서비스 워커 등록 (GitHub Pages 하위 경로에서도 동작하도록 상대 경로 사용)
   useEffect(() => {
-    if ('serviceWorker' in navigator && window.isSecureContext) {
+    // 일부 인앱·웹뷰는 'serviceWorker' 키만 있고 값이 undefined 다 — 그때 register 를 부르면
+    // TypeError 로 화면이 통째로 죽고 관제탑에 빨간불이 뜬다. 실제 객체가 있을 때만 등록한다.
+    const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : null;
+    if (sw && typeof sw.register === 'function' && window.isSecureContext) {
       const swUrl = new URL('sw.js', document.baseURI).toString();
-      navigator.serviceWorker.register(swUrl).catch(() => {
-        /* 서비스 워커를 등록하지 못해도 앱은 그대로 동작한다 */
-      });
+      try {
+        sw.register(swUrl).catch(() => {
+          /* 서비스 워커를 등록하지 못해도 앱은 그대로 동작한다 */
+        });
+      } catch {
+        /* 동기 예외도 무시 */
+      }
     }
   }, []);
 
