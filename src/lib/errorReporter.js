@@ -17,6 +17,7 @@
  *  · 같은 오류는 60초에 1건만 전송(스팸·폭주 방지)
  *  · 한 페이지에서 자동 수집은 최대 10건까지
  *  · localhost·127.0.0.1 에서는 보내지 않는다(개발 중 소음 방지)
+ *  · 푸시 미지원 브라우저의 무해한 메시지(카톡 인앱·헤드리스 등)는 보내지 않는다 — 아래 HARMLESS_PATTERNS
  *  · 12/19 대회 문서(6b1656b5a577e5fc7dee2f4e) 등 서비스 데이터는 읽지도 쓰지도 않는다.
  *
  * 사용법 (main.jsx)
@@ -54,6 +55,28 @@ function nowIso() {
 function isLocal() {
   const h = typeof location !== 'undefined' ? location.hostname : '';
   return h === 'localhost' || h === '127.0.0.1' || h === '' || h.endsWith('.local');
+}
+
+/*
+ * 빨간불로 만들 필요가 없는 '환경 미지원' 메시지.
+ *  · 카카오톡·인스타그램 인앱 브라우저, 헤드리스(봇·링크 미리보기), 사생활 보호 모드에서는
+ *    Service Worker·푸시(FCM)를 쓸 수 없다. 그건 고장이 아니라 그 브라우저의 사양이다.
+ *  · 사이트는 이미 푸시를 조용히 건너뛰도록 고쳤지만, 다른 경로로 같은 문구가 올라와도
+ *    관제탑이 빨개지지 않도록 여기서도 한 번 더 거른다.
+ */
+const HARMLESS_PATTERNS = [
+  /Messaging:\s*This browser doesn't support the API's required/i,
+  /messaging\/unsupported-browser/i,
+  /messaging\/indexeddb-unsupported/i,
+  /Service workers are not supported/i,
+  /Notification is not defined/i,
+  /push service error/i,
+];
+
+function isHarmless(message) {
+  const text = String(message || '');
+  if (!text) return false;
+  return HARMLESS_PATTERNS.some((re) => re.test(text));
 }
 
 function routeOf() {
@@ -157,6 +180,7 @@ export function reportRuntimeError({ site, message, stack, source = 'auto' }) {
   if (isLocal()) return Promise.resolve({ ok: false, skipped: 'local' });
   const msg = String(message || '').slice(0, 800);
   if (!msg) return Promise.resolve({ ok: false, skipped: 'empty' });
+  if (isHarmless(msg)) return Promise.resolve({ ok: false, skipped: 'harmless' });
   const key = `${site}|${routeOf()}|${msg}`;
   if (throttled(key)) return Promise.resolve({ ok: false, skipped: 'duplicate' });
   if (autoCount >= MAX_AUTO_PER_PAGE) return Promise.resolve({ ok: false, skipped: 'limit' });
@@ -198,12 +222,14 @@ export function installErrorCollector({ site }) {
     // 외부 스크립트 로드 실패도 잡되, Firestore/인증 요청 실패는 소음이 커서 건너뛴다.
     const msg = event?.message || (event?.target && `resource load failed: ${event.target.src || event.target.href || ''}`) || '';
     if (/firestore|identitytoolkit|net::ERR|Failed to load resource/i.test(String(msg))) return;
+    if (isHarmless(msg)) return;
     reportRuntimeError({ site, message: msg, stack: event?.error?.stack || '' });
   });
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event?.reason;
     const msg = typeof reason === 'string' ? reason : (reason?.message || String(reason || ''));
     if (/firestore|identitytoolkit|net::ERR|AbortError/i.test(String(msg))) return;
+    if (isHarmless(msg)) return;
     reportRuntimeError({ site, message: msg || 'unhandledrejection', stack: reason?.stack || '', source: 'promise' });
   });
   // 검수용: 콘솔에서 window.bmnReportError('메시지') 로 1건 보낼 수 있게 한다.
