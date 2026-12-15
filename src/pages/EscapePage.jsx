@@ -29,6 +29,9 @@ import { cn } from '@/lib/utils';
 const SCORE_CORRECT = 100;
 const SCORE_WRONG = -25;
 const WRONG_LOCK_MS = 5000; // 오답 시 문 잠금 5초 (성헌님 확정)
+/* 친구들과의 팀 대결(2:2 · 3:3)·방 만들기·중계는 배틀링고 방탈출 대회에서 한다.
+   영고 안에서는 혼자 테스트(솔로 연습)만 기본 흐름으로 두고, 대결은 이 링크로 넘긴다. */
+const BATTLELINGO_ESCAPE_URL = 'https://henry88587113-tech.github.io/battlelingo-app/escape';
 const BEST_KEY = 'younggo_escape_best_v1';
 const NAME_KEY = 'younggo_escape_name_v1';
 
@@ -310,7 +313,7 @@ export default function EscapePage() {
     } catch (e) { /* 주소를 못 바꿔도 게임은 그대로 된다 */ }
   }, []);
 
-  const createRoom = async () => {
+  const createRoom = async (roomMode = mode) => {
     if (!(await ensureRealtime())) {
       setNotice(t('esc.err.realtime'));
       return;
@@ -320,9 +323,9 @@ export default function EscapePage() {
     try {
       const seed = Math.floor(Math.random() * 1e9);
       const levelObj = buildEscapeLevel(level, seed);
-      const cap = mode === 'duel' ? 2 : Math.max(2, Math.min(ESCAPE_MAX_PLAYERS, capacity));
+      const cap = roomMode === 'duel' ? 2 : Math.max(2, Math.min(ESCAPE_MAX_PLAYERS, capacity));
       const created = await createEscapeRoom({
-        level, capacity: cap, mode, name: nickname.trim() || t('esc.defaultName'),
+        level, capacity: cap, mode: roomMode, name: nickname.trim() || t('esc.defaultName'),
         seed, doorTotal: levelObj.doorTotal, hostPlays: true,
       });
       const questions = buildEscapeDeck(level, levelObj.doorTotal, seed, { avoidHistory: false });
@@ -1253,29 +1256,42 @@ export default function EscapePage() {
         </div>
 
         <div className="space-y-4 px-4 py-4 sm:px-6">
-          {/* 모드 */}
+          {/* 어떻게 할까요 — ① 영고 안에서 혼자 테스트(기본) ② 친구들과 팀 대결은 배틀링고로 */}
           <div>
-            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('esc.mode')}</p>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {[
-                { id: 'solo', icon: User, label: t('esc.mode.solo'), desc: t('esc.mode.soloDesc') },
-                { id: 'duel', icon: Users, label: t('esc.mode.duel'), desc: t('esc.mode.duelDesc') },
-                { id: 'group', icon: Wifi, label: t('esc.mode.group'), desc: t('esc.mode.groupDesc') },
-              ].map(({ id, icon: Icon, label, desc }) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`escape-mode-${id}`}
-                  onClick={() => { setMode(id); setNotice(''); }}
-                  className={cn(
-                    'rounded-xl border px-3 py-2.5 text-left transition',
-                    mode === id ? 'border-secondary bg-secondary/10' : 'border-border bg-white hover:border-secondary/40'
-                  )}
-                >
-                  <p className="flex items-center gap-1.5 text-[12.5px] font-black text-primary"><Icon className="h-3.5 w-3.5 text-secondary" /> {label}</p>
-                  <p className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">{desc}</p>
-                </button>
-              ))}
+            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('esc.playHow')}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                data-testid="escape-mode-solo"
+                onClick={() => { setMode('solo'); setNotice(''); }}
+                aria-pressed={mode === 'solo'}
+                className={cn(
+                  'rounded-xl border px-3 py-2.5 text-left transition',
+                  mode === 'solo' ? 'border-secondary bg-secondary/10' : 'border-border bg-white hover:border-secondary/40'
+                )}
+              >
+                <p className="flex items-center gap-1.5 text-[12.5px] font-black text-primary">
+                  <User className="h-3.5 w-3.5 text-secondary" /> {t('esc.mode.solo')}
+                  <span className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-white">{t('esc.mode.soloBadge')}</span>
+                </p>
+                <p className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">{t('esc.mode.soloDesc')}</p>
+              </button>
+
+              <a
+                data-testid="escape-battlelingo"
+                href={BATTLELINGO_ESCAPE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="group rounded-xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-white to-amber-50 px-3 py-2.5 text-left shadow-sm transition hover:border-amber-500 hover:shadow-md"
+              >
+                <p className="flex items-center gap-1.5 text-[12.5px] font-black text-primary">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" /> {t('esc.battle.title')}
+                </p>
+                <p className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">{t('esc.battle.desc')}</p>
+                <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-black text-amber-700 group-hover:underline">
+                  <Users className="h-3 w-3" /> {t('esc.battle.cta')} <ChevronRight className="h-3 w-3" />
+                </p>
+              </a>
             </div>
           </div>
 
@@ -1302,7 +1318,7 @@ export default function EscapePage() {
             </div>
           </div>
 
-          {/* 이름 · 인원 */}
+          {/* 이름 */}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('esc.name')}</span>
@@ -1314,43 +1330,30 @@ export default function EscapePage() {
                 className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-[13px] font-semibold text-primary outline-none focus:border-secondary/60"
               />
             </label>
-            {mode === 'group' ? (
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('esc.capacity')}</span>
-                <select
-                  data-testid="escape-capacity"
-                  value={capacity}
-                  onChange={(e) => setCapacity(Number(e.target.value))}
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-[13px] font-semibold text-primary outline-none focus:border-secondary/60"
-                >
-                  {[2, 4, 6, 10, 15, 20, 30].map((n) => (<option key={n} value={n}>{t('esc.people', { n })}</option>))}
-                </select>
-              </label>
-            ) : (
-              <div className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                {mode === 'duel' ? t('esc.mode.duelHint') : t('esc.mode.soloHint')}
-              </div>
-            )}
+            <div className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+              {mode === 'duel' || initialCode ? t('esc.mode.duelHint') : t('esc.mode.soloHint')}
+            </div>
           </div>
 
           <button
             type="button"
             data-testid="escape-start"
             disabled={busy}
-            onClick={() => (mode === 'solo' ? startSolo() : createRoom())}
+            onClick={() => startSolo()}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-secondary to-emerald-500 px-4 py-3 text-[14px] font-black text-white shadow-sm transition hover:brightness-105 disabled:opacity-40"
           >
-            <Play className="h-4 w-4" />
-            {mode === 'solo' ? t('esc.startSolo') : t('esc.startRoom')}
+            <Play className="h-4 w-4" /> {t('esc.startSolo')}
           </button>
-          {mode !== 'solo' && realtime === false ? (
-            <p className="text-center text-[11px] font-semibold text-amber-700">{t('esc.err.realtime')}</p>
-          ) : null}
 
-          {/* 코드로 입장 */}
-          <div className="rounded-xl border border-border bg-muted/30 p-3">
-            <p className="text-[11.5px] font-bold text-primary">{t('esc.joinTitle')}</p>
-            <div className="mt-1.5 flex flex-wrap gap-2">
+          {/* 예전 초대 링크·방 코드 — 기존 1:1·단체 방을 계속 쓸 수 있게 작게 접어 둔다.
+              초대 링크(#/escape?room=CODE)로 들어오면 위 흐름과 상관없이 자동 입장한다. */}
+          <details className="rounded-xl border border-border bg-muted/30 p-3">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11.5px] font-bold text-primary">
+              <Wifi className="h-3.5 w-3.5 text-secondary" /> {t('esc.legacy.title')}
+              <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+            </summary>
+            <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground">{t('esc.legacy.desc')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
               <input
                 data-testid="escape-join-code"
                 value={joinCode}
@@ -1370,7 +1373,32 @@ export default function EscapePage() {
               </button>
             </div>
             <p className="mt-1 text-[10.5px] text-muted-foreground">{t('esc.joinHint')}</p>
-          </div>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <label className="block">
+                <span className="mb-1 block text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">{t('esc.capacity')}</span>
+                <select
+                  data-testid="escape-capacity"
+                  value={capacity}
+                  onChange={(e) => setCapacity(Number(e.target.value))}
+                  className="rounded-xl border border-border bg-white px-3 py-2 text-[12.5px] font-semibold text-primary outline-none focus:border-secondary/60"
+                >
+                  {[2, 4, 6, 10, 15, 20, 30].map((n) => (<option key={n} value={n}>{t('esc.people', { n })}</option>))}
+                </select>
+              </label>
+              <button
+                type="button"
+                data-testid="escape-create-room"
+                disabled={busy}
+                onClick={() => { setMode('group'); createRoom('group'); }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-2 text-[12px] font-bold text-primary hover:border-secondary/50 disabled:opacity-40"
+              >
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radio className="h-3.5 w-3.5 text-secondary" />} {t('esc.startRoom')}
+              </button>
+            </div>
+            {realtime === false ? (
+              <p className="mt-1 text-[10.5px] font-semibold text-amber-700">{t('esc.err.realtime')}</p>
+            ) : null}
+          </details>
 
           {notice ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11.5px] font-semibold text-rose-600">{notice}</p> : null}
 
