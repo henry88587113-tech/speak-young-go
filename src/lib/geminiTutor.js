@@ -361,7 +361,9 @@ export async function requestGeminiTutor({
     },
   });
 
-  const retryDelays = [400, 1100];
+  /* 통화 중에는 오래 기다리지 않는다 — 503(모델 붐빔)이면 한 번만 짧게 다시 시도하고
+     바로 내장 엔진으로 답한다(예전 400+1100ms+재시도로 5초 넘게 멈추던 원인). */
+  const retryDelays = [250, 700];
   const ATTEMPT_TIMEOUT_MS = 12000;
   let response = null;
   let body = null;
