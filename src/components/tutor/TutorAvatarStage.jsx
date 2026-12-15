@@ -89,7 +89,6 @@ export default function TutorAvatarStage({
   const stageRef = useRef(null);
   const faceRef = useRef(null);
   const mouthRef = useRef(null);
-  const lipRef = useRef(null);
   const glowRef = useRef(null);
   const lidRefs = useRef([null, null]);
   const localEnergyRef = useRef(0);
@@ -160,15 +159,10 @@ export default function TutorAvatarStage({
 
       if (mouthRef.current) {
         mouthRef.current.style.transform =
-          `translate(-50%, -50%) scale(${1 + open * 0.32}, ${0.45 + open * 1.75})`;
-        mouthRef.current.style.opacity = String(Math.min(0.95, open * 0.9));
+          `translate(-50%, -50%) scale(${1 + open * 0.12}, ${0.6 + open * 0.7})`;
+        mouthRef.current.style.opacity = String(Math.min(0.55, open * 0.62));
         // QA 확인용: 지금 입 모양이 실제 음성 파형인지(analyser) 대체 파형인지(fallback)
         mouthRef.current.dataset.lip = useFallback ? 'fallback' : rawEnergy > 0.05 ? 'analyser' : 'silent';
-      }
-      if (lipRef.current) {
-        // 아랫입술 하이라이트 — 입이 벌어질수록 아래로 내려간다
-        lipRef.current.style.transform = `translate(-50%, ${open * 46}%) scaleX(${1 + open * 0.16})`;
-        lipRef.current.style.opacity = String(0.18 + open * 0.55);
       }
       if (glowRef.current) {
         glowRef.current.style.opacity = String(0.16 + open * 0.5);
@@ -288,34 +282,17 @@ export default function TutorAvatarStage({
                   style={{
                     left: `${MOUTH.x * 100}%`,
                     top: `${MOUTH.y * 100}%`,
-                    width: '12.5%',
-                    height: '6.6%',
+                    width: '9.5%',
+                    height: '3.8%',
                     transform: 'translate(-50%, -50%) scale(1, 0.45)',
                     background:
                       'radial-gradient(ellipse at 50% 42%, rgba(58,14,22,0.95) 0%, rgba(96,32,42,0.72) 52%, rgba(120,50,55,0.18) 88%, transparent 100%)',
                     boxShadow: '0 0 10px rgba(0,0,0,0.22)',
-                    filter: 'blur(1.4px)',
+                    filter: 'blur(2px)',
                     opacity: 0,
                     willChange: 'transform, opacity',
                   }}
                   data-testid="tutor-avatar-mouth"
-                />
-                {/* 아랫입술 빛 — 입이 열릴 때 함께 내려간다 */}
-                <div
-                  ref={lipRef}
-                  className="pointer-events-none absolute rounded-full"
-                  style={{
-                    left: `${MOUTH.x * 100}%`,
-                    top: `${MOUTH.y * 100 + 2.4}%`,
-                    width: '7.4%',
-                    height: '2.6%',
-                    transform: 'translate(-50%, 0)',
-                    background: 'radial-gradient(ellipse at 50% 30%, rgba(255,236,232,0.85) 0%, rgba(240,150,150,0.35) 60%, transparent 100%)',
-                    filter: 'blur(1.6px)',
-                    opacity: 0.18,
-                    willChange: 'transform, opacity',
-                  }}
-                  aria-hidden="true"
                 />
               </div>
 
