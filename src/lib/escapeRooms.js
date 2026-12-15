@@ -75,13 +75,25 @@ export function getEscapePid() {
   }
 }
 
-/* ── 내 진행도 로컬 백업 — 게임 중 새로고침해도 서버 값이 늦으면 이 값으로 내 자리·문·점수를 되살린다 ── */
-const PROGRESS_PREFIX = 'younggo_escape_progress_v1:';
+/* ── 내 진행도 로컬 백업 — 게임 중 새로고침해도 서버 값이 늦으면 이 값으로 내 자리·문·점수를 되살린다 ──
+ *  🔑 키는 반드시 '방코드 + 참가자 id' 두 개다. (2026-12-15 뮤즈 검수 지적)
+ *     예전에는 방코드만 써서, 같은 기기·같은 브라우저에서 두 번째 참가자(또는 다른 학생)로 들어가면
+ *     앞사람의 위치·열린 문·오답 기록이 그대로 되살아나 내 진행도가 섞였다. */
+const PROGRESS_PREFIX = 'younggo_escape_progress_v2:';
 
-export function saveEscapeProgress(code, data) {
-  if (!code) return;
+function progressKey(code, pid) {
+  const clean = normalizeEscapeCode(code);
+  if (!clean || !pid) return '';
+  return `${PROGRESS_PREFIX}${clean}:${String(pid)}`;
+}
+
+export function saveEscapeProgress(code, pid, data) {
+  const key = progressKey(code, pid);
+  if (!key) return;
   try {
-    localStorage.setItem(`${PROGRESS_PREFIX}${normalizeEscapeCode(code)}`, JSON.stringify({
+    localStorage.setItem(key, JSON.stringify({
+      pid: String(pid),
+      name: String(data?.name || '').slice(0, 16),
       px: Number(data.px) || 0,
       py: Number(data.py) || 0,
       open: Array.isArray(data.open) ? data.open : [],
@@ -94,18 +106,32 @@ export function saveEscapeProgress(code, data) {
   } catch (e) { /* 저장소를 못 써도 게임은 그대로 된다 */ }
 }
 
-export function loadEscapeProgress(code) {
-  if (!code) return null;
+export function loadEscapeProgress(code, pid) {
+  const key = progressKey(code, pid);
+  if (!key) return null;
   try {
-    return JSON.parse(localStorage.getItem(`${PROGRESS_PREFIX}${normalizeEscapeCode(code)}`) || 'null');
+    const saved = JSON.parse(localStorage.getItem(key) || 'null');
+    // 다른 참가자 id 로 저장된 값이면 절대 쓰지 않는다(같은 기기에서 사람이 바뀐 경우).
+    if (saved && saved.pid && String(saved.pid) !== String(pid)) return null;
+    return saved;
   } catch (e) {
     return null;
   }
 }
 
-export function clearEscapeProgress(code) {
-  if (!code) return;
-  try { localStorage.removeItem(`${PROGRESS_PREFIX}${normalizeEscapeCode(code)}`); } catch (e) { /* noop */ }
+/** 이 방에서 내 진행도만 지운다 — 다른 참가자 키는 건드리지 않는다 */
+export function clearEscapeProgress(code, pid) {
+  const key = progressKey(code, pid);
+  if (!key) return;
+  try { localStorage.removeItem(key); } catch (e) { /* noop */ }
+}
+
+/** 방에 남은 사람이 하나도 없을 때만 방 문서를 지운다 (빈 방 정리) */
+async function dropIfEmpty(db, normalized, room) {
+  const active = (room.players || []).filter((p) => !p.left);
+  if (active.length) return false;
+  await deleteDoc(roomRef(db, normalized)).catch(() => undefined);
+  return true;
 }
 
 export function makeEscapeCode() {
@@ -328,7 +354,11 @@ export async function setEscapeWatch(code, pid) {
   }, { merge: true });
 }
 
-/** 나가기 — 방장이 나가면 방을 닫고(문서 삭제), 참가자는 left 표시 */
+/**
+ * 나가기 — 방장이 나가도 남은 참가자가 있으면 방은 계속 살아 있고 방장 자리를 넘긴다.
+ * (2026-12-15 뮤즈 검수 지적: 예전에는 방장이 나가면 방이 통째로 사라져 남은 학생들이 끊겼다)
+ *  · 나까지 포함해 남은 사람이 없으면 방 문서를 지운다.
+ */
 export async function leaveEscapeRoom(code, pid) {
   const { db, uid } = await ensureSignedIn();
   if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
@@ -336,15 +366,20 @@ export async function leaveEscapeRoom(code, pid) {
   try {
     const room = await getEscapeRoom(normalized);
     if (!room) return;
-    if (room.host_pid === pid) {
-      await deleteDoc(roomRef(db, normalized));
-      return;
-    }
-    await setDoc(roomRef(db, normalized), {
+    const others = (room.players || [])
+      .filter((p) => !p.left && p.pid !== pid)
+      .sort((a, b) => (a.joined_ms || 0) - (b.joined_ms || 0));
+    const patch = {
       __entity: ENTITY,
       __updated: Date.now(),
       players: { [pid]: { left: true } },
-    }, { merge: true });
+    };
+    if (room.host_pid === pid) {
+      // 방장 위임 — 가장 먼저 들어온 남은 참가자에게. (남은 사람이 없으면 아래에서 방을 지운다)
+      patch.host_pid = others[0]?.pid || '';
+    }
+    await setDoc(roomRef(db, normalized), patch, { merge: true });
+    await dropIfEmpty(db, normalized, { ...room, players: (room.players || []).map((p) => (p.pid === pid ? { ...p, left: true } : p)) });
   } catch (e) {
     /* 이미 지워진 방이면 그대로 둔다 */
   }

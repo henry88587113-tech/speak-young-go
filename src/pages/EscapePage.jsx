@@ -17,7 +17,7 @@ import {
   bossProgress, isMissionCorrect, missionSeconds,
 } from '@/lib/escapeMissions';
 import {
-  ESCAPE_MAX_PLAYERS, closeEscapeRoom, createEscapeRoom, finishEscapePlayer, getEscapePid,
+  ESCAPE_MAX_PLAYERS, createEscapeRoom, finishEscapePlayer, getEscapePid,
   getEscapeRoom, joinEscapeRoom, leaveEscapeRoom, sortEscapePlayers, startEscapeRoom,
   updateEscapeProgress, isRealtimeAvailable, normalizeEscapeCode,
   saveEscapeProgress, loadEscapeProgress, clearEscapeProgress,
@@ -98,8 +98,6 @@ export default function EscapePage() {
   const [roomLevel, setRoomLevel] = useState(null);
   const [deck, setDeck] = useState([]);
   const deckRef = useRef([]);
-  const [skew, setSkew] = useState(0);
-  const skewRef = useRef(0);
 
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const posRef = useRef({ x: 0, y: 0 });
@@ -156,6 +154,23 @@ export default function EscapePage() {
     const tm = setInterval(() => setNow(Date.now()), 150);
     return () => clearInterval(tm);
   }, [screen]);
+
+  /* 다른 참가자의 실시간 위치 — 미로 위에 다른 색 마커 + 닉네임으로 그린다 (내 진행도·위치와 섞이지 않는다) */
+  const [peers, setPeers] = useState([]);
+  const peersListRef = useRef([]);
+  useEffect(() => {
+    const list = (room?.players || [])
+      .filter((p) => !p.left && p.pid !== myPid)
+      .map((p) => ({
+        pid: p.pid,
+        name: p.name,
+        px: Number(p.px) || 0,
+        py: Number(p.py) || 0,
+        escaped: Number(p.escaped_ms) > 0,
+      }));
+    peersListRef.current = list;
+    setPeers(list);
+  }, [room, myPid]);
 
   useEffect(() => {
     if (screen !== 'play') return undefined;
@@ -304,9 +319,6 @@ export default function EscapePage() {
       setRoomLevel(levelObj);
       deckRef.current = questions;
       setDeck(questions);
-      const skewMs = created.created_ms ? created.created_ms - Date.now() : 0;
-      skewRef.current = skewMs;
-      setSkew(skewMs);
       setRoom(created);
       roomRef.current = created;
       setScreen('lobby');
@@ -339,18 +351,22 @@ export default function EscapePage() {
       const questions = buildEscapeDeck(fresh.level, levelObj.doorTotal, fresh.seed, { avoidHistory: false });
       if (res.rejoined) {
         // 게임 중 새로고침/재입장 — 문·위치·점수를 되살려 그 자리에서 계속한다.
+        // ⏱ 출발 시각은 방에 적힌 start_ms + 3초. 단, 새로고침한 화면에서는 카운트다운을 다시 돌리지 않는다.
+        //    (예전에는 created_ms 를 '서버-내 시계 차이'로 착각해 빼는 바람에, 방을 만든 지 55초 지난 방을
+        //     새로고침하면 55초 카운트다운이 다시 시작되고 경과 시간이 0으로 돌아갔다 — 뮤즈 검수 FAIL)
         const mine = (fresh.players || []).find((p) => p.pid === myPid);
-        const backup = loadEscapeProgress(fresh.code);
+        const backup = loadEscapeProgress(fresh.code, myPid);
         const serverHas = !!mine && ((Number(mine.doors) || 0) > 0 || (mine.open || []).length > 0);
         const saved = serverHas ? mine : (backup || mine || {});
-        const skewMs = fresh.created_ms ? fresh.created_ms - Date.now() : 0;
-        skewRef.current = skewMs;
-        setSkew(skewMs);
+        const startLocal = Math.min(
+          (fresh.start_ms || Date.now()) + (fresh.start_delay_ms || 3000),
+          Date.now(),
+        );
         setLevel(fresh.level);
         setRoom(fresh);
         roomRef.current = fresh;
         syncRoomUrl(fresh.code);
-        resumePlay(levelObj, questions, (fresh.start_ms || Date.now()) + (fresh.start_delay_ms || 3000) - skewMs, saved);
+        resumePlay(levelObj, questions, startLocal, saved);
         setBusy(false);
         return;
       }
@@ -358,9 +374,6 @@ export default function EscapePage() {
       setRoomLevel(levelObj);
       deckRef.current = questions;
       setDeck(questions);
-      const skewMs = fresh.created_ms ? fresh.created_ms - Date.now() : 0;
-      skewRef.current = skewMs;
-      setSkew(skewMs);
       setRoom(fresh);
       roomRef.current = fresh;
       setScreen('lobby');
@@ -383,11 +396,12 @@ export default function EscapePage() {
   useEffect(() => {
     const code = roomRef.current?.code;
     if (!code || screen !== 'play') return;
-    saveEscapeProgress(code, {
+    saveEscapeProgress(code, myPid, {
+      name: nickname,
       px: pos.x, py: pos.y, open: openIds, doors: doorsDone, correct, wrong,
       escaped_ms: finished?.ms || null,
     });
-  }, [screen, pos, openIds, doorsDone, correct, wrong, finished]);
+  }, [screen, pos, openIds, doorsDone, correct, wrong, finished, myPid, nickname]);
 
   const startRoom = async () => {
     if (!room?.code) return;
@@ -404,16 +418,17 @@ export default function EscapePage() {
 
   const exitToSetup = async () => {
     if (room?.code) {
-      if (room.host_pid === myPid) await closeEscapeRoom(room.code);
-      else await leaveEscapeRoom(room.code, myPid);
+      // 방장이 나가도 남은 참가자가 있으면 방은 유지하고 방장만 넘긴다(leaveEscapeRoom 이 판단).
+      await leaveEscapeRoom(room.code, myPid);
     }
-    if (room?.code) clearEscapeProgress(room.code);
+    if (room?.code) clearEscapeProgress(room.code, myPid);
     setRoom(null);
     roomRef.current = null;
     setRoomLevel(null);
     setScreen('setup');
     setNotice('');
     setShowRank(false);
+    setJoinCode(''); // 이전에 쓰던 방 코드가 다음 화면에 남지 않게 비운다
     syncRoomUrl('');
   };
 
@@ -433,6 +448,7 @@ export default function EscapePage() {
           setNotice(t('esc.err.roomClosed'));
           setRoom(null);
           roomRef.current = null;
+          setJoinCode('');
           setScreen('setup');
           return;
         }
@@ -443,7 +459,7 @@ export default function EscapePage() {
           const startBase = fresh.start_ms || Date.now();
           // 3·2·1 은 '내 화면'이 시작을 확인한 순간부터 최대 3초 — 시계 오차로 더 오래 막히지 않게 한다.
           const startLocal = Math.min(
-            startBase + (fresh.start_delay_ms || 3000) - skewRef.current,
+            startBase + (fresh.start_delay_ms || 3000),
             Date.now() + (fresh.start_delay_ms || 3000),
           );
           beginPlay(levelObj, deckRef.current, startLocal);
@@ -527,9 +543,18 @@ export default function EscapePage() {
   const openQuiz = useCallback((door) => {
     // 문 번호(d1·d2…)에 맞는 미션 슬롯을 쓴다 — 앞 문을 건너뛰고 뒤 문에 닿아도 순서가 어긋나지 않는다.
     const doorNo = Number(String(door.id || '').replace(/\D/g, '')) || 1;
-    const slot = deckRef.current[doorNo - 1]
+    let slot = deckRef.current[doorNo - 1]
       || deckRef.current[doorsRef.current]
       || deckRef.current[deckRef.current.length - 1];
+    if (!slot) {
+      // 문제 묶음이 비어 있어도 문이 '그냥 안 열리는' 일은 없게 문제은행에서 하나 뽑는다.
+      // (정원보다 적게 조기 시작했을 때 문이 안 열린다는 검수 지적의 안전장치)
+      const courseId = roomLevelRef.current?.course || '중등';
+      const pool = ESCAPE_QUESTION_BANK.filter((q) => q.level === courseId);
+      const bank = pool.length ? pool : ESCAPE_QUESTION_BANK;
+      const picked = bank[Math.floor(Math.random() * bank.length)];
+      slot = picked ? { ...picked, type: MISSION_CHOICE } : null;
+    }
     if (!slot) return;
     const base = roomLevelRef.current?.meta?.quizSeconds || 35;
     if (slot.type === MISSION_BOSS && Array.isArray(slot.items) && slot.items.length) {
@@ -582,7 +607,7 @@ export default function EscapePage() {
           const seconds = missionSeconds(nextQ.type, base);
           // 정답을 맞히는 순간 시계를 새로 주면 남은 시간이 늘어나 보인다(뮤즈 검수 지적) →
           // 다음 문제가 실제로 나타나는 순간에 그 문제의 제한시간을 시작한다.
-          const advance = { ...nextState, step, q: nextQ, seconds, deadline: st.deadline };
+          const advance = { ...nextState, step, q: nextQ, seconds, deadline: Date.now() + seconds * 1000 };
           quizRef.current = advance;
           setQuiz(advance);
           setTimeout(() => {
@@ -627,6 +652,23 @@ export default function EscapePage() {
     }
   }, [endRun, pushSnapshot]);
 
+  /* 미로·문이 비어 있으면 방에 적힌 (코스, 시드)로 다시 만든다 — 문이 하나도 안 보이는 판 방지 */
+  const healLevel = useCallback(() => {
+    const cur = roomLevelRef.current;
+    if (cur && Array.isArray(cur.doors) && cur.doors.length) return cur;
+    const roomNow = roomRef.current;
+    if (!roomNow?.code) return cur;
+    const rebuilt = buildEscapeLevel(roomNow.level, roomNow.seed);
+    roomLevelRef.current = rebuilt;
+    setRoomLevel(rebuilt);
+    if (!deckRef.current?.length) {
+      const freshDeck = buildEscapeDeck(roomNow.level, rebuilt.doorTotal, roomNow.seed, { avoidHistory: false });
+      deckRef.current = freshDeck;
+      setDeck(freshDeck);
+    }
+    return rebuilt;
+  }, []);
+
   /* ───────────── 이동 ───────────── */
 
   const move = useCallback((dir) => {
@@ -634,7 +676,7 @@ export default function EscapePage() {
     if (finishedRef.current || quizRef.current) return;
     if (Date.now() < startRef.current) return;
     if (Date.now() - lastStepRef.current < 85) return;
-    const lvl = roomLevelRef.current;
+    const lvl = healLevel();
     if (!lvl) return;
     const cur = posRef.current;
     if (!canWalk(lvl, cur.x, cur.y, dir)) return;
@@ -655,19 +697,38 @@ export default function EscapePage() {
     posRef.current = nxt;
     setPos(nxt);
     if (nxt.x === lvl.exit.x && nxt.y === lvl.exit.y) endRun();
-  }, [endRun, openQuiz, t, flashNotice]);
+  }, [endRun, openQuiz, t, flashNotice, healLevel]);
+
+  /* 입력을 잃지 않는 이동 — 두 번 연속 눌렀을 때 두 번째가 버려지지 않도록 마지막 입력을 잡아 둔다 */
+  const pendingDirRef = useRef('');
+  const pendingTimerRef = useRef(0);
+  const queueMove = useCallback((dir) => {
+    const gap = 85;
+    const since = Date.now() - lastStepRef.current;
+    if (since >= gap) { move(dir); return; }
+    pendingDirRef.current = dir;
+    if (pendingTimerRef.current) return;
+    pendingTimerRef.current = window.setTimeout(() => {
+      pendingTimerRef.current = 0;
+      const dir2 = pendingDirRef.current;
+      pendingDirRef.current = '';
+      if (dir2) move(dir2);
+    }, Math.max(10, gap - since + 4));
+  }, [move]);
+  useEffect(() => () => { if (pendingTimerRef.current) window.clearTimeout(pendingTimerRef.current); }, []);
 
   useEffect(() => {
     const onKey = (e) => {
       const dir = dirFromKey(e.key);
       if (!dir) return;
-      if (screen !== 'play' || quiz) return;
-      e.preventDefault();
-      move(dir);
+      if (screen !== 'play') return;
+      e.preventDefault();// 화살표·스페이스로 화면이 스크롤되지 않게
+      if (quiz) return;
+      queueMove(dir);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, quiz, move]);
+  }, [screen, quiz, queueMove]);
 
   /* 조이스틱 */
   const joyRef = useRef({ active: false, timer: null, dir: null });
@@ -698,11 +759,11 @@ export default function EscapePage() {
     const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'w') : (dy > 0 ? 's' : 'n');
     if (joyRef.current.dir !== dir) {
       joyRef.current.dir = dir;
-      move(dir);
+      queueMove(dir);
       if (joyRef.current.timer) clearInterval(joyRef.current.timer);
-      joyRef.current.timer = setInterval(() => move(dir), 150);
+      joyRef.current.timer = setInterval(() => queueMove(dir), 150);
     }
-  }, [move]);
+  }, [queueMove]);
 
   const onJoyStart = (e) => {
     e.preventDefault();
@@ -736,6 +797,11 @@ export default function EscapePage() {
         escapedMs: finishedRef.current?.ms ?? null,
         roomCode: roomRef.current?.code || '',
         countdownLeft: Math.max(0, startRef.current - Date.now()),
+        startAt: startRef.current,
+        elapsedMs: startRef.current
+          ? Math.max(0, (finishedRef.current ? startRef.current + finishedRef.current.ms : Date.now()) - startRef.current)
+          : 0,
+        peers: peersListRef.current.map((p) => ({ pid: p.pid, name: p.name, px: p.px, py: p.py })),
         quiz: quizRef.current ? {
           id: quizRef.current.q.id,
           type: quizRef.current.q.type || 'choice',
@@ -752,6 +818,7 @@ export default function EscapePage() {
         } : null,
       }),
       level: () => roomLevelRef.current,
+      peers: () => peersListRef.current,
       deck: () => deckRef.current.map((q) => q.id),
       deckTypes: () => deckRef.current.map((q) => (q.type === MISSION_BOSS
         ? { type: MISSION_BOSS, size: q.missionSize, items: q.items.map((it) => it.type) }
@@ -943,6 +1010,7 @@ export default function EscapePage() {
                 frozen={frozen}
                 wrongFlash={wrongFlash}
                 allDoorsOpen={allDoorsOpen}
+                peers={peers}
                 bossDoorId={roomLevel?.doors?.length ? roomLevel.doors[roomLevel.doors.length - 1].id : ''}
                 size={canvasSize}
               />
@@ -980,11 +1048,11 @@ export default function EscapePage() {
               </div>
               <div className="grid grid-cols-3 gap-1.5" data-testid="escape-dpad">
                 <span />
-                <DpadButton dir="n" onMove={move} label={t('esc.up')}><ArrowUp className="h-5 w-5" /></DpadButton>
+                <DpadButton dir="n" onMove={queueMove} label={t('esc.up')}><ArrowUp className="h-5 w-5" /></DpadButton>
                 <span />
-                <DpadButton dir="w" onMove={move} label={t('esc.left')}><ArrowLeft className="h-5 w-5" /></DpadButton>
-                <DpadButton dir="s" onMove={move} label={t('esc.down')}><ArrowDown className="h-5 w-5" /></DpadButton>
-                <DpadButton dir="e" onMove={move} label={t('esc.right')}><ArrowRight className="h-5 w-5" /></DpadButton>
+                <DpadButton dir="w" onMove={queueMove} label={t('esc.left')}><ArrowLeft className="h-5 w-5" /></DpadButton>
+                <DpadButton dir="s" onMove={queueMove} label={t('esc.down')}><ArrowDown className="h-5 w-5" /></DpadButton>
+                <DpadButton dir="e" onMove={queueMove} label={t('esc.right')}><ArrowRight className="h-5 w-5" /></DpadButton>
               </div>
               </div>
               <div className="text-center sm:flex-1 sm:text-right">
@@ -1429,7 +1497,7 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
                 <span className="ml-1 text-[10.5px] font-black text-amber-700">{bossProgress(streak, need)}</span>
               </span>
             ) : <span />}
-            <p className="text-right text-[10px] font-bold text-muted-foreground">{t('esc.quiz.secondsLeft', { s: left })}</p>
+            <p data-testid="escape-quiz-time" data-left={left} data-total={quiz.seconds} className="text-right text-[10px] font-bold text-muted-foreground">{t('esc.quiz.secondsLeft', { s: left })}</p>
           </div>
 
           {isBoss && !quiz.result ? (
