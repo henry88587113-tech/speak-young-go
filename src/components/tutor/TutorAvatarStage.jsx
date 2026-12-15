@@ -16,9 +16,9 @@ import { syntheticLipSyncLevel } from '@/lib/lipSync';
 const IMG_W = 768;
 const IMG_H = 1152;
 /** 사진 안에서의 입 위치 (비율) */
-const MOUTH = { x: 0.508, y: 0.395 };
+const MOUTH = { x: 0.462, y: 0.413 };
 /** 사진 안에서의 눈 위치 (비율) — 깜박임 오버레이용 */
-const EYES = [{ x: 0.43, y: 0.308 }, { x: 0.605, y: 0.306 }];
+const EYES = [{ x: 0.349, y: 0.306 }, { x: 0.651, y: 0.306 }];
 
 /** 다음 깜박임까지 쉬는 시간(ms) */
 function nextBlinkDelay() {
@@ -161,14 +161,14 @@ export default function TutorAvatarStage({
       if (mouthRef.current) {
         mouthRef.current.style.transform =
           `translate(-50%, -50%) scale(${1 + open * 0.32}, ${0.45 + open * 1.75})`;
-        mouthRef.current.style.opacity = String(Math.min(0.92, open * 0.72));
+        mouthRef.current.style.opacity = String(Math.min(0.95, open * 0.9));
         // QA 확인용: 지금 입 모양이 실제 음성 파형인지(analyser) 대체 파형인지(fallback)
         mouthRef.current.dataset.lip = useFallback ? 'fallback' : rawEnergy > 0.05 ? 'analyser' : 'silent';
       }
       if (lipRef.current) {
         // 아랫입술 하이라이트 — 입이 벌어질수록 아래로 내려간다
         lipRef.current.style.transform = `translate(-50%, ${open * 46}%) scaleX(${1 + open * 0.16})`;
-        lipRef.current.style.opacity = String(0.18 + open * 0.5);
+        lipRef.current.style.opacity = String(0.18 + open * 0.55);
       }
       if (glowRef.current) {
         glowRef.current.style.opacity = String(0.16 + open * 0.5);
@@ -288,13 +288,13 @@ export default function TutorAvatarStage({
                   style={{
                     left: `${MOUTH.x * 100}%`,
                     top: `${MOUTH.y * 100}%`,
-                    width: '10.5%',
-                    height: '5.6%',
+                    width: '12.5%',
+                    height: '6.6%',
                     transform: 'translate(-50%, -50%) scale(1, 0.45)',
                     background:
                       'radial-gradient(ellipse at 50% 42%, rgba(58,14,22,0.95) 0%, rgba(96,32,42,0.72) 52%, rgba(120,50,55,0.18) 88%, transparent 100%)',
                     boxShadow: '0 0 10px rgba(0,0,0,0.22)',
-                    filter: 'blur(1.8px)',
+                    filter: 'blur(1.4px)',
                     opacity: 0,
                     willChange: 'transform, opacity',
                   }}

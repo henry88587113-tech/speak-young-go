@@ -1569,6 +1569,7 @@ export default function AiTutorPage() {
           me: t('tutor.call.me'),
           minimize: t('tutor.call.minimize'),
           tikitaka: t('tutor.call.tikitaka'),
+          ready: t('tutor.status.ready'),
         }}
       />
 
