@@ -162,6 +162,8 @@ export default function TutorAvatarStage({
         mouthRef.current.style.transform =
           `translate(-50%, -50%) scale(${1 + open * 0.32}, ${0.45 + open * 1.75})`;
         mouthRef.current.style.opacity = String(Math.min(0.92, open * 0.72));
+        // QA 확인용: 지금 입 모양이 실제 음성 파형인지(analyser) 대체 파형인지(fallback)
+        mouthRef.current.dataset.lip = useFallback ? 'fallback' : rawEnergy > 0.05 ? 'analyser' : 'silent';
       }
       if (lipRef.current) {
         // 아랫입술 하이라이트 — 입이 벌어질수록 아래로 내려간다
