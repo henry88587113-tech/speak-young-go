@@ -16,7 +16,7 @@ import { syntheticLipSyncLevel } from '@/lib/lipSync';
 const IMG_W = 768;
 const IMG_H = 1152;
 /** 사진 안에서의 입 위치 (비율) */
-const MOUTH = { x: 0.462, y: 0.413 };
+const MOUTH = { x: 0.501, y: 0.43 };
 /** 사진 안에서의 눈 위치 (비율) — 깜박임 오버레이용 */
 const EYES = [{ x: 0.349, y: 0.306 }, { x: 0.651, y: 0.306 }];
 
