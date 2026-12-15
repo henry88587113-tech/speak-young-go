@@ -1347,10 +1347,10 @@ export default function EscapePage() {
 
           {/* 예전 초대 링크·방 코드 — 기존 1:1·단체 방을 계속 쓸 수 있게 작게 접어 둔다.
               초대 링크(#/escape?room=CODE)로 들어오면 위 흐름과 상관없이 자동 입장한다. */}
-          <details className="rounded-xl border border-border bg-muted/30 p-3">
+          <details className="group rounded-xl border border-border bg-muted/30 p-3">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11.5px] font-bold text-primary">
               <Wifi className="h-3.5 w-3.5 text-secondary" /> {t('esc.legacy.title')}
-              <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+              <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground transition group-open:rotate-90" />
             </summary>
             <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground">{t('esc.legacy.desc')}</p>
             <div className="mt-2 flex flex-wrap gap-2">
