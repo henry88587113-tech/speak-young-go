@@ -6,14 +6,23 @@ import { cn } from '@/lib/utils';
  *
  *  · 기본은 사람 선생님 사진(public/tutor-ava-human.jpg) 아바타.
  *  · 사진을 못 불러오면(오프라인·차단) 같은 자리에 SVG 얼굴 아바타로 자동 대체한다.
- *  · 사진 위에 입 모양 오버레이·얼굴 뒤 빛·음성 파형을 얹어 "정말 말하는" 느낌을 만든다.
- *  · 말할 때는 음성 에너지(energyRef)에 맞춰 입이 열렸다 닫히고, 들을 때는 테두리가 맥동한다.
+ *  · 사진 위에 입 모양 오버레이·눈꺼풀·얼굴 뒤 빛·음성 파형을 얹어 "정말 말하는" 느낌을 만든다.
+ *  · 말할 때는 **실제 음성 파형**(energyRef · Web Audio AnalyserNode)에 맞춰 입이 열렸다 닫힌다.
+ *    (lib/lipSync.js → lib/voiceTts.js 가 매 프레임 음량을 energyRef 로 넣어 준다)
+ *  · 말하지 않을 때는 눈 깜박임·호흡·미세한 끄덕임, 들을 때는 테두리 맥동과 고개 기울임.
  */
 
 const IMG_W = 768;
 const IMG_H = 1152;
 /** 사진 안에서의 입 위치 (비율) */
-const MOUTH = { x: 0.5, y: 0.398 };
+const MOUTH = { x: 0.508, y: 0.395 };
+/** 사진 안에서의 눈 위치 (비율) — 깜박임 오버레이용 */
+const EYES = [{ x: 0.43, y: 0.308 }, { x: 0.605, y: 0.306 }];
+
+/** 다음 깜박임까지 쉬는 시간(ms) */
+function nextBlinkDelay() {
+  return 2200 + Math.random() * 3600;
+}
 
 function SvgTutorFace({ speaking, energyRef }) {
   // 사진이 없을 때 쓰는 단순 도형 얼굴 — 입은 에너지에 맞춰 열린다.
@@ -73,20 +82,29 @@ export default function TutorAvatarStage({
   name = 'Ava',
   subtitle = '',
   topRight = null,
+  minimal = false,
   labels = {},
 }) {
   const stageRef = useRef(null);
+  const faceRef = useRef(null);
   const mouthRef = useRef(null);
+  const lipRef = useRef(null);
   const glowRef = useRef(null);
+  const lidRefs = useRef([null, null]);
   const localEnergyRef = useRef(0);
   const energyRef = energyRefProp || localEnergyRef;
   const speakingRef = useRef(speaking);
+  const listeningRef = useRef(listening);
   const [box, setBox] = useState({ w: 0, h: 0, left: 0, top: 0 });
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     speakingRef.current = speaking;
   }, [speaking]);
+
+  useEffect(() => {
+    listeningRef.current = listening;
+  }, [listening]);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -113,21 +131,67 @@ export default function TutorAvatarStage({
     };
   }, [imgFailed]);
 
-  /* 입 모양 — 말할 때 음성 에너지에 맞춰 벌어졌다 닫힌다. */
+  /* 입·눈·호흡 — 한 개의 프레임 루프에서 모두 처리한다(렌더 없이 style 만 갱신) */
   useEffect(() => {
     let raf = 0;
-    let current = 0;
-    const tick = () => {
+    let current = 0; // 입 벌림(부드럽게 따라감)
+    let lid = 0; // 눈꺼풀(0=뜸, 1=감음)
+    let blinkAt = performance.now() + nextBlinkDelay();
+    let blinkStart = 0;
+    let last = performance.now();
+
+    const tick = (now) => {
       raf = requestAnimationFrame(tick);
-      const target = speakingRef.current ? Math.min(1, Math.max(0, energyRef.current || 0)) : 0;
-      current += (target - current) * (target > current ? 0.45 : 0.16);
+      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      const t = now / 1000;
+
+      const raw = speakingRef.current ? Math.min(1, Math.max(0, energyRef.current || 0)) : 0;
+      // 열 때 빠르게, 닫을 때 부드럽게 — 사람 입과 비슷한 곡선
+      current += (raw - current) * (raw > current ? 0.5 : 0.22);
+      const open = current;
+
       if (mouthRef.current) {
-        mouthRef.current.style.transform = `translate(-50%, -50%) scale(${1 + current * 0.22}, ${0.5 + current * 1.5})`;
-        mouthRef.current.style.opacity = String(current * 0.5);
+        mouthRef.current.style.transform =
+          `translate(-50%, -50%) scale(${1 + open * 0.32}, ${0.45 + open * 1.75})`;
+        mouthRef.current.style.opacity = String(Math.min(0.92, open * 0.72));
+      }
+      if (lipRef.current) {
+        // 아랫입술 하이라이트 — 입이 벌어질수록 아래로 내려간다
+        lipRef.current.style.transform = `translate(-50%, ${open * 46}%) scaleX(${1 + open * 0.16})`;
+        lipRef.current.style.opacity = String(0.18 + open * 0.5);
       }
       if (glowRef.current) {
-        glowRef.current.style.opacity = String(0.16 + current * 0.5);
-        glowRef.current.style.transform = `translate(-50%, -50%) scale(${1 + current * 0.06})`;
+        glowRef.current.style.opacity = String(0.16 + open * 0.5);
+        glowRef.current.style.transform = `translate(-50%, -50%) scale(${1 + open * 0.06})`;
+      }
+
+      /* 눈 깜박임 — 말하지 않을 때만(가끔), 말할 때는 아주 짧게 */
+      if (blinkStart === 0 && now >= blinkAt) blinkStart = now;
+      if (blinkStart > 0) {
+        const p = (now - blinkStart) / 150; // 150ms 한 번
+        if (p >= 1) {
+          blinkStart = 0;
+          lid = 0;
+          blinkAt = now + nextBlinkDelay();
+        } else {
+          lid = p < 0.5 ? p * 2 : (1 - p) * 2;
+        }
+      }
+      lidRefs.current.forEach((el) => {
+        if (!el) return;
+        el.style.opacity = String(lid * 0.85);
+        el.style.transform = `translate(-50%, -50%) scaleY(${0.15 + lid * 0.85})`;
+      });
+
+      /* 고개 — 호흡(아주 미세한 상하) + 들을 때 끄덕임 + 말할 때 살짝 움직임 */
+      if (faceRef.current) {
+        const breath = Math.sin(t * 1.15) * 1.6; // 호흡
+        const nod = listeningRef.current ? Math.sin(t * 3.4) * 1.1 : 0;
+        const talk = open * Math.sin(t * 7.2) * 0.9;
+        const tiltX = listeningRef.current ? Math.sin(t * 0.9) * 1.3 : 0;
+        faceRef.current.style.transform =
+          `translateY(${breath + nod + talk}px) rotate(${tiltX}deg) scale(${1 + Math.sin(t * 1.15) * 0.0018})`;
       }
     };
     raf = requestAnimationFrame(tick);
@@ -161,47 +225,90 @@ export default function TutorAvatarStage({
         ) : (
           box.w > 0 && (
             <div className="absolute" style={{ width: box.w, height: box.h, left: box.left, top: box.top }}>
-              <img
-                src={`${import.meta.env.BASE_URL}tutor-ava-human.jpg`}
-                alt="AI 영어 선생님 Ava"
-                className="h-full w-full select-none object-cover"
-                draggable="false"
-                onError={() => setImgFailed(true)}
-              />
+              <div ref={faceRef} className="h-full w-full will-change-transform" style={{ transformOrigin: '50% 60%' }}>
+                <img
+                  src={`${import.meta.env.BASE_URL}tutor-ava-human.jpg`}
+                  alt="AI 영어 선생님 Ava"
+                  className="h-full w-full select-none object-cover"
+                  draggable="false"
+                  onError={() => setImgFailed(true)}
+                />
 
-              {/* 말할 때 얼굴 뒤 따뜻한 빛 */}
-              <div
-                ref={glowRef}
-                className="pointer-events-none absolute rounded-full"
-                style={{
-                  left: '50%',
-                  top: '34%',
-                  width: '62%',
-                  aspectRatio: '1 / 1',
-                  transform: 'translate(-50%, -50%)',
-                  opacity: 0.16,
-                  background: `radial-gradient(circle, ${primaryColor}66 0%, ${primaryColor}22 45%, transparent 70%)`,
-                  mixBlendMode: 'screen',
-                }}
-              />
+                {/* 말할 때 얼굴 뒤 따뜻한 빛 */}
+                <div
+                  ref={glowRef}
+                  className="pointer-events-none absolute rounded-full"
+                  style={{
+                    left: '50%',
+                    top: '34%',
+                    width: '62%',
+                    aspectRatio: '1 / 1',
+                    transform: 'translate(-50%, -50%)',
+                    opacity: 0.16,
+                    background: `radial-gradient(circle, ${primaryColor}66 0%, ${primaryColor}22 45%, transparent 70%)`,
+                    mixBlendMode: 'screen',
+                  }}
+                />
 
-              {/* 입 — 말할 때 열리는 오버레이 */}
-              <div
-                ref={mouthRef}
-                className="pointer-events-none absolute rounded-full"
-                style={{
-                  left: `${MOUTH.x * 100}%`,
-                  top: `${MOUTH.y * 100}%`,
-                  width: '9%',
-                  height: '5%',
-                  transform: 'translate(-50%, -50%) scale(1, 0.5)',
-                  background: 'radial-gradient(ellipse at 50% 40%, rgba(70,20,28,0.9) 0%, rgba(110,40,50,0.55) 55%, transparent 100%)',
-                  boxShadow: '0 0 10px rgba(0,0,0,0.18)',
-                  filter: 'blur(2.2px)',
-                  opacity: 0,
-                  willChange: 'transform, opacity',
-                }}
-              />
+                {/* 눈꺼풀 — 깜박임 */}
+                {EYES.map((eye, i) => (
+                  <span
+                    key={i}
+                    ref={(el) => { lidRefs.current[i] = el; }}
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: `${eye.x * 100}%`,
+                      top: `${eye.y * 100}%`,
+                      width: '4.4%',
+                      height: '2.2%',
+                      borderRadius: '999px',
+                      background: 'linear-gradient(to bottom, rgba(38,26,22,0.85) 0%, rgba(60,42,34,0.35) 100%)',
+                      filter: 'blur(0.7px)',
+                      transform: 'translate(-50%, -50%) scaleY(0.15)',
+                      opacity: 0,
+                      willChange: 'transform, opacity',
+                    }}
+                    aria-hidden="true"
+                  />
+                ))}
+
+                {/* 입 — 실제 음성 파형에 맞춰 열리는 오버레이 */}
+                <div
+                  ref={mouthRef}
+                  className="pointer-events-none absolute rounded-full"
+                  style={{
+                    left: `${MOUTH.x * 100}%`,
+                    top: `${MOUTH.y * 100}%`,
+                    width: '10.5%',
+                    height: '5.6%',
+                    transform: 'translate(-50%, -50%) scale(1, 0.45)',
+                    background:
+                      'radial-gradient(ellipse at 50% 42%, rgba(58,14,22,0.95) 0%, rgba(96,32,42,0.72) 52%, rgba(120,50,55,0.18) 88%, transparent 100%)',
+                    boxShadow: '0 0 10px rgba(0,0,0,0.22)',
+                    filter: 'blur(1.8px)',
+                    opacity: 0,
+                    willChange: 'transform, opacity',
+                  }}
+                  data-testid="tutor-avatar-mouth"
+                />
+                {/* 아랫입술 빛 — 입이 열릴 때 함께 내려간다 */}
+                <div
+                  ref={lipRef}
+                  className="pointer-events-none absolute rounded-full"
+                  style={{
+                    left: `${MOUTH.x * 100}%`,
+                    top: `${MOUTH.y * 100 + 2.4}%`,
+                    width: '7.4%',
+                    height: '2.6%',
+                    transform: 'translate(-50%, 0)',
+                    background: 'radial-gradient(ellipse at 50% 30%, rgba(255,236,232,0.85) 0%, rgba(240,150,150,0.35) 60%, transparent 100%)',
+                    filter: 'blur(1.6px)',
+                    opacity: 0.18,
+                    willChange: 'transform, opacity',
+                  }}
+                  aria-hidden="true"
+                />
+              </div>
 
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
             </div>
@@ -216,6 +323,8 @@ export default function TutorAvatarStage({
         />
       )}
 
+      {!minimal && (
+      <>
       <div className="absolute left-3 top-3 flex items-center gap-1.5">
         <span
           className={cn(
@@ -271,6 +380,8 @@ export default function TutorAvatarStage({
           </span>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

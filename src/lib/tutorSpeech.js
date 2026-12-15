@@ -16,6 +16,7 @@
 import {
   speakVoiceApi, stopVoiceAudio, unlockAudioPlayback, estimateVoiceMs,
 } from './voiceTts';
+import { syntheticLipSyncLevel } from './lipSync.js';
 
 /*
  * AI 발화 중 표시(speechActive)
@@ -146,8 +147,8 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
   const tick = () => {
     if (finished) return;
     const t = ((typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt) / 1000;
-    const pulse = Math.abs(Math.sin(t * 9.4)) * 0.62 + Math.abs(Math.sin(t * 21.7)) * 0.28;
-    onEnergy?.(Math.min(1, 0.18 + pulse));
+    // 브라우저 내장 음성은 소리를 직접 읽을 수 없다 → 사람 말소리 같은 대체 파형으로 입을 움직인다.
+    onEnergy?.(Math.max(0.06, syntheticLipSyncLevel(t)));
     if (t * 1000 >= durationMs) {
       virtualDone = true;
       maybeFinish();
@@ -213,10 +214,11 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
  * @param {()=>void} [opts.onStart]
  * @param {()=>void} [opts.onEnd]
  * @param {(engine:'api'|'browser')=>void} [opts.onEngine]
+ * @param {(chunk:string)=>void} [opts.onChunk] 지금 읽는 문장 — 화상통화 자막용
  * @returns {{cancel:()=>void, durationMs:number, engine:string}}
  */
 export function speakTutor({
-  text, lang = 'en-US', voice, onEnergy, onStart, onEnd, onEngine, rate = 0.94,
+  text, lang = 'en-US', voice, onEnergy, onStart, onEnd, onEngine, onChunk, rate = 0.94,
 }) {
   const value = String(text || '').trim();
   if (!value) {
@@ -246,6 +248,7 @@ export function speakTutor({
     if (cancelled) return;
     engine = 'browser';
     onEngine?.('browser');
+    onChunk?.(String(remaining || value));
     active = speakBrowser({
       text: remaining || value,
       lang,
@@ -263,6 +266,7 @@ export function speakTutor({
     voice,
     rate: lang.startsWith('ko') ? '-4%' : '-6%',
     onEnergy,
+    onChunk,
     onEnd: () => {
       if (!cancelled) finish();
     },

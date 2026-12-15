@@ -84,6 +84,8 @@ export default {
   'tutor.call.engineLocal': ['내장 엔진', 'Built-in engine', '内蔵エンジン', '内置引擎', 'Motor integrado', 'Bộ máy nội bộ'],
   'tutor.call.tip': ['교정 내용을 한국어 음성으로도 들려주기', 'Also read corrections in Korean', '添削内容を韓国語音声でも読み上げる', '用韩语语音朗读纠正内容', 'Leer también las correcciones en coreano', 'Đọc cả phần sửa bằng tiếng Hàn'],
   'tutor.call.inCall': ['통화 중에는 자동으로 듣습니다', 'It listens automatically during a call', '通話中は自動で聞き取ります', '通话中会自动聆听', 'Escucha automáticamente durante la llamada', 'Tự động nghe trong cuộc gọi'],
+  'tutor.call.me': ['나', 'Me', '私', '我', 'Yo', 'Tôi'],  'tutor.call.minimize': ['화면 접기 (통화는 계속)', 'Hide video (call keeps going)', '画面を閉じる（通話は続く）', '收起画面（通话继续）', 'Ocultar vídeo (la llamada sigue)', 'Ẩn màn hình (cuộc gọi vẫn tiếp tục)'],
+  'tutor.call.tikitaka': ['티키타카 진행 중', 'Real-time back-and-forth', 'ティキタカ進行中', '实时对话进行中', 'Conversación en vivo', 'Đang hội thoại trực tiếp'],
   'tutor.scenario.title': ['상황별 회화 시나리오', 'Conversation scenarios', '場面別の会話シナリオ', '情景会话', 'Escenarios de conversación', 'Tình huống hội thoại'],
   'tutor.sc.intro.title': ['자기소개 · 스몰토크', 'Introduce & small talk', '自己紹介・スモールトーク', '自我介绍与闲聊', 'Presentarse y charlar', 'Giới thiệu & trò chuyện'],
   'tutor.sc.intro.goal': ['이름·나이·취미로 첫 문장 만들기', 'Name, age and hobbies', '名前・年齢・趣味で最初の文', '用姓名、年龄、爱好造句', 'Nombre, edad y aficiones', 'Tên, tuổi, sở thích'],
