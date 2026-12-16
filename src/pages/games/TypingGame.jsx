@@ -14,6 +14,7 @@ import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
 
 const TOTAL           = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -168,6 +169,7 @@ export default function TypingGame() {
   const [searchParams] = useSearchParams();
   const navigate       = useNavigate();
   const mode           = searchParams.get("mode")       || "study";
+  const gameLevel      = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const isTeamMode     = mode === "team";
   const isSoloMode     = mode === "solo";
   const roomId         = searchParams.get("room")       || "";
@@ -187,7 +189,7 @@ export default function TypingGame() {
   // 학습 모드일 때만 "이어하기"를 저장한다(대결·시험·체험 모드는 판이 섞이면 안 된다).
   const isStudyMode     = mode === "study" && !isTeamMode && !isSoloMode && !isExamMode;
   const studyKey        = isStudyMode
-    ? studyKeyOf([myId || "guest", user?.level || 1, category || "english", grade || "-", textbookId || "-", tbLevel || "-"])
+    ? studyKeyOf([myId || "guest", gameLevel, category || "english", grade || "-", textbookId || "-", tbLevel || "-"])
     : "";
 
   const [questions,  setQuestions]  = useState([]);
@@ -249,7 +251,7 @@ export default function TypingGame() {
   const generate = useCallback(async () => {
     setLoading(true);
     setNoContent(false);
-    const words = await loadQuestions(user?.id, user?.level || 1, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel);
+    const words = await loadQuestions(user?.id, gameLevel, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel);
     if (!words) { setNoContent(true); setLoading(false); return; }
     // 학습 모드 — 저장된 판이 있으면 같은 문제 목록·문항 번호·점수로 이어 간다.
     const saved = studyKey ? readStudy(studyKey) : null;
@@ -280,7 +282,7 @@ export default function TypingGame() {
     responseTimesRef.current = []; wrongWordsRef.current = [];
     savedRef.current = false; gameStartTime.current = Date.now();
     setLoading(false);
-  }, [user?.id, user?.level, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel, studyKey]);
+  }, [user?.id, gameLevel, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel, studyKey]);
 
   useEffect(() => { generate(); }, [generate]);
 
@@ -335,7 +337,7 @@ export default function TypingGame() {
       correctCount: correctRef.current, totalCount: TOTAL,
       wrongWords: wrongWordsRef.current.map(w => w.word),
       timeSpentSeconds: totalSeconds, isExam: isExamMode,
-      level: String(user?.level || 1), avgResponseTime: avgRT,
+      level: String(gameLevel), avgResponseTime: avgRT,
     });
   }, [user, isExamMode, isTestMode]);
 

@@ -113,6 +113,7 @@ export default function GameStageShell({
   timerText,
   timerDangerAt,
   isExamMode,
+  hideStats = false,
   teamMode,
   backTo = '/games',
   backLabel,
@@ -182,12 +183,14 @@ export default function GameStageShell({
                 {combo >= 2 && (
                   <span className="gsh-pill">🔥 {t('gh.combo', { n: combo })}</span>
                 )}
-                <span className="gsh-pill" data-testid="game-stats">
-                  <span style={{ color: 'var(--g-success)' }}>✓</span> {correctCount}
-                  <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span>
-                  <span style={{ color: 'var(--g-danger)' }}>✕</span> {incorrectCount}
-                  <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span> 🎯 {acc}%
-                </span>
+                {!hideStats && (
+                  <span className="gsh-pill" data-testid="game-stats">
+                    <span style={{ color: 'var(--g-success)' }}>✓</span> {correctCount}
+                    <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span>
+                    <span style={{ color: 'var(--g-danger)' }}>✕</span> {incorrectCount}
+                    <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span> 🎯 {acc}%
+                  </span>
+                )}
               </div>
             </div>
             <div className="gsh-progress">

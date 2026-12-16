@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
 import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
+import { gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
@@ -24,7 +25,7 @@ const EMOJI_MAP = {
   snow:"❄️", house:"🏠", book:"📚", pencil:"✏️", phone:"📱", car:"🚗",
   bus:"🚌", train:"🚆", bike:"🚲", school:"🏫", music:"🎵", love:"❤️",
   happy:"😊", sad:"😢", family:"👨‍👩‍👧‍👦", mother:"👩", father:"👨",
-  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", door:"🚪",
+  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🍽️", door:"🚪",
   bag:"👜", eat:"🍴", drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴",
   read:"📖", write:"✍️", time:"⏰", morning:"🌅", night:"🌃",
 };
@@ -49,6 +50,7 @@ export default function SpellingGame() {
   const isExamMode = mode === 'exam';
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const isAdmin = user?.role === 'admin';
   const testDataMode = isAdmin && searchParams.get('test_data') === '1';
   const testPrivateMode = isAdmin && searchParams.get('test_private') === '1';
@@ -138,14 +140,14 @@ export default function SpellingGame() {
     } else {
       const dbContents = await loadGameContent({
         gameType: "spelling",
-        userLevel: user?.level || 1,
+        userLevel: gameLevel,
         category, grade,
         minCount: TOTAL,
       });
       if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
       words = dbContents
         ? dbContents.slice(0, TOTAL).map(c => ({ en: c.answer, ko: c.question, emoji: getEmoji(c.answer), korean_pronunciation: c.korean_pronunciation || "" }))
-        : shuffleArray(getWordsForLevel(user?.level || 1)).slice(0, TOTAL);
+        : shuffleArray(getWordsForLevel(gameLevel)).slice(0, TOTAL);
     }
     questionsRef.current  = words;
     currentRef.current    = 0;
@@ -157,7 +159,7 @@ export default function SpellingGame() {
     setWrongAnswers([]);
     isProcessingRef.current = false;
     setupQuestion(0, words);
-  }, [user?.level, setupQuestion, category, grade, testDataMode, testPrivateMode, testLevel, isTextbookMode, textbookId, tbLevel]);
+  }, [gameLevel, setupQuestion, category, grade, testDataMode, testPrivateMode, testLevel, isTextbookMode, textbookId, tbLevel]);
 
   useEffect(() => { generate(); }, [generate]);
 
@@ -189,7 +191,7 @@ export default function SpellingGame() {
       userId: user?.id, gameType: "spelling", score: scoreRef.current,
       correctCount: correctRef.current, totalCount: TOTAL,
       wrongWords: finalWrongAnswers.map(w => w.correctAnswer),
-      timeSpentSeconds, isExam: isExamMode, level: String(user?.level || 1),
+      timeSpentSeconds, isExam: isExamMode, level: String(gameLevel),
     });
   }, [user, isExamMode, isTestMode]);
 

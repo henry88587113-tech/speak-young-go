@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { Mic, Volume2, MicOff, ChevronRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
 import { speakTutor, stopTutorSpeech } from "@/lib/tutorSpeech";
 
 const SHADOWING_SENTENCES = {
@@ -61,6 +62,7 @@ export default function ShadowingGame() {
   const { t } = useI18n();
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
 
   const [sentences, setSentences] = useState([]);
   const [current, setCurrent] = useState(0);
@@ -84,10 +86,10 @@ export default function ShadowingGame() {
 
   // 문장 초기화
   useEffect(() => {
-    const level = user?.level || 1;
+    const level = gameLevel;
     const pool = getSentencesForLevel(level);
     setSentences(shuffleArray(pool).slice(0, TOTAL));
-  }, [user?.level]);
+  }, [gameLevel]);
 
   // SpeechRecognition 지원 여부 확인
   useEffect(() => {
@@ -229,7 +231,7 @@ export default function ShadowingGame() {
     try { stopTutorSpeech(); } catch (e) { /* noop */ }
     setSpeaking(false);
     if (recognitionRef.current) recognitionRef.current.stop();
-    const level = user?.level || 1;
+    const level = gameLevel;
     const pool = getSentencesForLevel(level);
     setSentences(shuffleArray(pool).slice(0, TOTAL));
     setCurrent(0);

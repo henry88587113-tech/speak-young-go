@@ -12,7 +12,7 @@ const MOCK_QUESTIONS = {
     { type: "어휘", question: "다음 단어의 뜻으로 알맞은 것은?", sentence: "The phenomenon attracted many scientists.", answer: "현상", options: ["현상", "기록", "의견", "계획"], ko: "그 현상은 많은 과학자의 관심을 끌었다." },
     { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist remained skeptical about the new theory.", answer: "회의적인", options: ["회의적인", "열정적인", "확신하는", "기쁜"], ko: "과학자는 새 이론에 대해 회의적이었다." },
     { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "His argument was based on ___ evidence.", answer: "empirical", options: ["empirical", "empirically", "imagine", "imagination"], ko: "그의 주장은 경험적 증거에 기반했다." },
-    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "If I ___ rich, I would travel the world.", answer: "were", options: ["were", "am", "was", "be"], ko: "내가 부유하다면, 세계를 여행할 텐데." },
+    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "If I ___ rich, I would travel the world.", answer: "were", options: ["were", "am", "is", "be"], ko: "내가 부유하다면, 세계를 여행할 텐데." },
     { type: "어휘", question: "다음 단어와 가장 비슷한 뜻은?", sentence: "The painting has an abstract style.", answer: "theoretical", options: ["theoretical", "realistic", "simple", "colorful"], ko: "그 그림은 추상적인 스타일이다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "She has been studying English ___ 3 years.", answer: "for", options: ["for", "since", "during", "while"], ko: "그녀는 3 년 동안 영어를 공부해왔다." },
     { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist proposed a new hypothesis.", answer: "가설", options: ["가설", "결론", "사실", "증거"], ko: "과학자는 새로운 가설을 제안했다." },
@@ -163,8 +163,8 @@ export default function MockExamGame() {
       title="모의고사" emoji="📝"
       subtitle={`${t("gc2.answered", { a: answeredCount, b: questions.length })} · ${t("gc2.qNumber", { n: currentQ + 1 })}`}
       current={currentQ + 1} total={questions.length}
-      correctCount={answeredCount} incorrectCount={Math.max(0, questions.length - answeredCount)}
-      accuracy={Math.round((answeredCount / questions.length) * 100)}
+      correctCount={0} incorrectCount={0}
+      hideStats
       timer={timeLeft} timerText={`${mm}:${ss}`} timerDangerAt={60} isExamMode={true}
       testId="mockexam-stage"
       footer={
@@ -213,7 +213,7 @@ export default function MockExamGame() {
           >
             <p className="gq-sub" style={{ marginTop: 0, marginBottom: 8 }}>{q.question}</p>
             <p className="gq-prompt" data-testid="mockexam-prompt">{q.sentence}</p>
-            <p className="gq-sub">{q.ko}</p>
+            {/* 시험 중에는 번역 문장을 숨긴다 — 정답 단어(회의적이었다·현상·가설 등)가 그대로 노출됐다(2026-12-17). */}
           </GameQuestionCard>
           <div className="gopt-grid">
             {q.options.map((opt, oi) => {

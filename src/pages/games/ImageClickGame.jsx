@@ -12,7 +12,7 @@ import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import { emojiFor, themeFor } from "@/lib/wordIllustration";
-import { prepareQuestions } from "@/lib/levelFilter";
+import { prepareQuestions, gameLevelFromParam } from "@/lib/levelFilter";
 
 const TOTAL_QUESTIONS = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -149,6 +149,7 @@ export default function ImageClickGame() {
   const { user }       = useOutletContext();
   const [searchParams] = useSearchParams();
   const mode           = searchParams.get("mode")     || "study";
+  const gameLevel      = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const category       = searchParams.get("category") || "english";
   const grade          = searchParams.get("grade")    || "";
   const isExamMode     = mode === "exam";
@@ -182,7 +183,7 @@ export default function ImageClickGame() {
   const generate = useCallback(async () => {
     setLoading(true);
     setNoContent(false);
-    const result = await loadQuestions(user?.id, user?.level || 1, category, grade);
+    const result = await loadQuestions(user?.id, gameLevel, category, grade);
     if (!result) { setNoContent(true); setLoading(false); return; }
     const { words } = result;
     setWordPool(words);
@@ -195,7 +196,7 @@ export default function ImageClickGame() {
     scoreRef.current = 0; correctRef.current = 0;
     gameStartTime.current = Date.now();
     setLoading(false);
-  }, [user?.id, user?.level, category, grade]);
+  }, [user?.id, gameLevel, category, grade]);
 
   useEffect(() => { generate(); }, [generate]);
 
@@ -231,7 +232,7 @@ export default function ImageClickGame() {
       totalCount: TOTAL_QUESTIONS,
       wrongWords: wrongWordsRef.current.map(w => w.word),
       timeSpentSeconds: totalSeconds, isExam: isExamMode,
-      level: String(user?.level || 1), avgResponseTime: avgRT,
+      level: String(gameLevel), avgResponseTime: avgRT,
     });
   }, [user, isExamMode]);
 

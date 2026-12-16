@@ -52,7 +52,7 @@ export const ESCAPE_TYPING_BANK = [
   typing('t-m07', '중등', 'She has lived here ___ 2010. 빈칸에 알맞은 말을 쓰세요.', 'since', '시작한 시점(2010) 앞에는 since 를 씁니다.', '전치사 · 시작 시점'),
   typing('t-m08', '중등', 'The movie was ___ boring that I fell asleep. 빈칸에 알맞은 말을 쓰세요.', 'so', 'so + 형용사 + that ~ = 너무 ~해서 …하다', 'so ~ that 구문'),
   typing('t-m09', '중등', 'I have lived here ___ ten years. 빈칸에 알맞은 말을 쓰세요.', 'for', '기간(ten years) 앞에는 for 를 씁니다.', '전치사 · 기간'),
-  typing('t-m10', '중등', 'He did not go to school ___ he was sick. 빈칸에 알맞은 말을 쓰세요.', 'because', '아팠기 때문에 → 이유를 이끄는 접속사 because', '이유 접속사'),
+  typing('t-m10', '중등', 'He did not go to school ___ he was sick. 빈칸에 알맞은 말을 쓰세요.', 'because', '아팠기 때문에 → 이유를 이끄는 접속사 because (since·as 도 같은 뜻으로 인정)', '이유 접속사', ['since', 'as']),
 
   /* 고등 10 — 문법 표지가 답을 하나로 고정한다 */
   typing('t-h01', '고등', 'The number of students ___ increasing every year. 빈칸에 알맞은 말을 쓰세요.', 'is', 'The number of ~ 는 단수로 보아 is 를 씁니다.', 'be 동사'),

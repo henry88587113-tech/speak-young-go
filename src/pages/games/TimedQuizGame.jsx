@@ -13,6 +13,7 @@ import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/s
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
 
 const TOTAL = 10;
 const TIME_LIMIT = 10;
@@ -78,6 +79,7 @@ export default function TimedQuizGame() {
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   // 관리자 전용 테스트 파라미터 (운영 플래그 TENSE_AWARE_OPTIONS는 false로 유지)
   // 비관리자가 URL 파라미터를 입력해도 테스트 모드 진입 차단
   const isAdmin = user?.role === 'admin';
@@ -117,7 +119,7 @@ export default function TimedQuizGame() {
     } else {
       const dbContents = await loadGameContent({
         gameType: "timed-quiz",
-        userLevel: user?.level || 1,
+        userLevel: gameLevel,
         category, grade,
         minCount: TOTAL,
       });
@@ -133,7 +135,7 @@ export default function TimedQuizGame() {
     } else if (dbContents) {
       words = dbContents.slice(0, TOTAL).map(c => ({ en: c.answer, ko: c.question, tense: c.tense || '', emoji: getEmoji(c.answer) }));
       } else {
-        words = getWordsForLevel(user?.level || 1);
+        words = getWordsForLevel(gameLevel);
       }
     }
     const qs = [];
@@ -166,7 +168,7 @@ export default function TimedQuizGame() {
       qs.push({ word, options: shuffleArray([word, ...others]) });
     }
     setQuestions(qs);
-  }, [user?.level, category, grade, testDataMode, testPrivateMode, testTenseFilter, tenseAwareTest, testLevel, isTextbookMode, textbookId, tbLevel]);
+  }, [gameLevel, category, grade, testDataMode, testPrivateMode, testTenseFilter, tenseAwareTest, testLevel, isTextbookMode, textbookId, tbLevel]);
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "timed_quiz");

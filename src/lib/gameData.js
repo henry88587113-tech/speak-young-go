@@ -38,8 +38,8 @@ export const WORD_POOLS = {
     { en: "juice", ko: "주스", emoji: "🧃" },
     { en: "cup", ko: "컵", emoji: "🥤" },
     { en: "spoon", ko: "숟가락", emoji: "🥄" },
-    { en: "table", ko: "탁자", emoji: "🪑" },
-    { en: "chair", ko: "의자", emoji: "💺" },
+    { en: "table", ko: "탁자", emoji: "🍽️" },
+    { en: "chair", ko: "의자", emoji: "🪑" },
     { en: "door", ko: "문", emoji: "🚪" },
     { en: "window", ko: "창문", emoji: "🪟" },
     { en: "hat", ko: "모자", emoji: "👒" },
@@ -164,9 +164,9 @@ export const PATTERNS = [
   {
     level: 4,
     pattern: "If I had more time, I would ___.",
-    words: ["travel", "study", "exercise", "read", "cook", "sleep", "volunteer", "paint"],
-    translations: ["여행하다", "공부하다", "운동하다", "읽다", "요리하다", "자다", "봉사하다", "그리다"],
-    question_ids: ["pattern_5_0", "pattern_5_1", "pattern_5_2", "pattern_5_3", "pattern_5_4", "pattern_5_5", "pattern_5_6", "pattern_5_7"]
+    words: ["travel", "study", "exercise", "read", "cook", "sleep", "volunteer", "paint", "learn", "explore"],
+    translations: ["여행하다", "공부하다", "운동하다", "읽다", "요리하다", "자다", "봉사하다", "그리다", "배우다", "탐험하다"],
+    question_ids: ["pattern_5_0", "pattern_5_1", "pattern_5_2", "pattern_5_3", "pattern_5_4", "pattern_5_5", "pattern_5_6", "pattern_5_7", "pattern_5_8", "pattern_5_9"]
   }
 ];
 
@@ -193,6 +193,14 @@ export const SENTENCES = [
   { question_id: "sentenceorder_020", level: 4, words: ["What", "matters", "most", "is", "how", "we", "respond"], ko: "가장 중요한 것은 우리가 어떻게 대응하느냐다" },
   { question_id: "sentenceorder_021", level: 4, words: ["The", "more", "you", "practice", "the", "better", "you", "become"], ko: "연습할수록 더 나아진다" },
   { question_id: "sentenceorder_022", level: 4, words: ["Not", "only", "did", "she", "win", "but", "she", "also", "helped", "others"], ko: "그녀는 우승했을 뿐 아니라 다른 사람들도 도왔다" },
+  /* 2026-12-17 레벨별 문항 풀 보강 — 고급(level 4)·초급(level 1)이 8문항을 채우도록 */
+  { question_id: "sentenceorder_023", level: 1, words: ["I", "drink", "water", "every", "morning"], ko: "나는 매일 아침 물을 마신다" },
+  { question_id: "sentenceorder_024", level: 1, words: ["She", "reads", "a", "book", "at", "night"], ko: "그녀는 밤에 책을 읽는다" },
+  { question_id: "sentenceorder_025", level: 4, words: ["The", "research", "suggests", "that", "regular", "exercise", "improves", "memory"], ko: "연구는 규칙적인 운동이 기억력을 향상시킨다고 시사한다" },
+  { question_id: "sentenceorder_026", level: 4, words: ["Had", "I", "known", "the", "truth", "I", "would", "have", "told", "you"], ko: "내가 진실을 알았더라면 너에게 말했을 것이다" },
+  { question_id: "sentenceorder_027", level: 4, words: ["Despite", "the", "heavy", "rain", "the", "concert", "went", "ahead", "as", "planned"], ko: "폭우에도 불구하고 콘서트는 예정대로 진행되었다" },
+  { question_id: "sentenceorder_028", level: 4, words: ["What", "matters", "most", "is", "how", "we", "respond", "to", "failure"], ko: "가장 중요한 것은 우리가 실패에 어떻게 대응하느냐이다" },
+  { question_id: "sentenceorder_029", level: 4, words: ["She", "would", "have", "succeeded", "if", "she", "had", "not", "given", "up"], ko: "그녀는 포기하지 않았더라면 성공했을 것이다" },
 ];
 
 export const FILL_BLANKS = [
@@ -229,6 +237,14 @@ export const FILL_BLANKS = [
   { question_id: "fillblank_030", level: 1, sentence: "You ___ swim very well.", answer: "can", options: ["can", "is", "are", "to"] },
   { question_id: "fillblank_031", level: 1, sentence: "My father ___ dinner every night.", answer: "cooks", options: ["cooks", "cook", "cooking", "to cook"] },
   { question_id: "fillblank_032", level: 1, sentence: "It ___ cold in winter.", answer: "is", options: ["is", "are", "am", "be"] },
+  /* 2026-12-17 고급(level 4) 문항 보강 — 고급 세트가 초급 문장 없이 10문항을 채우도록 */
+  { question_id: "fillblank_033", level: 4, sentence: "Had she ___ about the change, she would have prepared.", answer: "known", options: ["known", "knew", "knows", "know"] },
+  { question_id: "fillblank_034", level: 4, sentence: "The more you practice, ___ more confident you become.", answer: "the", options: ["the", "a", "an", "than"] },
+  { question_id: "fillblank_035", level: 4, sentence: "___ the bad weather, the event went on as planned.", answer: "Despite", options: ["Despite", "Although", "However", "Because"] },
+  { question_id: "fillblank_036", level: 4, sentence: "No sooner had we arrived ___ it began to snow.", answer: "than", options: ["than", "when", "then", "that"] },
+  { question_id: "fillblank_037", level: 4, sentence: "This is the scientist ___ research changed the field.", answer: "whose", options: ["whose", "who", "whom", "which"] },
+  { question_id: "fillblank_038", level: 4, sentence: "She spoke as if she ___ everything about the plan.", answer: "knew", options: ["knew", "knows", "know", "known"] },
+  { question_id: "fillblank_039", level: 4, sentence: "By next year, he ___ have finished his degree.", answer: "will", options: ["will", "would", "has", "is"] },
 ];
 
 export const LEVEL_TEST_QUESTIONS = {
@@ -327,10 +343,12 @@ export const DAILY_SENTENCES = [
   "Dream big, start small, act now.",
 ];
 
+// 레벨별 단어 풀은 서로 섞지 않는다 — Advanced/Intermediate 세트에 초급 단어
+// (table·banana·milk·bread·school·park)가 나오지 않도록 정확히 그 레벨의 풀만 돌려준다(2026-12-17 수정).
 export function getWordsForLevel(level) {
   if (level <= 3) return WORD_POOLS.beginner;
-  if (level <= 6) return [...WORD_POOLS.beginner, ...WORD_POOLS.intermediate];
-  return [...WORD_POOLS.beginner, ...WORD_POOLS.intermediate, ...WORD_POOLS.advanced];
+  if (level <= 6) return WORD_POOLS.intermediate;
+  return WORD_POOLS.advanced;
 }
 
 export function shuffleArray(arr) {

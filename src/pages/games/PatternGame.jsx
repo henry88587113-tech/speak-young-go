@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { PATTERNS } from "../../lib/gameData";
+import { PATTERNS, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
-import { filterLocalContent } from "../../lib/levelFilter";
+import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
@@ -29,6 +29,7 @@ export default function PatternGame() {
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const gameStartTimeRef = useRef(Date.now());
 
   const [pattern, setPattern] = useState(null);
@@ -51,7 +52,7 @@ export default function PatternGame() {
   const isAdvancingRef = useRef(false);
 
   const generate = useCallback(async () => {
-    const level = user?.level || 1;
+    const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "pattern",
       userLevel: level,
@@ -93,13 +94,17 @@ export default function PatternGame() {
     } else {
       available = filterLocalContent(PATTERNS, level);
     }
-    availablePatternsRef.current = available;
+    // 한 판은 패턴 하나만 — Q10/10 처럼 마지막 단어를 맞히면 바로 결과 화면으로 끝난다.
+    // (예전에는 고른 난이도를 무시하고 초급 패턴 2개를 이어 돌아, Q10/10 뒤 Q1/10 으로 돌아가
+    //  정답 수가 11이 됐다 — 2026-12-17 수정.)
+    const session = shuffleArray(available).slice(0, 1);
+    availablePatternsRef.current = session;
     isAdvancingRef.current = false;
-    setPattern(available[0]);
+    setPattern(session[0]);
     setPatternIndex(0);
     setWordIndex(0);
     setCompleted([]);
-  }, [user?.level, category, grade]);
+  }, [gameLevel, category, grade]);
 
   useEffect(() => { generate(); }, [generate]);
 
@@ -186,7 +191,7 @@ export default function PatternGame() {
         const available = availablePatternsRef.current;
         if (patternIndex + 1 >= available.length) {
           setIsComplete(true);
-          saveScore();
+          saveScore(score + 80, correct + 1);
           saveFirebaseResult(score + 80);
         } else {
           const nextPatternIdx = patternIndex + 1;
@@ -208,16 +213,16 @@ export default function PatternGame() {
     set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalSeconds);
   }, [isTeamMode, isSoloMode, roomId, myId]);
 
-  const saveScore = async () => {
+  const saveScore = async (finalScore = score, finalCorrect = correct) => {
     if (!user) return;
     const totalTime = responseTimes.reduce((sum, t) => sum + t, 0);
     const avgResponseTime = responseTimes.length > 0
       ? Math.round(responseTimes.reduce((sum, t) => sum + t, 0) / responseTimes.length)
       : 0;
-    const totalCount = correct + incorrect || correct;
+    const totalCount = finalCorrect + incorrect || finalCorrect;
     await saveGameResult({
-      userId: user.id, gameType: "pattern", score,
-      correctCount: correct, totalCount,
+      userId: user.id, gameType: "pattern", score: finalScore,
+      correctCount: finalCorrect, totalCount,
       wrongWords, timeSpentSeconds: totalTime,
       isExam: isExamMode, avgResponseTime,
       sessionId: sessionIdRef.current, answers: answersRef.current,

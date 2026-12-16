@@ -10,6 +10,7 @@ import GameComplete from "../../components/games/GameComplete";
 import { saveGameResult } from "../../lib/saveGameResult";
 import { shuffleArray } from "../../lib/gameData";
 import { levelToDbLevel } from "../../lib/gameContentLoader";
+import { gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import { useI18n } from "@/lib/i18n";
@@ -17,24 +18,24 @@ import { useI18n } from "@/lib/i18n";
 // ── 샘플 데이터 ────────────────────────────────────────────────────────────
 const SAMPLE_SETS = [
   {
-    step1_ko:"나는 먹는다.", step1_en:"I eat.",
-    step2_ko:"나는 밥을 먹는다.", step2_en:"I eat rice.",
+    step1_ko:"나는 먹는다.", step1_en:"I eat.", step1_alts:["I am eating."],
+    step2_ko:"나는 밥을 먹는다.", step2_en:"I eat rice.", step2_alts:["I am eating rice."],
     step3_ko:"나는 식당에서 밥을 먹는다.", step3_en:"I eat rice at a restaurant.",
     step4_ko:"나는 친구랑 식당에서 밥을 먹는다.", step4_en:"I eat rice at a restaurant with my friend.",
     step5_ko:"나는 어제 친구랑 식당에서 밥을 먹었다.", step5_en:"I ate rice at a restaurant with my friend yesterday.",
     korean_pronunciation: "",
   },
   {
-    step1_ko:"나는 간다.", step1_en:"I go.",
-    step2_ko:"나는 학교에 간다.", step2_en:"I go to school.",
+    step1_ko:"나는 간다.", step1_en:"I go.", step1_alts:["I am going.", "I'm going."],
+    step2_ko:"나는 학교에 간다.", step2_en:"I go to school.", step2_alts:["I am going to school."],
     step3_ko:"나는 매일 학교에 간다.", step3_en:"I go to school every day.",
     step4_ko:"나는 매일 버스로 학교에 간다.", step4_en:"I go to school by bus every day.",
     step5_ko:"나는 매일 아침 버스로 학교에 간다.", step5_en:"I go to school by bus every morning.",
     korean_pronunciation: "",
   },
   {
-    step1_ko:"나는 공부한다.", step1_en:"I study.",
-    step2_ko:"나는 영어를 공부한다.", step2_en:"I study English.",
+    step1_ko:"나는 공부한다.", step1_en:"I study.", step1_alts:["I am studying."],
+    step2_ko:"나는 영어를 공부한다.", step2_en:"I study English.", step2_alts:["I am studying English."],
     step3_ko:"나는 매일 영어를 공부한다.", step3_en:"I study English every day.",
     step4_ko:"나는 도서관에서 매일 영어를 공부한다.", step4_en:"I study English at the library every day.",
     step5_ko:"나는 시험을 위해 도서관에서 매일 영어를 공부한다.", step5_en:"I study English at the library every day for the exam.",
@@ -45,11 +46,11 @@ const SAMPLE_SETS = [
 // DB 레코드를 steps 배열로 변환
 function toSteps(rec) {
   return [
-    { ko: rec.step1_ko, en: rec.step1_en },
-    { ko: rec.step2_ko, en: rec.step2_en },
-    { ko: rec.step3_ko, en: rec.step3_en },
-    { ko: rec.step4_ko, en: rec.step4_en },
-    { ko: rec.step5_ko, en: rec.step5_en },
+    { ko: rec.step1_ko, en: rec.step1_en, alts: rec.step1_alts || [] },
+    { ko: rec.step2_ko, en: rec.step2_en, alts: rec.step2_alts || [] },
+    { ko: rec.step3_ko, en: rec.step3_en, alts: rec.step3_alts || [] },
+    { ko: rec.step4_ko, en: rec.step4_en, alts: rec.step4_alts || [] },
+    { ko: rec.step5_ko, en: rec.step5_en, alts: rec.step5_alts || [] },
   ].filter(s => s.ko && s.en);
 }
 
@@ -83,6 +84,7 @@ export default function PatternExpansionGame() {
   const [searchParams] = useSearchParams();
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
 
   const [sets, setSets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -108,7 +110,7 @@ export default function PatternExpansionGame() {
   const generate = useCallback(async () => {
     setLoading(true);
     setNoContent(false);
-    const data = await loadSets({ userLevel: user?.level || 1, category, grade });
+    const data = await loadSets({ userLevel: gameLevel, category, grade });
     if (!data) { setNoContent(true); setLoading(false); return; }
     setSets(data);
     setSetIdx(0); setStepIdx(0); setInput(""); setFeedback(null);
@@ -118,7 +120,7 @@ export default function PatternExpansionGame() {
     wrongWordsRef.current = []; savedRef.current = false;
     gameStartTime.current = Date.now();
     setLoading(false);
-  }, [user?.level, category, grade]);
+  }, [gameLevel, category, grade]);
 
   useEffect(() => { generate(); }, [generate]);
   useEffect(() => { if (!feedback && !loading) inputRef.current?.focus(); }, [stepIdx, setIdx, feedback, loading]);
@@ -141,7 +143,7 @@ export default function PatternExpansionGame() {
       wrongWords: wrongWordsRef.current.map(w => w.correct),
       timeSpentSeconds: timeSpent,
       isExam: false,
-      level: String(user?.level || 1),
+      level: String(gameLevel),
     });
   }, [user, totalSteps]);
 
@@ -169,9 +171,10 @@ export default function PatternExpansionGame() {
     e.preventDefault();
     if (feedback || !currentStep) return;
 
-    const userAnswer = input.trim().toLowerCase().replace(/\s+/g, " ");
-    const correct = currentStep.en.toLowerCase().replace(/\s+/g, " ");
-    const isCorrect = userAnswer === correct;
+    // 문장 끝 마침표·대소문자·띄어쓰기 차이와, 뜻이 같은 다른 시제 표현(예: 나는 간다 → I am going.)도 인정한다.
+    const normAnswer = (text) => String(text || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "");
+    const accepted = [currentStep.en, ...(currentStep.alts || [])].map(normAnswer);
+    const isCorrect = accepted.includes(normAnswer(input));
 
     setFeedback(isCorrect ? "correct" : "wrong");
 

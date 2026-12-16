@@ -131,12 +131,31 @@ export function userLevelToLocalLevel(userLevel) {
  * 저장된 레벨(level)과 문장 난이도(문법) 둘 다 확인하므로,
  * 초급 학습자에게 가정법·현재완료 문제가 섞여 나오지 않는다.
  */
+// 게임 고르기 화면(GameHub)이 넘기는 ?level=beginner|intermediate|advanced 를
+// 학습자 레벨 번호(1~10)로 바꾼다. 주소에 값이 없으면 저장된 학습자 레벨을 쓴다.
+// (2026-12-17: 예전에는 주소의 난이도를 무시하고 user.level 만 써서, 고르기에서 Advanced 를
+//  골라도 초급 단어·초급 문장이 나왔다.)
+export function gameLevelFromParam(param, fallback = 1) {
+  const value = String(param ?? '').trim().toLowerCase();
+  if (value === 'beginner' || value === '초급' || value === 'easy') return 1;
+  if (value === 'intermediate' || value === '중급' || value === 'medium') return 5;
+  if (value === 'advanced' || value === '고급' || value === 'hard') return 9;
+  const num = Number(value);
+  if (Number.isFinite(num) && num > 0) return Math.round(num);
+  const fb = Number(fallback);
+  return Number.isFinite(fb) && fb > 0 ? fb : 1;
+}
+
 export function filterLocalContent(items, userLevel) {
   const max = userLevelToLocalLevel(userLevel);
+  // 레벨별 문항 풀을 분리한다 — 초급은 level 1, 중급은 2~3, 고급은 4만.
+  // 예전에는 lv <= max 라서 고급 세트에도 초급 문장(level 1)이 섞여 나왔다.
+  const bands = max <= 1 ? [1] : max === 2 ? [2, 3] : max === 3 ? [3, 4] : [4];
   const dbLevel = max <= 1 ? 'beginner' : max <= 2 ? 'intermediate' : 'advanced';
   const withinLevel = (items || []).filter((item) => {
     const lv = Number(item?.level);
-    return !Number.isFinite(lv) || lv <= max;
+    if (!Number.isFinite(lv)) return true;
+    return bands.includes(lv);
   });
   return prepareQuestions(withinLevel, dbLevel);
 }

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
 import { FILL_BLANKS, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
-import { filterLocalContent } from "../../lib/levelFilter";
+import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
@@ -29,6 +29,7 @@ export default function FillBlankGame() {
   const isExamMode = mode === 'exam';
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
 
   const [questions, setQuestions] = useState([]);
   const [current, setCurrent] = useState(0);
@@ -86,7 +87,7 @@ export default function FillBlankGame() {
   };
 
   const generate = useCallback(async () => {
-    const level = user?.level || 1;
+    const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "fill-blank",
       userLevel: level,
@@ -114,7 +115,7 @@ export default function FillBlankGame() {
       // 보기 순서도 섞는다 (기본 데이터는 정답이 항상 첫 번째 보기라서)
       setQuestions(shuffleArray(available).slice(0, TOTAL).map(q => ({ ...q, options: shuffleArray(q.options || []) })));
     }
-  }, [user?.level, category, grade]);
+  }, [gameLevel, category, grade]);
 
   useEffect(() => { generate(); }, [generate]);
 

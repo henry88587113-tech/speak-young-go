@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { SENTENCES, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
-import { filterLocalContent } from "../../lib/levelFilter";
+import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
@@ -29,6 +29,7 @@ export default function SentenceOrderGame() {
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const gameStartTimeRef = useRef(Date.now());
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
@@ -71,7 +72,7 @@ export default function SentenceOrderGame() {
     if (timerRef.current) clearInterval(timerRef.current);
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
 
-    const level = user?.level || 1;
+    const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "sentence-order",
       userLevel: level,
@@ -102,7 +103,7 @@ export default function SentenceOrderGame() {
       isComplete: false,
       wrongWords: [],
     });
-  }, [user?.level, category, grade]);
+  }, [gameLevel, category, grade]);
 
   useEffect(() => { startGame(); }, [startGame]);
 

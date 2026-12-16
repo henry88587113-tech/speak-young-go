@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
+import { gameLevelFromParam } from "../../lib/levelFilter";
 import GameStageShell, { GameFeedbackBanner } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion } from "framer-motion";
@@ -29,6 +30,8 @@ export default function CardFlipGame() {
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
+  // 주소의 난이도(?level=)를 우선 쓴다 — 없으면 학습자 레벨.
+  const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const isAdmin = user?.role === 'admin';
   const testDataMode = isAdmin && searchParams.get('test_data') === '1';
   const testPrivateMode = isAdmin && searchParams.get('test_private') === '1';
@@ -76,21 +79,21 @@ export default function CardFlipGame() {
     } else {
       const dbContents = await loadGameContent({
         gameType: "card-flip",
-        userLevel: user?.level || 1,
+        userLevel: gameLevel,
         category, grade,
         minCount: PAIRS,
       });
       if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
       words = dbContents
         ? dbContents.slice(0, PAIRS).map(c => ({ en: c.answer, ko: c.question }))
-        : shuffleArray(getWordsForLevel(user?.level || 1)).slice(0, PAIRS);
+        : shuffleArray(getWordsForLevel(gameLevel)).slice(0, PAIRS);
     }
     const cardPairs = words.flatMap(w => [
       { id: `en-${w.en}`, content: w.en, type: "en", pairKey: w.en },
       { id: `ko-${w.en}`, content: w.ko, type: "ko", pairKey: w.en },
     ]);
     setCards(shuffleArray(cardPairs));
-  }, [user?.level, category, grade, testDataMode, testPrivateMode, testLevel, isTextbookMode, textbookId, tbLevel]);
+  }, [gameLevel, category, grade, testDataMode, testPrivateMode, testLevel, isTextbookMode, textbookId, tbLevel]);
 
   useEffect(() => { generateCards(); }, [generateCards]);
 
@@ -272,7 +275,7 @@ export default function CardFlipGame() {
     <GameStageShell
       title="카드 뒤집기" emoji="🃏" score={score}
       subtitle="영어 카드와 한국어 카드의 짝을 맞추세요"
-      current={matched.size + 1} total={PAIRS}
+      current={matched.size} total={PAIRS}
       correctCount={correct} incorrectCount={incorrect}
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       feedback={feedbackNode}
