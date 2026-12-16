@@ -43,6 +43,9 @@ export default function VideoCallStage({
   soundOn = true,
   onToggleSound,
   onSendHeard = null,
+  onHoldStart = null,
+  onHoldEnd = null,
+  holdLabel = '누르고 말하기',
   turns = 0,
   primaryColor = '#00c78a',
   energyRef = null,
@@ -250,6 +253,32 @@ export default function VideoCallStage({
             {name}
           </span>
         </div>
+
+        {onHoldStart ? (
+          <div className="mb-2">
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+                onHoldStart();
+              }}
+              onPointerUp={(e) => { e.preventDefault(); onHoldEnd?.(); }}
+              onPointerCancel={() => onHoldEnd?.()}
+              onLostPointerCapture={() => onHoldEnd?.()}
+              onContextMenu={(e) => e.preventDefault()}
+              className="flex h-14 w-full touch-none select-none items-center justify-center gap-2 rounded-2xl bg-sky-600 text-[14px] font-black text-white shadow-lg transition active:scale-[0.99] active:bg-sky-700"
+              data-testid="video-call-hold"
+            >
+              <Mic className="h-5 w-5" />
+              {holdLabel}
+              <span className="text-[11px] font-bold text-sky-100">· 손 떼면 바로 보내기</span>
+            </button>
+            <p className="mt-1 text-center text-[10px] leading-snug text-white/45">
+              누르고 있는 동안은 숨 고르기로 끊기지 않아요. 길게 말할 때 쓰세요.
+            </p>
+          </div>
+        ) : null}
 
         <div className="flex items-center justify-center gap-4">
           {onSendHeard && listening ? (

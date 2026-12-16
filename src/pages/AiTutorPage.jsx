@@ -120,9 +120,14 @@ export default function AiTutorPage() {
   const turnRef = useRef(0);
   /* 자문자답(에코 루프) 차단용 — AI 발화 중에는 어떤 인식 결과도 처리하지 않는다 */
   const isAiSpeakingRef = useRef(false);
+  /** 발화가 '끝난 순간'부터 잠시(ms) — 폰 스피커 잔향이 마이크로 들어오는 구간을 한 번 더 막는다 */
+  const aiSpeechEndAtRef = useRef(0);
+  /** [누르고 말하기] 를 누르고 있는 중인지 */
+  const holdToTalkRef = useRef(false);
   const busyRef = useRef(false);
   const aiSpeechRef = useRef([]); // 직전 1~2턴 AI 발화(문장 유사도 비교용)
   const resumeListeningSoonRef = useRef(null);
+  const startHoldToTalkRef = useRef(null);
   const soundRef = useRef(soundOn);
   const callRef = useRef({
     active: false, rec: null, timer: null, pauseTimer: null, token: 0, silentTurns: 0, echoDrop: false,
@@ -305,6 +310,7 @@ export default function AiTutorPage() {
       onEnd: () => {
         energyRef.current = 0;
         setAiSpeaking(false);
+        aiSpeechEndAtRef.current = Date.now() + 280; // 잔향이 사라질 때까지 인식 결과를 버린다
         setPlayingId(null);
         if (onDone) onDone();
       },
@@ -324,6 +330,7 @@ export default function AiTutorPage() {
       onEnd: () => {
         energyRef.current = 0;
         setAiSpeaking(false);
+        aiSpeechEndAtRef.current = Date.now() + 280; // 잔향이 사라질 때까지 인식 결과를 버린다
         if (onDone) onDone();
       },
     });
@@ -524,11 +531,12 @@ export default function AiTutorPage() {
    *    → 0.5~1초 숨 고르기로는 끊기지 않고, 문장이 끝난 뒤 1.6초 조용해야 넘어간다.
    *  · [말 끝 · 보내기] 를 누르면 기다리지 않고 바로 넘긴다(수동 전송).
    *  · AI 가 말하는 중·답을 만드는 중에는 듣지 않는다(스피커 소리를 자기 말로 듣는 자문자답 차단). */
-  const beginListening = useCallback(() => {
+  const beginListening = useCallback((opts = {}) => {
     const call = callRef.current;
     if (!call.active) return;
-    // AI 가 아직 말하거나 답을 만드는 중이면 마이크를 켜지 않는다.
-    if (isAiSpeakingRef.current || busyRef.current) {
+    if (opts?.hold) holdToTalkRef.current = true;
+    // AI 가 아직 말하거나 답을 만드는 중이면(발화 직후 잔향 구간 포함) 마이크를 켜지 않는다.
+    if (isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current) {
       resumeListeningSoonRef.current?.();
       return;
     }
@@ -541,9 +549,10 @@ export default function AiTutorPage() {
     const token = call.token;
     setNotice('');
     setCallHeard('');
+    const listenedByHold = holdToTalkRef.current;
     const listener = createUtteranceCollector({
       settleMs: HEARD_SETTLE_MS,
-      isBlocked: () => isAiSpeakingRef.current || busyRef.current,
+      isBlocked: () => isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current,
       // 스피커로 나간 Ava 목소리가 그대로 돌아온 잔향은 문장에 넣지 않는다
       isEcho: (text) => isLikelyEcho(text, aiSpeechRef.current),
       onHeard: (text) => {
@@ -553,6 +562,7 @@ export default function AiTutorPage() {
       },
       onUtterance: (text) => {
         const c = callRef.current;
+        holdToTalkRef.current = false;
         if (!c.active || c.token !== token) return;
         c.rec = null;
         c.silentTurns = 0;
@@ -571,8 +581,33 @@ export default function AiTutorPage() {
     call.rec = listener;
     setCallPhase('listening');
     listener.start();
+    // 누르고 말하기로 열었으면 누르고 있는 동안 침묵 타이머를 잠근다
+    if (listenedByHold) listener.holdStart?.();
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
+
+  /** [누르고 말하기] 시작 — 누르고 있는 동안은 침묵 타이머가 돌지 않는다(길게 말해도 절대 안 끊김) */
+  const startHoldToTalk = useCallback(() => {
+    holdToTalkRef.current = true;
+    const call = callRef.current;
+    if (!call.active) return;
+    if (call.rec && call.rec.active) {
+      call.rec.holdStart?.();
+      setCallPhase('listening');
+      return;
+    }
+    beginListeningRef.current?.({ hold: true });
+  }, [setCallPhase]);
+  startHoldToTalkRef.current = startHoldToTalk;
+
+  /** [누르고 말하기] 손을 뗌 — 0초 대기로 바로 보낸다 */
+  const endHoldToTalk = useCallback(() => {
+    if (!holdToTalkRef.current) return;
+    holdToTalkRef.current = false;
+    const c = callRef.current;
+    if (!c.active || !c.rec) return;
+    c.rec.holdEnd?.();
+  }, []);
 
   /* AI 발화가 끝난 뒤 650ms 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
   const resumeListeningSoon = useCallback((delay = 400) => {
@@ -1553,6 +1588,9 @@ export default function AiTutorPage() {
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((v) => !v)}
         onSendHeard={sendHeardNow}
+        onHoldStart={startHoldToTalk}
+        onHoldEnd={endHoldToTalk}
+        holdLabel="누르고 말하기"
         turns={stats.turns}
         labels={{
           speaking: t('tutor.call.speaking'),
@@ -1560,6 +1598,7 @@ export default function AiTutorPage() {
           thinking: t('tutor.call.thinking'),
           heard: t('tutor.call.heard'),
           sendHeard: '말 끝 · 보내기',
+          hold: '누르고 말하기',
           end: t('tutor.call.end'),
           me: t('tutor.call.me'),
           minimize: t('tutor.call.minimize'),

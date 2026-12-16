@@ -342,10 +342,12 @@ export function createRecognizer({ onResult, onEnd, onError, continuous = false,
     let whole = '';
     let isFinal = false;
     for (let i = 0; i < event.results.length; i += 1) {
-      const part = event.results[i]?.[0]?.transcript || '';
-      whole += part;
+      const part = String(event.results[i]?.[0]?.transcript || '').trim();
+      if (!part) continue;
+      // 조각을 붙일 때는 반드시 띄어 쓴다 — 그냥 이어 붙이면 "aboutmy weekend" 처럼 낱말이 붙어 버린다
+      whole = whole ? `${whole} ${part}` : part;
       if (i >= event.resultIndex) {
-        text += part;
+        text = text ? `${text} ${part}` : part;
         if (event.results[i].isFinal) isFinal = true;
       }
     }
