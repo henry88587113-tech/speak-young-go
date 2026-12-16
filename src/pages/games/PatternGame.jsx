@@ -320,7 +320,7 @@ export default function PatternGame() {
             ))}
           </div>
 
-          <GameStageButton variant="primary" size="lg" block onClick={handleNext} data-testid="pattern-next">
+          <GameStageButton variant="primary" size="lg" block onClick={() => handleNext()} data-testid="pattern-next">
             {t("gc2.saidNext")} <ArrowRight className="ml-2 w-5 h-5" />
           </GameStageButton>
         </motion.div>
