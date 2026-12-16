@@ -126,6 +126,51 @@ export function clearEscapeProgress(code, pid) {
   try { localStorage.removeItem(key); } catch (e) { /* noop */ }
 }
 
+/* ── 혼자 테스트(방 없이) 한 판 저장 — 새로고침해도 코스·자리·열린 문·점수가 그대로 돌아온다.
+ *  뮤즈 재검수 2회차 FAIL: 솔로 1/3(75점) 진행 중 F5 하면 설정 화면으로 돌아가고 초등→중등으로 초기화됐다.
+ *  방 코드가 없으니 '혼자 관' 하나만 남긴다. */
+const SOLO_KEY = 'younggo_escape_solo_v1';
+const SOLO_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+export function saveSoloEscape(data) {
+  try {
+    localStorage.setItem(SOLO_KEY, JSON.stringify({
+      course: String(data?.course || ''),
+      seed: Number(data?.seed) || 0,
+      start_ms: Number(data?.start_ms) || Date.now(),
+      px: Number(data?.px) || 0,
+      py: Number(data?.py) || 0,
+      open: Array.isArray(data?.open) ? data.open : [],
+      doors: Number(data?.doors) || 0,
+      correct: Number(data?.correct) || 0,
+      wrong: Number(data?.wrong) || 0,
+      escaped_ms: Number(data?.escaped_ms) > 0 ? Number(data.escaped_ms) : null,
+      // 같은 문제를 그대로 되살리기 위해 문제 묶음도 함께 둔다(문제은행 최근 이력으로 문항이 바뀌는 것 방지).
+      deck: Array.isArray(data?.deck) ? data.deck : [],
+      at: Date.now(),
+    }));
+  } catch (e) { /* 저장소를 못 써도 게임은 그대로 된다 */ }
+}
+
+export function loadSoloEscape() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SOLO_KEY) || 'null');
+    if (!saved || typeof saved !== 'object') return null;
+    if (!saved.course || !Number(saved.seed)) return null;
+    if (Number(saved.at) && Date.now() - Number(saved.at) > SOLO_MAX_AGE_MS) {
+      localStorage.removeItem(SOLO_KEY);
+      return null;
+    }
+    return saved;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function clearSoloEscape() {
+  try { localStorage.removeItem(SOLO_KEY); } catch (e) { /* noop */ }
+}
+
 /** 방에 남은 사람이 하나도 없을 때만 방 문서를 지운다 (빈 방 정리) */
 async function dropIfEmpty(db, normalized, room) {
   const active = (room.players || []).filter((p) => !p.left);

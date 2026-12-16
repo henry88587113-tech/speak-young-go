@@ -276,6 +276,14 @@ export default {
   'esc.err.join': ['입장에 실패했어요. 잠시 뒤 다시 시도해 주세요.', 'Could not join. Please try again shortly.', '入室に失敗しました。少し後でもう一度お試しください。', '加入失败，请稍后再试。', 'No se pudo entrar. Inténtalo de nuevo.', 'Không vào được. Hãy thử lại.'],
   'esc.err.start': ['시작하지 못했어요. 다시 눌러 주세요.', 'Could not start. Please tap again.', '開始できませんでした。もう一度押してください。', '无法开始，请再按一次。', 'No se pudo iniciar. Pulsa otra vez.', 'Không bắt đầu được. Hãy bấm lại.'],
   'esc.err.roomClosed': ['방이 닫혔어요.', 'The room was closed.', '部屋が閉じられました。', '房间已关闭。', 'La sala se cerró.', 'Phòng đã đóng.'],
+  'esc.resume.solo': [
+    '이어서 계속합니다 — 새로고침해도 보던 자리·점수 그대로예요. 처음부터 하려면 결과 화면에서 "다시 도전"을 눌러 주세요.',
+    'Resumed where you left off — position and score are kept after a refresh. Press "Retry" on the result screen to start over.',
+    '続きから再開します — 再読み込みしても位置と点数はそのままです。最初からやるには結果画面で「再挑戦」を押してください。',
+    '继续上次进度 — 刷新后位置和分数都会保留。想重新开始，请在结果画面点击“再挑战”。',
+    'Continuamos donde lo dejaste: la posición y el puntaje se mantienen al recargar. Para empezar de nuevo, pulsa "Reintentar" en la pantalla de resultado.',
+    'Tiếp tục từ chỗ đã dừng — vị trí và điểm được giữ nguyên khi tải lại. Muốn làm lại từ đầu, hãy bấm "Thử lại" ở màn hình kết quả.',
+  ],
 
   // ── AI 튜터 체험 횟수 · Gemini 연결 ──────────────────────
   'tutor.trial.badge': [

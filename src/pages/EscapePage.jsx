@@ -21,9 +21,11 @@ import {
   getEscapeRoom, joinEscapeRoom, leaveEscapeRoom, sortEscapePlayers, startEscapeRoom,
   updateEscapeProgress, isRealtimeAvailable, normalizeEscapeCode,
   saveEscapeProgress, loadEscapeProgress, clearEscapeProgress,
+  saveSoloEscape, loadSoloEscape, clearSoloEscape,
 } from '@/lib/escapeRooms';
 import EscapeMazeCanvas from '@/components/escape/EscapeMazeCanvas';
 import { useI18n } from '@/lib/i18n';
+import { useTypingFocusGate } from '@/lib/typingFocus';
 import { cn } from '@/lib/utils';
 
 const SCORE_CORRECT = 100;
@@ -294,11 +296,55 @@ export default function EscapePage() {
     const seed = Math.floor(Math.random() * 1e9);
     const levelObj = buildEscapeLevel(level, seed);
     const questions = buildEscapeDeck(level, levelObj.doorTotal, seed);
+    clearSoloEscape(); // 새 판을 시작하면 이전에 이어하던 혼자 판은 버린다
     setRoom(null);
     roomRef.current = null;
     setRoomLevel(null);
     beginPlay(levelObj, questions, Date.now());
   };
+
+  /* 혼자 판 새로고침 복원 — 방 코드가 없어도 같은 시드로 미로를 다시 만들어 자리·열린 문·점수·코스를 살린다.
+     (뮤즈 재검수 2회차 FAIL: 솔로 1/3·75점 진행 중 F5 하면 설정 화면으로 돌아가 초등→중등으로 초기화) */
+  const soloResumeTriedRef = useRef(false);
+  useEffect(() => {
+    if (soloResumeTriedRef.current) return;
+    soloResumeTriedRef.current = true;
+    if (initialCode) return; // 방 코드로 들어온 사람은 방 기록으로 복원한다
+    const saved = loadSoloEscape();
+    if (!saved) return;
+    if (!ESCAPE_COURSES.some((course) => course.id === saved.course)) return;
+    try {
+      const levelObj = buildEscapeLevel(saved.course, Number(saved.seed));
+      const deckQuestions = Array.isArray(saved.deck) && saved.deck.length
+        ? saved.deck
+        : buildEscapeDeck(saved.course, levelObj.doorTotal, Number(saved.seed), { avoidHistory: false });
+      setLevel(saved.course);
+      resumePlay(levelObj, deckQuestions, Number(saved.start_ms) || Date.now(), saved);
+      flashNotice(t('esc.resume.solo'), 6000);
+    } catch (e) { /* 복원이 실패하면 평소처럼 설정 화면에서 시작한다 */ }
+  }, [initialCode, resumePlay, t, flashNotice]);
+
+  /* 혼자 판 진행 저장 — 새로고침 직전 상태까지 남긴다(방 모드는 방 문서·진행도 백업을 따로 쓴다). */
+  useEffect(() => {
+    if (screen !== 'play' && screen !== 'result') return;
+    if (roomRef.current?.code) return;
+    // 같은 렌더에서 ref 갱신 효과보다 먼저 돌기 때문에 ref 만 보면 첫 저장을 놓친다 → 상태값을 먼저 본다.
+    const lvl = roomLevel || roomLevelRef.current;
+    if (!lvl?.seed) return;
+    saveSoloEscape({
+      course: lvl.course,
+      seed: lvl.seed,
+      start_ms: startRef.current,
+      px: pos.x,
+      py: pos.y,
+      open: openIds,
+      doors: doorsDone,
+      correct,
+      wrong,
+      escaped_ms: finished?.ms || null,
+      deck: deckRef.current,
+    });
+  }, [screen, roomLevel, pos, openIds, doorsDone, correct, wrong, finished]);
 
   /* 방 코드를 주소에 남긴다 — 새로고침해도 같은 방으로 다시 들어와 방장 자리·참가자 신원을 잃지 않는다. */
   const syncRoomUrl = useCallback((code) => {
@@ -435,6 +481,7 @@ export default function EscapePage() {
       await leaveEscapeRoom(room.code, myPid);
     }
     if (room?.code) clearEscapeProgress(room.code, myPid);
+    else clearSoloEscape(); // 혼자 판을 그만두면 이어하기도 지운다
     setRoom(null);
     roomRef.current = null;
     setRoomLevel(null);
@@ -1478,6 +1525,8 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
 
   /* 타이핑 입력값 · 나열 칩 상태 — 문제가 바뀌면(=보스 다음 문제) 비운다 */
   const [typed, setTyped] = useState('');
+  // 이동키를 누른 채 문이 열리면 남은 키('dd')가 입력창에 먼저 들어간다 → 키가 조용해진 뒤에 포커스한다.
+  const typingInputRef = useTypingFocusGate(type === MISSION_TYPING && !quiz.result, `${quiz.doorId}:${quiz.step || 0}`, () => setTyped(''));
   const [placed, setPlaced] = useState([]);
   useEffect(() => {
     setTyped('');
@@ -1576,10 +1625,10 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
               }}
             >
               <input
+                ref={typingInputRef}
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 disabled={!!quiz.result}
-                autoFocus
                 autoComplete="off"
                 autoCapitalize="none"
                 autoCorrect="off"
