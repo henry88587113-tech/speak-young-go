@@ -9,22 +9,22 @@ import { useI18n } from "@/lib/i18n";
 
 const MOCK_QUESTIONS = {
   high: [
-    { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "The ___ can be attributed to various factors.", answer: "phenomenon", options: ["phenomenon", "schedule", "behavior", "reaction"], ko: "그 현상은 다양한 요인에 기인할 수 있다." },
+    { type: "어휘", question: "다음 단어의 뜻으로 알맞은 것은?", sentence: "The phenomenon attracted many scientists.", answer: "현상", options: ["현상", "기록", "의견", "계획"], ko: "그 현상은 많은 과학자의 관심을 끌었다." },
     { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist remained skeptical about the new theory.", answer: "회의적인", options: ["회의적인", "열정적인", "확신하는", "기쁜"], ko: "과학자는 새 이론에 대해 회의적이었다." },
-    { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "His argument was based on ___ evidence.", answer: "empirical", options: ["empirical", "imaginary", "random", "optional"], ko: "그의 주장은 경험적 증거에 기반했다." },
+    { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "His argument was based on ___ evidence.", answer: "empirical", options: ["empirical", "empirically", "imagine", "imagination"], ko: "그의 주장은 경험적 증거에 기반했다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "If I ___ rich, I would travel the world.", answer: "were", options: ["were", "am", "was", "be"], ko: "내가 부유하다면, 세계를 여행할 텐데." },
     { type: "어휘", question: "다음 단어와 가장 비슷한 뜻은?", sentence: "The painting has an abstract style.", answer: "theoretical", options: ["theoretical", "realistic", "simple", "colorful"], ko: "그 그림은 추상적인 스타일이다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "She has been studying English ___ 3 years.", answer: "for", options: ["for", "since", "during", "while"], ko: "그녀는 3 년 동안 영어를 공부해왔다." },
     { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist proposed a new hypothesis.", answer: "가설", options: ["가설", "결론", "사실", "증거"], ko: "과학자는 새로운 가설을 제안했다." },
     { type: "독해", question: "빈칸에 알맞은 단어는?", sentence: "Contrary to popular belief, the study found ___.", answer: "otherwise", options: ["otherwise", "similarly", "equally", "likewise"], ko: "일반적인 믿음과 달리, 연구는 다른 결과를 발견했다." },
-    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "Not only ___ he smart, but he is also kind.", answer: "is", options: ["is", "does", "has", "was"], ko: "그는 똑똑할 뿐만 아니라, 친절하기도 하다." },
-    { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "She used ___ to convince the audience.", answer: "rhetoric", options: ["rhetoric", "silence", "anger", "force"], ko: "그녀는 수사학을 사용해 청중을 설득했다." },
+    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "Not only ___ he smart, but he is also kind.", answer: "is", options: ["is", "does", "has", "be"], ko: "그는 똑똑할 뿐만 아니라, 친절하기도 하다." },
+    { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "She used ___ to convince the audience.", answer: "rhetoric", options: ["rhetoric", "convincing", "angrily", "forcefully"], ko: "그녀는 수사학을 사용해 청중을 설득했다." },
   ],
   toeic: [
     { type: "어휘", question: "빈칸에 알맞은 접속사는?", sentence: "___ the difficulty, she finished the project on time.", answer: "Despite", options: ["Despite", "Because", "Since", "While"], ko: "어려움에도 불구하고, 그녀는 제때 프로젝트를 완성했다." },
     { type: "어휘", question: "빈칸에 알맞은 접속사는?", sentence: "He was tired; ___, he kept working.", answer: "however", options: ["however", "because", "since", "so"], ko: "그는 피곤했다; 그러나 계속 일했다." },
     { type: "어휘", question: "빈칸에 알맞은 접속사는?", sentence: "She studied hard; ___, she passed the exam.", answer: "therefore", options: ["therefore", "however", "but", "although"], ko: "그녀는 열심히 공부했다; 따라서 합격했다." },
-    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "The meeting ___ postponed until further notice.", answer: "has been", options: ["has been", "have been", "was being", "will be"], ko: "회의가 추후 공지 시까지 연기되었습니다." },
+    { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "The meeting ___ postponed last week because of the storm.", answer: "was", options: ["was", "have been", "will be", "is being"], ko: "그 회의는 폭우 때문에 지난주에 연기되었다." },
     { type: "어휘", question: "빈칸에 알맞은 접속사는?", sentence: "I don't know ___ she is coming to the meeting.", answer: "whether", options: ["whether", "although", "despite", "unless"], ko: "나는 그녀가 회의에 올지 모르겠다." },
     { type: "어휘", question: "빈칸에 알맞은 것은?", sentence: "Study hard, ___ you will fail the test.", answer: "otherwise", options: ["otherwise", "therefore", "however", "moreover"], ko: "열심히 공부해, 그렇지 않으면 시험에 떨어질 거야." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "Could you please ___ the proposal by Friday?", answer: "review", options: ["review", "reviews", "reviewed", "reviewing"], ko: "금요일까지 제안서를 검토해 주시겠어요?" },
