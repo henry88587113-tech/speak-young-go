@@ -94,7 +94,7 @@ const CONTEXT_DATA = {
     { sentence: "___, the project was a success.", answer: "Nevertheless", options: ["Nevertheless", "Because", "Since", "So"], ko: "그럼에도 불구하고, 프로젝트는 성공이었다." },
     { sentence: "Study hard, ___ you will fail.", answer: "otherwise", options: ["otherwise", "therefore", "however", "moreover"], ko: "열심히 공부해, 그렇지 않으면 실패할 거야." },
     { sentence: "The result was good; ___, we were happy.", answer: "moreover", options: ["moreover", "although", "unless", "during"], ko: "결과가 좋았다; 더욱이 우리는 행복했다." },
-    { sentence: "___ he worked very hard, he failed the exam.", answer: "Although", options: ["Although", "Despite", "Because of", "However"], ko: "그는 매우 열심히 일했지만 시험에 떨어졌다." },
+    { sentence: "___ he worked very hard, he failed the exam.", answer: "Although", options: ["Although", "Despite", "Because of", "Despite of"], ko: "그는 매우 열심히 일했지만 시험에 떨어졌다." },
   ],
 };
 
