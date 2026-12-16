@@ -202,6 +202,34 @@ test('stop 이후에는 아무것도 보내지 않는다', () => {
   assert.equal(utterances.length, 0);
 });
 
+test('AI 가 말하는 중(isBlocked)에는 스피커 잔향을 줍지 않는다', () => {
+  let blocked = false;
+  const heard = [];
+  const utterances = [];
+  const collector = createUtteranceCollector({
+    isBlocked: () => blocked,
+    onHeard: (t) => heard.push(t),
+    onUtterance: (t) => utterances.push(t),
+  });
+  collector.start();
+  const rec = lastRec();
+  rec.emit([['Hello my name is', false]]);
+  assert.ok(heard.length >= 1);
+
+  blocked = true;                 // Ava 가 말하기 시작
+  rec.emit([['Hello my name is Ava the tutor', true]]);
+  advance(DEFAULT_SETTLE_MS * 2);
+  assert.equal(utterances.length, 0, 'AI 발화 중에는 보내지 않는다');
+  assert.ok(!heard.some((t) => /Ava the tutor/.test(t)), 'AI 목소리를 내 말로 줍지 않는다');
+
+  blocked = false;                // Ava 발화 끝
+  rec.emit([['I am a student', true]]);
+  advance(DEFAULT_SETTLE_MS);
+  assert.equal(utterances.length, 1);
+  assert.match(utterances[0], /I am a student/);
+  collector.stop();
+});
+
 const failed = results.filter(([ok]) => !ok).length;
 console.log(`\n${results.length - failed}/${results.length} 통과, 실패 ${failed}`);
 if (failed) process.exitCode = 1;

@@ -263,6 +263,11 @@ export function createUtteranceCollector(opts = {}) {
     if (!active) return false;
     // 누르고 있는 중에는 어떤 자동 전송도 하지 않는다(손을 떼는 순간에만 보낸다)
     if (holding && (reason === 'silence' || reason === 'length')) return false;
+    // AI 가 말하는 중(스피커 잔향 구간)이면 보내지 않고, 말이 끝난 뒤에 다시 판단한다
+    if (reason === 'silence' && typeof isBlocked === 'function' && isBlocked()) {
+      armSettle(settleDelayFor(heardText(), false, settleMs));
+      return false;
+    }
     const text = heardText();
     if (!text) return false; // 아직 아무 말도 없으면 계속 듣는다
     // 인식기를 다시 켜는 아주 짧은 틈에 잘라 보내면 그 틈에 이어 말한 앞부분이 사라진다 → 한 번만 미룬다
