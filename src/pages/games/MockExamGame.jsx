@@ -77,8 +77,8 @@ export default function MockExamGame() {
       setSubmitted(true);
       return;
     }
-    const t = setTimeout(() => setTimeLeft(p => p - 1), 1000);
-    return () => clearTimeout(t);
+    const timerId = setTimeout(() => setTimeLeft(p => p - 1), 1000);
+    return () => clearTimeout(timerId);
   }, [timeLeft, submitted, questions.length]);
 
   const handleAnswer = (qIndex, opt) => {

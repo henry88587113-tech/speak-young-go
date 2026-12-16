@@ -116,7 +116,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (!schedJump) return;
     let raf = 0;
-    const t = setTimeout(() => {
+    const timerId = setTimeout(() => {
       raf = requestAnimationFrame(() => {
         const el = schedCallsRef.current || tabsRef.current;
         if (el && el.scrollIntoView) {
@@ -124,7 +124,7 @@ export default function AdminDashboard() {
         }
       });
     }, 60);
-    return () => { clearTimeout(t); cancelAnimationFrame(raf); };
+    return () => { clearTimeout(timerId); cancelAnimationFrame(raf); };
   }, [schedJump]);
 
   // ═══ 쿼리 ═══════════════════════════════════════════════════════════════════

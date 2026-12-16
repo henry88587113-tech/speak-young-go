@@ -305,8 +305,8 @@ export default function TypingGame() {
   }, [studyKey, questions, current, score, correct, incorrect, combo, isComplete]);
   useEffect(() => {
     if (!loading) {
-      const t = setTimeout(() => inputRef.current?.focus(), 50);
-      return () => clearTimeout(t);
+      const focusTimer = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(focusTimer);
     }
   }, [current, loading]);
 

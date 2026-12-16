@@ -7,6 +7,9 @@
  *
  * 하나라도 ERROR 면 exit 1 → GitHub Actions 가 푸시/배포를 막는다.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   makeReporter, scanText, deepScanText, checkChoice, makeUniqueGuard,
   gateMazeCells, reportAndExit,
@@ -149,6 +152,28 @@ if (!process.env.SKIP_MAZE) {
     courseOf: escapeCourse, seeds: SEEDS,
   });
   console.log(`   ${maze.checked}판 검사 · 길을 뚫어 고친 판 ${maze.repaired}`);
+}
+
+console.log('== 6) 번역 t 가림(TDZ) 정적 검사');
+{
+  // `const t = setTimeout(...)` 처럼 지역 변수 t 가 i18n 번역 함수 t를 가리면
+  // t("gc2.timeout") 호출이 초기화 전 접근(Cannot access 't' before initialization)으로 터진다.
+  const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((ent) => {
+    const p = path.join(dir, ent.name);
+    return ent.isDirectory() ? walk(p) : /\.(js|jsx|mjs)$/.test(ent.name) ? [p] : [];
+  });
+  let scanned = 0;
+  for (const file of walk(srcDir)) {
+    const code = fs.readFileSync(file, 'utf8');
+    if (!/\bt\s*\(/.test(code)) continue;
+    scanned += 1;
+    for (const m of code.matchAll(/\b(?:const|let)\s+t\s*=\s*(?!\s*\()/g)) {
+      const line = code.slice(0, m.index).split('\n').length;
+      r.fail(`TDZ ${path.relative(srcDir, file)}:${line}`, '지역 변수 t 가 번역 함수 t를 가립니다 — 변수 이름을 바꾸세요');
+    }
+  }
+  console.log(`   ${scanned}개 파일 검사`);
 }
 
 reportAndExit(r, { title: '영고(speak-young-go) 배포 전 차단기' });

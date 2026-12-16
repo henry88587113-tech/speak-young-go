@@ -194,8 +194,8 @@ export default function ContextVocabGame() {
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
-    const t = setTimeout(() => setTimeLeft(p => p - 1), 1000);
-    return () => clearTimeout(t);
+    const timerId = setTimeout(() => setTimeLeft(p => p - 1), 1000);
+    return () => clearTimeout(timerId);
   }, [timeLeft, current, selected, finished]);
 
   const handleSelect = (opt) => {

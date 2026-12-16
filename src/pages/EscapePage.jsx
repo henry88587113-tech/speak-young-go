@@ -824,11 +824,11 @@ export default function EscapePage() {
       //    (방탈출 타이핑 문제에서 'at'→'t', 'so'→'o' 처럼 글자가 잘리던 치명 버그)
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
-      const t = e.target;
-      const tag = String(t?.tagName || '').toUpperCase();
+      const target = e.target;
+      const tag = String(target?.tagName || '').toUpperCase();
       const el = typeof document !== 'undefined' ? document.activeElement : null;
       const activeTag = String(el?.tagName || '').toUpperCase();
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || el?.isContentEditable) return;
       const dir = dirFromKey(e.key);
       if (!dir) return;
