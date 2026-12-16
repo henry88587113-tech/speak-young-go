@@ -80,6 +80,17 @@ function solve(level) {
 
 const KEY = { n: 'ArrowUp', s: 'ArrowDown', e: 'ArrowRight', w: 'ArrowLeft' };
 
+/** 입력창을 실제로 눌러 포커스를 준 뒤 한 글자씩 키보드로 친다.
+ *  page.fill() 은 keydown 을 거치지 않아 'W·A·S·D 가 이동키로 먹히는' 버그를 놓친다(2026-12-15). */
+async function typeReal(page, text) {
+  const input = page.locator('[data-testid="escape-quiz-typing-input"]');
+  await input.click();
+  await input.fill('');
+  await page.keyboard.type(String(text), { delay: 60 });
+  const typed = await input.inputValue();
+  if (typed !== String(text)) throw new Error(`타이핑 손실: "${typed}" ≠ "${text}"`);
+}
+
 /** 화면에 열린 문제를 정답으로 풀고 결과 문구를 돌려준다 (타이핑·나열·객관식 공통) */
 async function answerOpenQuiz(page, { forceWrong = false } = {}) {
   const st = await page.evaluate(() => window.younggoEscape?.state?.());
@@ -88,7 +99,7 @@ async function answerOpenQuiz(page, { forceWrong = false } = {}) {
 
   if (forceWrong) {
     if (quiz.type === MISSION_TYPING) {
-      await page.fill('[data-testid="escape-quiz-typing-input"]', 'zzzz-wrong');
+      await typeReal(page, 'zzzz-wrong');
       await page.click('[data-testid="escape-quiz-submit"]');
     } else if (quiz.type === MISSION_ORDER) {
       // 일부러 잘못된 순서 — 칩을 뒤에서부터 놓는다
@@ -107,7 +118,7 @@ async function answerOpenQuiz(page, { forceWrong = false } = {}) {
   }
 
   if (quiz.type === MISSION_TYPING) {
-    await page.fill('[data-testid="escape-quiz-typing-input"]', quiz.answer);
+    await typeReal(page, quiz.answer);
     await page.click('[data-testid="escape-quiz-submit"]');
   } else if (quiz.type === MISSION_ORDER) {
     // 칩을 누르면 그 칩이 풀에서 사라지므로, 매 단어마다 '지금 남아 있는 첫 칩'을 찾는다.
