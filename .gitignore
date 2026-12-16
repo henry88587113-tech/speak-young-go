@@ -13,3 +13,6 @@ captures-recheck2
 
 # 로컬 검증 산출물(커밋 제외)
 captures-muse1216/
+
+# ❓ 사용법 가이드 검증 캡처(커밋 제외)
+captures-usage-guide/

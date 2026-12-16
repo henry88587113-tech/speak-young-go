@@ -27,6 +27,18 @@ Base44 프로젝트(`speak-young-go`)를 **Base44 의존성 없이 독립 실행
 - 교재: `/webzine` `/webzine-listening/:id` `/listening-textbooks` `/listening-textbook/:id` `/listen-and-repeat` `/textbook-learn`
 - 역할: `/parent` `/instructor` `/admin` `/admin/*`
 
+## ❓ 사용법 가이드 팝업 (원장·강사·학생·학부모)
+
+화면마다 **[❓ 사용법]** 버튼이 있고, 누르면 그 화면의 순서를 3~6단계 팝업으로 보여 줍니다.
+아래 **[📋 문구 복사]** 는 학생·학부모에게 카톡으로 그대로 보낼 안내문을 복사합니다(지금 주소 그대로 `#/...` 링크).
+
+- 내용: `src/lib/usageGuides.js` — `usageUrl()`(해시 링크) · 화면별 `steps`·`tip`·`kakao` · `guideIdForPath`
+- 화면: `src/components/help/UsageGuide.jsx` — `UsageGuideButton` / `UsageGuideDialog`(`document.body` 포털, `translate="no" data-no-i18n`)
+- 붙인 곳: `#/admin`(테마 탭이면 '게임 UI 테마' 전용 안내) · `#/games` · `#/wrong-notebook`(게임창 상단 `headerExtra`) · `#/escape`
+- 게임창 공통 틀 `GameStageShell` 에 `headerExtra` 슬롯만 추가했다(다른 15개 게임 화면 변화 없음)
+- 가이드 추가: `USAGE_GUIDES` 에 항목 + `ROUTE_GUIDES`(또는 `guideId` 직접 지정)
+- 검증: `scripts/verify-usage-guide.mjs` (팝업 열기→카톡 문구→복사→닫기)
+
 ## 데모 역할 전환
 
 오른쪽 아래 **앱 설치 · DEMO** 버튼을 누르면
