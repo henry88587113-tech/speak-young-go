@@ -505,7 +505,8 @@ export default function EscapePage() {
     try {
       const res = await startEscapeRoom(room.code);
       if (res?.room) { setRoom(res.room); roomRef.current = res.room; }
-      if (res?.error) setNotice(t('esc.err.start'));
+      if (res?.error === 'not_enough') setNotice(t('esc.err.minPlayers'));
+      else if (res?.error) setNotice(t('esc.err.start'));
     } catch (e) {
       setNotice(isAuthError(e) ? t('esc.err.auth') : t('esc.err.start'));
     }
@@ -951,7 +952,11 @@ export default function EscapePage() {
     const players = (room?.players || []).filter((p) => !p.left);
     const cap = room?.capacity || 2;
     const isHost = room?.host_pid === myPid;
-    const canStart = players.length >= (room?.mode === 'duel' ? 2 : 1);
+    // 2인 방(1:1)이든 여러 명 방이든, 혼자서는 시작하지 않는다 — 최소 2명이 모여야 한다.
+    // (혼자 연습은 방을 만들지 않는 "혼자 미로"로 하고, 친구 대결은 코드를 주고받아 2명부터 시작)
+    const minPlayers = 2;
+    const canStart = players.length >= minPlayers;
+    const startHint = !canStart ? (room?.mode === 'duel' ? t('esc.waitForFriend') : t('esc.waitForPlayers')) : '';
     const shareLink = room?.code ? `${window.location.origin}${window.location.pathname}#/escape?room=${room.code}` : '';
     return (
       <Shell>
@@ -1021,7 +1026,7 @@ export default function EscapePage() {
               onClick={startRoom}
               className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-[#163356] px-4 py-3 text-[14px] font-black text-white shadow-lg transition disabled:opacity-40"
             >
-              <Play className="h-4 w-4" /> {t('esc.startNow')} ({players.length})
+              <Play className="h-4 w-4" /> {canStart ? `${t('esc.startNow')} (${players.length})` : startHint || `${t('esc.startNow')} (${players.length})`}
             </button>
           ) : (
             <p className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-muted px-4 py-3 text-[12.5px] font-bold text-muted-foreground">

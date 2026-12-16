@@ -352,6 +352,10 @@ export async function startEscapeRoom(code) {
   if (!room) return { error: 'not_found' };
   if (room.host_pid !== pid) return { error: 'not_host' };
   if (room.status === 'playing') return { room };
+  // 혼자서는 시작하지 않는다(뮤즈 검수 FAIL: 1/2인 방에서 'Start now (1)'로 혼자 시작).
+  // 혼자 연습은 방을 만들지 않는 "혼자 미로"로 한다.
+  const activePlayers = (room.players || []).filter((player) => !player.left);
+  if (activePlayers.length < 2) return { error: 'not_enough' };
   const start_ms = Date.now();
   await setDoc(roomRef(db, normalized), {
     __entity: ENTITY,

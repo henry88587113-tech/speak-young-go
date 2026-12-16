@@ -10,3 +10,6 @@ shots/
 # e2e 시험 산출물
 tests/.e2e-echo.png
 captures-recheck2
+
+# 로컬 검증 산출물(커밋 제외)
+captures-muse1216/

@@ -186,6 +186,8 @@ export default {
   'esc.startSolo': ['혼자 테스트 시작하기', 'Start solo test', 'ひとりテストを始める', '开始单人测试', 'Empezar prueba solo', 'Bắt đầu thử một mình'],
   'esc.startRoom': ['방 만들고 시작', 'Create room and start', '部屋を作って開始', '创建房间并开始', 'Crear sala y empezar', 'Tạo phòng và bắt đầu'],
   'esc.startNow': ['시작하기', 'Start now', '開始する', '开始', 'Empezar', 'Bắt đầu'],
+  'esc.waitForFriend': ['친구를 기다리는 중 (최소 2명)', 'Waiting for a friend (2 players min)', '友達を待っています（最低2人）', '等待朋友（至少2人）', 'Esperando a un amigo (mín. 2)', 'Đang chờ bạn (tối thiểu 2 người)'],
+  'esc.waitForPlayers': ['참가자를 기다리는 중 (최소 2명)', 'Waiting for players (2 min)', '参加者を待っています（最低2人）', '等待参加者（至少2人）', 'Esperando jugadores (mín. 2)', 'Đang chờ người chơi (tối thiểu 2)'],
   'esc.joinTitle': ['친구 방 코드로 입장', 'Join with a room code', '友達のコードで入室', '用房号加入', 'Unirse con un código', 'Vào bằng mã phòng'],
   'esc.codePh': ['6자리 코드', '6-letter code', '6文字コード', '6位房号', 'Código de 6 letras', 'Mã 6 ký tự'],
   'esc.join': ['입장', 'Join', '入室', '加入', 'Unirse', 'Vào'],
@@ -275,6 +277,7 @@ export default {
   'esc.err.full': ['방이 가득 찼어요.', 'The room is full.', '部屋が満員です。', '房间已满。', 'La sala está llena.', 'Phòng đã đầy.'],
   'esc.err.join': ['입장에 실패했어요. 잠시 뒤 다시 시도해 주세요.', 'Could not join. Please try again shortly.', '入室に失敗しました。少し後でもう一度お試しください。', '加入失败，请稍后再试。', 'No se pudo entrar. Inténtalo de nuevo.', 'Không vào được. Hãy thử lại.'],
   'esc.err.start': ['시작하지 못했어요. 다시 눌러 주세요.', 'Could not start. Please tap again.', '開始できませんでした。もう一度押してください。', '无法开始，请再按一次。', 'No se pudo iniciar. Pulsa otra vez.', 'Không bắt đầu được. Hãy bấm lại.'],
+  'esc.err.minPlayers': ['최소 2명이 모여야 시작할 수 있어요. 방 코드를 친구에게 보내 주세요.', 'You need at least 2 players. Share the room code with a friend.', '最低2人集まると開始できます。友達にコードを送ってください。', '至少2人才能开始，请把房号发给朋友。', 'Necesitas al menos 2 jugadores. Comparte el código.', 'Cần ít nhất 2 người. Hãy gửi mã phòng cho bạn.'],
   'esc.err.roomClosed': ['방이 닫혔어요.', 'The room was closed.', '部屋が閉じられました。', '房间已关闭。', 'La sala se cerró.', 'Phòng đã đóng.'],
   'esc.resume.solo': [
     '이어서 계속합니다 — 새로고침해도 보던 자리·점수 그대로예요. 처음부터 하려면 결과 화면에서 "다시 도전"을 눌러 주세요.',

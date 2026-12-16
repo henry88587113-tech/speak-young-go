@@ -54,7 +54,7 @@ const WORD_EMOJI = {
 
   /* 집·생활 */
   house: '🏠', home: '🏠', room: '🛏️', bedroom: '🛏️', bathroom: '🛁', 'living room': '🛋️', 'kitchen room': '🍳',
-  door: '🚪', window: '🪟', chair: '🪑', table: '🪑', desk: '🖥️', bed: '🛏️', sofa: '🛋️', lamp: '💡',
+  door: '🚪', window: '🪟', chair: '🪑', table: '🍽️', desk: '🖥️', bed: '🛏️', sofa: '🛋️', lamp: '💡',
   clock: '🕐', watch: '⌚', calendar: '📅', key: '🔑', lock: '🔒', mirror: '🪞', candle: '🕯️', box: '📦',
   bag: '👜', backpack: '🎒', umbrella: '☂️', glasses: '👓', hat: '👒', cap: '🧢', shoes: '👟', socks: '🧦',
   coat: '🧥', jacket: '🧥', shirt: '👕', pants: '👖', dress: '👗', skirt: '👗', gloves: '🧤', scarf: '🧣',

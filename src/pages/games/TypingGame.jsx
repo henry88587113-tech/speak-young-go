@@ -18,15 +18,60 @@ import { useI18n } from "@/lib/i18n";
 const TOTAL           = 10;
 const EXAM_TIME_LIMIT = 15;
 
+// ── 학습(study) 모드 새로고침 이어하기 ───────────────────────────
+// 리듬 학습게임은 문항이 즉석에서 섞여 나오므로, F5 하면 늘 1번·0점으로 돌아갔다.
+// 지금 판의 문제 목록·문항 번호·점수·오답 단어를 브라우저에 남겨 두고 그대로 이어 간다.
+const STUDY_KEY_PREFIX = "syg_typing_study_v1";
+const STUDY_TTL_MS = 6 * 60 * 60 * 1000;
+
+function studyKeyOf(parts) {
+  return `${STUDY_KEY_PREFIX}:${parts.join(":")}`;
+}
+
+function readStudy(key) {
+  if (!key || typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    if (!value || !Array.isArray(value.questions) || !value.questions.length) return null;
+    if (!value.at || Date.now() - Number(value.at) > STUDY_TTL_MS) {
+      window.localStorage.removeItem(key);
+      return null;
+    }
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function writeStudy(key, value) {
+  if (!key || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify({ ...value, at: Date.now() }));
+  } catch {
+    /* 저장소를 못 써도 이번 판은 그대로 진행된다 */
+  }
+}
+
+function clearStudy(key) {
+  if (!key || typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    /* noop */
+  }
+}
+
 const EMOJI_MAP = {
-  apple:"🍎", banana:"🍌", orange:"🍊", food:"🍽️", milk:"🥛", water:"💧",
+  apple:"🍎", banana:"🍌", orange:"🍊", food:"🍱", milk:"🥛", water:"💧",
   bread:"🍞", rice:"🍚", egg:"🥚", cake:"🎂", pizza:"🍕", fish:"🐟",
   cat:"🐱", dog:"🐶", bird:"🐦", rabbit:"🐰", tiger:"🐯", lion:"🦁",
   flower:"🌸", tree:"🌳", sun:"☀️", moon:"🌙", star:"⭐", rain:"🌧️",
   snow:"❄️", house:"🏠", book:"📚", pencil:"✏️", phone:"📱", car:"🚗",
   bus:"🚌", train:"🚆", bike:"🚲", school:"🏫", music:"🎵", love:"❤️",
   happy:"😊", sad:"😢", family:"👨‍👩‍👧‍👦", mother:"👩", father:"👨",
-  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🪞",
+  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🍽️",
   door:"🚪", window:"🪟", bag:"👜", eat:"🍴",
   drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴", read:"📖", write:"✍️",
   time:"⏰", morning:"🌅", night:"🌃", today:"📅", money:"💰",
@@ -139,6 +184,11 @@ export default function TypingGame() {
   const tbLevel          = textbookId ? (parseInt(searchParams.get('tb_level')) || null) : null;
   const isTextbookMode   = !!textbookId;
   const isTestMode      = testDataMode || testPrivateMode;
+  // 학습 모드일 때만 "이어하기"를 저장한다(대결·시험·체험 모드는 판이 섞이면 안 된다).
+  const isStudyMode     = mode === "study" && !isTeamMode && !isSoloMode && !isExamMode;
+  const studyKey        = isStudyMode
+    ? studyKeyOf([myId || "guest", user?.level || 1, category || "english", grade || "-", textbookId || "-", tbLevel || "-"])
+    : "";
 
   const [questions,  setQuestions]  = useState([]);
   const [loading,    setLoading]    = useState(true);
@@ -201,6 +251,27 @@ export default function TypingGame() {
     setNoContent(false);
     const words = await loadQuestions(user?.id, user?.level || 1, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel);
     if (!words) { setNoContent(true); setLoading(false); return; }
+    // 학습 모드 — 저장된 판이 있으면 같은 문제 목록·문항 번호·점수로 이어 간다.
+    const saved = studyKey ? readStudy(studyKey) : null;
+    if (saved) {
+      setQuestions(saved.questions);
+      setCurrent(Math.min(Number(saved.current) || 0, saved.questions.length - 1));
+      setScore(Number(saved.score) || 0);
+      setCorrect(Number(saved.correct) || 0);
+      setIncorrect(Number(saved.incorrect) || 0);
+      setCombo(Number(saved.combo) || 0);
+      setInput(""); setFeedback(null); setIsComplete(false);
+      setTimer(EXAM_TIME_LIMIT);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      scoreRef.current = Number(saved.score) || 0;
+      correctRef.current = Number(saved.correct) || 0;
+      wrongWordsRef.current = Array.isArray(saved.wrongWords) ? saved.wrongWords : [];
+      responseTimesRef.current = [];
+      savedRef.current = false;
+      gameStartTime.current = Number(saved.startedAt) || Date.now();
+      setLoading(false);
+      return;
+    }
     setQuestions(words);
     setCurrent(0); setScore(0); setCorrect(0); setIncorrect(0); setCombo(0);
     setInput(""); setFeedback(null); setIsComplete(false);
@@ -209,9 +280,29 @@ export default function TypingGame() {
     responseTimesRef.current = []; wrongWordsRef.current = [];
     savedRef.current = false; gameStartTime.current = Date.now();
     setLoading(false);
-  }, [user?.id, user?.level, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel]);
+  }, [user?.id, user?.level, category, grade, testDataMode, testPrivateMode, testLevel, textbookId, tbLevel, studyKey]);
 
   useEffect(() => { generate(); }, [generate]);
+
+  // 학습 모드 진행 저장 — 새로고침해도 같은 판으로 돌아온다. 끝나면 지운다.
+  useEffect(() => {
+    if (!studyKey) return;
+    if (!questions.length) return;
+    if (isComplete) {
+      clearStudy(studyKey);
+      return;
+    }
+    writeStudy(studyKey, {
+      questions,
+      current,
+      score: scoreRef.current,
+      correct: correctRef.current,
+      incorrect,
+      combo,
+      wrongWords: wrongWordsRef.current,
+      startedAt: gameStartTime.current,
+    });
+  }, [studyKey, questions, current, score, correct, incorrect, combo, isComplete]);
   useEffect(() => {
     if (!loading) {
       const t = setTimeout(() => inputRef.current?.focus(), 50);
@@ -298,7 +389,7 @@ export default function TypingGame() {
     setTimeout(() => goNext(current + 1), isCorrect ? 1200 : 1500);
   };
 
-  const restart = () => { generate(); };
+  const restart = () => { if (studyKey) clearStudy(studyKey); generate(); };
 
   const restartWrongOnly = () => {
     if (wrongWordsRef.current.length === 0) return;
