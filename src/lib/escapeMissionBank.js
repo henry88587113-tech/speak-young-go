@@ -39,7 +39,7 @@ export const ESCAPE_TYPING_BANK = [
   typing('t-e06', '초등', '‘행복한’을 영어로 쓰세요.', 'happy', 'happy = 행복한', '형용사 · 5글자'),
   typing('t-e07', '초등', '‘선생님’을 영어로 쓰세요.', 'teacher', 'teacher = 선생님', '명사 · 7글자'),
   typing('t-e08', '초등', '‘가족’을 영어로 쓰세요.', 'family', 'family = 가족', '명사 · 6글자'),
-  typing('t-e09', '초등', '‘강아지’를 영어로 쓰세요.', 'dog', 'dog = 개 · 강아지', '명사 · 3글자'),
+  typing('t-e09', '초등', '‘강아지’를 영어로 쓰세요.', 'dog', 'dog = 개 · 강아지 (puppy 도 인정)', '명사 · 3글자', ['puppy']),
   typing('t-e10', '초등', '‘책’을 영어로 쓰세요.', 'book', 'book = 책', '명사 · 4글자'),
 
   /* 중등 10 — 빈칸에 들어갈 말을 직접 타이핑한다 */
@@ -69,13 +69,13 @@ export const ESCAPE_TYPING_BANK = [
   /* 수능 10 — 뜻을 보고 철자를 정확히 쓴다 */
   typing('t-s01', '수능', '‘간결한’을 뜻하는 형용사를 쓰세요.', 'concise', 'concise = 간결한 · 짧고 명확한', '형용사 · 7글자'),
   typing('t-s02', '수능', '‘모호한’을 뜻하는 형용사를 쓰세요.', 'ambiguous', 'ambiguous = 모호한 · 두 가지로 해석되는', '형용사 · 9글자'),
-  typing('t-s03', '수능', '‘설득하다’를 뜻하는 동사를 쓰세요.', 'persuade', 'persuade = 설득하다 (persuade + 목적어 + to 부정사)', '동사 · 8글자'),
+  typing('t-s03', '수능', '‘설득하다’를 뜻하는 동사를 쓰세요.', 'persuade', 'persuade = 설득하다 (convince 도 같은 뜻으로 인정)', '동사 · 8글자', ['convince']),
   typing('t-s04', '수능', '‘불가피한’을 뜻하는 형용사를 쓰세요.', 'inevitable', 'inevitable = 불가피한 · 피할 수 없는', '형용사 · 10글자'),
   typing('t-s05', '수능', '‘현저한’을 뜻하는 형용사를 쓰세요.', 'remarkable', 'remarkable = 현저한 · 놀랄 만한', '형용사 · 10글자'),
   typing('t-s06', '수능', '‘부족’을 뜻하는 명사를 쓰세요.', 'shortage', 'shortage = 부족 · shortage of water = 물 부족', '명사 · 8글자'),
   typing('t-s07', '수능', '‘타당한’을 뜻하는 형용사를 쓰세요.', 'valid', 'valid = 타당한 · 유효한', '형용사 · 5글자'),
-  typing('t-s08', '수능', '‘증가하다’를 뜻하는 동사를 쓰세요.', 'increase', 'increase = 증가하다 (반대말 decrease)', '동사 · 8글자'),
-  typing('t-s09', '수능', '‘줄이다’를 뜻하는 동사를 쓰세요.', 'reduce', 'reduce = 줄이다 · 감소시키다', '동사 · 6글자'),
+  typing('t-s08', '수능', '‘증가하다’를 뜻하는 동사를 쓰세요.', 'increase', 'increase = 증가하다 (rise 도 인정, 반대말 decrease)', '동사 · 8글자', ['rise']),
+  typing('t-s09', '수능', '‘줄이다’를 뜻하는 동사를 쓰세요.', 'reduce', 'reduce = 줄이다 · 감소시키다 (decrease 도 인정)', '동사 · 6글자', ['decrease']),
   typing('t-s10', '수능', '‘영향’을 뜻하는 명사를 쓰세요.', 'influence', 'influence = 영향 (have an influence on ~)', '명사 · 9글자'),
 ];
 
