@@ -14,6 +14,7 @@ import { db } from "@/lib/firebase";
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const PAIRS = 6;
 const EXAM_TIME_LIMIT = 15;
@@ -26,6 +27,7 @@ export default function CardFlipGame() {
   const isExamMode = mode === 'exam';
   const isTeamMode = mode === 'team';
   const isSoloMode = mode === 'solo';
+  const isStudyMode = mode === 'study';
   const roomId = searchParams.get("room") || "";
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
@@ -42,6 +44,12 @@ export default function CardFlipGame() {
   const isTestMode = testDataMode || testPrivateMode;
   const gameStartTimeRef = useRef(Date.now());
   const scoreRef = useRef(0);
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["card-flip", user?.id || "guest", gameLevel, category, grade || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.cards?.length));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [cards, setCards] = useState([]);
   const [flipped, setFlipped] = useState([]);
@@ -63,6 +71,22 @@ export default function CardFlipGame() {
   const answersRef = useRef([]);
 
   const generateCards = useCallback(async () => {
+    // 새로고침(F5)으로 돌아온 판 — 저장된 카드·짝·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.cards) && resumeRef.current.cards.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      setCards(saved.cards);
+      setMatched(new Set(Array.isArray(saved.matched) ? saved.matched : []));
+      scoreRef.current = Number(saved.score) || 0;
+      setScore(scoreRef.current);
+      setCorrect(Number(saved.correct) || 0);
+      setIncorrect(Number(saved.incorrect) || 0);
+      setAttempts(Number(saved.attempts) || 0);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      setFlipped([]); setMismatched([]); setFeedback(null);
+      setIsComplete(false); setTimer(EXAM_TIME_LIMIT);
+      return;
+    }
     let words;
     if (isTextbookMode) {
       const tbContents = await loadTextbookGameContent('card-flip', textbookId, tbLevel, PAIRS);
@@ -97,6 +121,14 @@ export default function CardFlipGame() {
 
   useEffect(() => { generateCards(); }, [generateCards]);
 
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!cards.length) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { cards, matched: [...matched], score, correct, incorrect, attempts, wrongWords });
+  }, [studyKey, isStudyMode, cards, matched, score, correct, incorrect, attempts, wrongWords, isComplete]);
+
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "card_flip");
     answersRef.current = [];
@@ -104,6 +136,13 @@ export default function CardFlipGame() {
       startGameSession({ userId: user.id, gameType: "card_flip", sessionId: sessionIdRef.current, userName: user?.full_name || "", team: isTeamMode ? "team" : "solo", roomId });
     }
   }, [user?.id, isTestMode]);
+
+  // 모든 모드에서 카드가 새로 깔릴 때 응답 시간의 기준 시각을 잡는다.
+  // (예전에는 시험 모드에서만 잡아서, 학습 모드에서는 Date.now() - null 이 응답 시간이 됐다)
+  useEffect(() => {
+    if (!cards.length || isComplete) return;
+    questionStartTime.current = Date.now();
+  }, [cards, isComplete]);
 
   // 시험 모드 타이머 (전체 게임 시간)
   useEffect(() => {
@@ -138,7 +177,7 @@ export default function CardFlipGame() {
   const handleTimeUp = () => {
     if (timerRef.current) clearInterval(timerRef.current);
     setIsComplete(true);
-    saveScore();
+    saveScore(scoreRef.current, correct, responseTimes, wrongWords);
     saveFirebaseResult(scoreRef.current);
   };
 
@@ -164,11 +203,13 @@ export default function CardFlipGame() {
 
         if (newMatched.size === PAIRS) {
           if (timerRef.current) clearInterval(timerRef.current);
-          const responseTime = (Date.now() - questionStartTime.current) / 1000;
+          const responseTime = (Date.now() - (questionStartTime.current || Date.now())) / 1000;
           setResponseTimes([responseTime]);
           setTimeout(() => {
             setIsComplete(true);
             saveFirebaseResult(scoreRef.current);
+            // 모든 짝을 맞춰 끝났을 때도 학습 결과를 저장한다(예전에는 시험 모드 시간초과에서만 저장했다).
+            saveScore(scoreRef.current, correct + 1, [responseTime], wrongWords);
           }, 500);
         }
       } else {
@@ -200,17 +241,17 @@ export default function CardFlipGame() {
     }
   };
 
-  const saveScore = async () => {
+  const saveScore = async (finalScore = score, finalCorrect = correct, finalTimes = responseTimes, finalWrongWords = wrongWords) => {
     if (!user) return;
     if (isTestMode) return;
-    const totalTime = responseTimes.reduce((sum, t) => sum + t, 0);
-    const avgResponseTime = responseTimes.length > 0
-      ? Math.round(responseTimes.reduce((sum, t) => sum + t, 0) / responseTimes.length)
+    const totalTime = finalTimes.reduce((sum, t) => sum + t, 0);
+    const avgResponseTime = finalTimes.length > 0
+      ? Math.round(totalTime / finalTimes.length)
       : 0;
     await saveGameResult({
-      userId: user.id, gameType: "card_flip", score,
-      correctCount: correct, totalCount: PAIRS,
-      wrongWords, timeSpentSeconds: totalTime,
+      userId: user.id, gameType: "card_flip", score: finalScore,
+      correctCount: finalCorrect, totalCount: PAIRS,
+      wrongWords: finalWrongWords, timeSpentSeconds: totalTime,
       isExam: isExamMode, avgResponseTime,
       sessionId: sessionIdRef.current, answers: answersRef.current,
     });
@@ -227,6 +268,8 @@ export default function CardFlipGame() {
   };
 
   const restart = () => {
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setFlipped([]);
     setMatched(new Set());
     setScore(0);
@@ -245,6 +288,8 @@ export default function CardFlipGame() {
 
   const restartWrongOnly = () => {
     if (wrongWords.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setFlipped([]);
     setMatched(new Set());
     setScore(0);

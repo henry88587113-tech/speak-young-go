@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Trophy, School, Calendar, Gamepad2, Users, Lock, ChevronLeft, ChevronRight, Globe } from "lucide-react";
 import { maskName, getSchoolLabel, SAMPLE_DATA, ADULT_TYPES, GAME_LABELS, MEDAL } from "@/lib/rankingUtils";
+import { normalizeGameId } from "@/lib/homeworkStatus";
 import { useI18n } from "@/lib/i18n";
 
 const TABS = [
@@ -148,7 +149,7 @@ export default function Ranking() {
   const gameTopMap = {};
   results.filter(r =>
     publicIds.has(r.user_id) &&
-    r.game_type === selectedGame &&
+    normalizeGameId(r.game_type) === selectedGame &&
     r.ranking_eligible !== false // 명시적으로 false인 기록만 제외
   ).forEach(r => {
     if (!gameTopMap[r.user_id] || r.score > gameTopMap[r.user_id]) gameTopMap[r.user_id] = r.score || 0;

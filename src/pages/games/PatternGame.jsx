@@ -14,6 +14,7 @@ import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/s
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const EXAM_TIME_LIMIT = 15;
 
@@ -25,12 +26,19 @@ export default function PatternGame() {
   const isExamMode = mode === 'exam';
   const isTeamMode = mode === 'team';
   const isSoloMode = mode === 'solo';
+  const isStudyMode = mode === 'study';
   const roomId = searchParams.get("room") || "";
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
   const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
   const gameStartTimeRef = useRef(Date.now());
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["pattern", user?.id || "guest", gameLevel, category, grade || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.pattern));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [pattern, setPattern] = useState(null);
   const [wordIndex, setWordIndex] = useState(0);
@@ -46,12 +54,31 @@ export default function PatternGame() {
   const [noContent, setNoContent] = useState(false);
   const timerRef = useRef(null);
   const questionStartTime = useRef(null);
+  const responseTimesRef = useRef([]);
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
   const availablePatternsRef = useRef(PATTERNS);
   const isAdvancingRef = useRef(false);
 
   const generate = useCallback(async () => {
+    // 새로고침(F5)으로 돌아온 판 — 저장된 패턴·단어 위치·점수로 이어 간다.
+    if (resumePendingRef.current && resumeRef.current?.pattern) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      availablePatternsRef.current = [saved.pattern];
+      isAdvancingRef.current = false;
+      setPattern(saved.pattern);
+      setPatternIndex(Number(saved.patternIndex) || 0);
+      setWordIndex(Math.min(Math.max(0, Number(saved.wordIndex) || 0), (saved.pattern.words?.length || 1) - 1));
+      setScore(Number(saved.score) || 0);
+      setCorrect(Number(saved.correct) || 0);
+      setIncorrect(Number(saved.incorrect) || 0);
+      setCompleted(Array.isArray(saved.completed) ? saved.completed : []);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      setIsComplete(false);
+      setTimer(EXAM_TIME_LIMIT);
+      return;
+    }
     const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "pattern",
@@ -108,6 +135,14 @@ export default function PatternGame() {
 
   useEffect(() => { generate(); }, [generate]);
 
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!pattern) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { pattern, patternIndex, wordIndex, score, correct, incorrect, completed, wrongWords });
+  }, [studyKey, isStudyMode, pattern, patternIndex, wordIndex, score, correct, incorrect, completed, wrongWords, isComplete]);
+
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "pattern");
     answersRef.current = [];
@@ -115,6 +150,13 @@ export default function PatternGame() {
       startGameSession({ userId: user.id, gameType: "pattern", sessionId: sessionIdRef.current, userName: user?.full_name || "", team: isTeamMode ? "team" : "solo", roomId });
     }
   }, [user?.id]);
+
+  // 모든 모드에서 문제가 바뀔 때 응답 시간의 기준 시각을 잡는다.
+  // (예전에는 시험 모드에서만 잡아서, 학습 모드에서는 Date.now() - null 이 응답 시간이 됐다)
+  useEffect(() => {
+    if (!pattern || isComplete) return;
+    questionStartTime.current = Date.now();
+  }, [patternIndex, wordIndex, pattern, isComplete]);
 
   // 시험 모드 타이머
   useEffect(() => {
@@ -142,6 +184,7 @@ export default function PatternGame() {
     if (timerRef.current) clearInterval(timerRef.current);
     setIncorrect(ic => ic + 1);
     const responseTime = EXAM_TIME_LIMIT;
+    responseTimesRef.current = [...responseTimesRef.current, responseTime];
     setResponseTimes(prev => [...prev, responseTime]);
 
     handleNext(true);
@@ -152,8 +195,10 @@ export default function PatternGame() {
     isAdvancingRef.current = true;
     if (!timedOut && timerRef.current) clearInterval(timerRef.current);
     
+    let responseTime = EXAM_TIME_LIMIT;
     if (!timedOut) {
-      const responseTime = (Date.now() - questionStartTime.current) / 1000;
+      responseTime = (Date.now() - (questionStartTime.current || Date.now())) / 1000;
+      responseTimesRef.current = [...responseTimesRef.current, responseTime];
       setResponseTimes(prev => [...prev, responseTime]);
     }
 
@@ -161,7 +206,7 @@ export default function PatternGame() {
       question_id: pattern.question_ids?.[wordIndex] || "",
       question_index: wordIndex,
       user_answer: pattern.pattern.replace("___", pattern.words[wordIndex]),
-      response_time_ms: timedOut ? EXAM_TIME_LIMIT * 1000 : Math.round(((Date.now() - questionStartTime.current) / 1000) * 1000),
+      response_time_ms: timedOut ? EXAM_TIME_LIMIT * 1000 : Math.round(responseTime * 1000),
       word: pattern.words[wordIndex],
     });
 
@@ -170,9 +215,10 @@ export default function PatternGame() {
     setScore(s => s + 80);
     setCorrect(c => c + 1);
 
-    // 오답노트 저장 (타임아웃 또는 오답)
+    // 오답노트 저장 (타임아웃 또는 오답) — 마지막 문제에서도 저장에 포함되게 최종 배열을 직접 만든다
+    let finalWrongWords = wrongWords;
     if (timedOut || incorrect > 0) {
-      setWrongWords(prev => [...prev, {
+      const wrongEntry = {
         word: pattern.words[wordIndex],
         ko: pattern.translations[wordIndex],
         emoji: "🔄",
@@ -180,7 +226,9 @@ export default function PatternGame() {
         correct: pattern.words[wordIndex],
         explanation: `${pattern.pattern.replace('___', pattern.words[wordIndex])}`,
         example: pattern.pattern.replace('___', pattern.words[wordIndex])
-      }]);
+      };
+      finalWrongWords = [...wrongWords, wrongEntry];
+      setWrongWords(prev => [...prev, wrongEntry]);
     }
 
     // 오답이면 1.5 초 후 다음 문제, 정답이면 바로
@@ -191,7 +239,7 @@ export default function PatternGame() {
         const available = availablePatternsRef.current;
         if (patternIndex + 1 >= available.length) {
           setIsComplete(true);
-          saveScore(score + 80, correct + 1);
+          saveScore(score + 80, correct + 1, finalWrongWords);
           saveFirebaseResult(score + 80);
         } else {
           const nextPatternIdx = patternIndex + 1;
@@ -213,17 +261,18 @@ export default function PatternGame() {
     set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalSeconds);
   }, [isTeamMode, isSoloMode, roomId, myId]);
 
-  const saveScore = async (finalScore = score, finalCorrect = correct) => {
+  const saveScore = async (finalScore = score, finalCorrect = correct, finalWrongWords = wrongWords) => {
     if (!user) return;
-    const totalTime = responseTimes.reduce((sum, t) => sum + t, 0);
-    const avgResponseTime = responseTimes.length > 0
-      ? Math.round(responseTimes.reduce((sum, t) => sum + t, 0) / responseTimes.length)
+    const times = responseTimesRef.current;
+    const totalTime = times.reduce((sum, t) => sum + t, 0);
+    const avgResponseTime = times.length > 0
+      ? Math.round(totalTime / times.length)
       : 0;
     const totalCount = finalCorrect + incorrect || finalCorrect;
     await saveGameResult({
       userId: user.id, gameType: "pattern", score: finalScore,
       correctCount: finalCorrect, totalCount,
-      wrongWords, timeSpentSeconds: totalTime,
+      wrongWords: finalWrongWords, timeSpentSeconds: totalTime,
       isExam: isExamMode, avgResponseTime,
       sessionId: sessionIdRef.current, answers: answersRef.current,
     });
@@ -246,8 +295,11 @@ export default function PatternGame() {
   };
 
   const restart = () => {
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setScore(0); setCorrect(0); setIncorrect(0); setIsComplete(false); 
     setTimer(EXAM_TIME_LIMIT); setResponseTimes([]);
+    responseTimesRef.current = [];
     setWrongWords([]);
     if (timerRef.current) clearInterval(timerRef.current);
     generate();
@@ -255,12 +307,15 @@ export default function PatternGame() {
 
   const restartWrongOnly = () => {
     if (wrongWords.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setScore(0);
     setCorrect(0);
     setIncorrect(0);
     setIsComplete(false);
     setTimer(EXAM_TIME_LIMIT);
     setResponseTimes([]);
+    responseTimesRef.current = [];
     setWrongWords([]);
     generate();
   };

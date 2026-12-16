@@ -70,13 +70,24 @@ export const SAMPLE_DATA = {
 
 export const ADULT_TYPES = ["대학생", "직장인", "일반"];
 
+// 게임별 랭킹 탭 — 결과의 game_type은 저장 시 밑줄(fill_blank)과 하이픈(fill-blank)이 섞여 있다.
+// 행정 id는 하이픈으로 통일하고(비교 시 normalizeGameId), 여기에는 영고 게임 15종을 모두 둔다.
 export const GAME_LABELS = {
-  "typing":         "타이핑",
-  "spelling":       "스펠링",
-  "image-click":    "이미지 클릭",
-  "card-flip":      "카드 뒤집기",
-  "fill-blank":     "빈칸채우기",
-  "sentence-order": "문장나열",
+  "typing":            "타이핑 연습",
+  "spelling":          "스펠링 맞추기",
+  "image-click":       "이미지 단어 맞추기",
+  "card-flip":         "카드 뒤집기",
+  "fill-blank":        "빈칸 채우기",
+  "sentence-order":    "문장 순서 맞추기",
+  "pattern":           "문장 패턴 바꾸기",
+  "timed-quiz":        "시간 제한 퀴즈",
+  "pattern-training":  "문장 패턴 훈련",
+  "shadowing":         "따라 말하기",
+  "pattern-expansion": "문장 늘리기",
+  "vocab-match":       "단어 빠르게 맞추기",
+  "synonym-hunt":      "동의어 찾기",
+  "context-vocab":     "문맥에 맞는 단어 찾기",
+  "mock-exam":         "모의고사",
 };
 
 export const MEDAL = ["🥇", "🥈", "🥉"];

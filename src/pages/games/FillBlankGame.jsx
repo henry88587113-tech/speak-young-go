@@ -12,6 +12,7 @@ import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/s
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TOTAL = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -27,9 +28,16 @@ export default function FillBlankGame() {
   const roomId = searchParams.get("room") || "";
   const myId   = user?.id || "";
   const isExamMode = mode === 'exam';
+  const isStudyMode = mode === 'study';
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
   const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
+  // 학습(study) 모드 — 새로고침(F5) 이어하기 키/저장분
+  const studyKey = isStudyMode ? studyKeyOf(["fill-blank", user?.id || "guest", gameLevel, category, grade || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.questions?.length));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [questions, setQuestions] = useState([]);
   const [current, setCurrent] = useState(0);
@@ -47,6 +55,7 @@ export default function FillBlankGame() {
   const [opponentLeft, setOpponentLeft] = useState(false);
   const timerRef = useRef(null);
   const questionStartTime = useRef(null);
+  const responseTimesRef = useRef([]);
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
 
@@ -87,6 +96,20 @@ export default function FillBlankGame() {
   };
 
   const generate = useCallback(async () => {
+    // 새로고침(F5)으로 돌아온 판 — 저장된 문제·진행도·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.questions) && resumeRef.current.questions.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      setQuestions(saved.questions);
+      setCurrent(Math.min(Math.max(0, Number(saved.current) || 0), saved.questions.length - 1));
+      setScore(Number(saved.score) || 0); scoreRef.current = Number(saved.score) || 0;
+      setCorrect(Number(saved.correct) || 0);
+      setIncorrect(Number(saved.incorrect) || 0);
+      setCombo(Number(saved.combo) || 0);
+      setSelected(null); setIsComplete(false);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      return;
+    }
     const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "fill-blank",
@@ -119,6 +142,22 @@ export default function FillBlankGame() {
 
   useEffect(() => { generate(); }, [generate]);
 
+  // 학습 모드 진행 저장 — 새로고침해도 같은 판으로 돌아온다. 끝나면 지운다.
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!questions.length) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { questions, current, score, correct, incorrect, combo, wrongWords });
+  }, [studyKey, isStudyMode, questions, current, score, correct, incorrect, combo, wrongWords, isComplete]);
+
+  // 모든 모드에서 문제가 바뀔 때 응답 시간의 기준 시각을 잡는다.
+  // (예전에는 시험 모드에서만 잡아서, 학습 모드에서는 Date.now() - null 이 응답 시간이 되어
+  //  학습 시간이 수억 분으로 저장되었다)
+  useEffect(() => {
+    if (!questions.length || isComplete) return;
+    questionStartTime.current = Date.now();
+  }, [current, questions.length, isComplete]);
+
   useEffect(() => {
     if (!isExamMode || isComplete || questions.length === 0) return;
     setTimer(EXAM_TIME_LIMIT);
@@ -136,6 +175,7 @@ export default function FillBlankGame() {
     if (timerRef.current) clearInterval(timerRef.current);
     setCombo(0); setIncorrect(ic => ic + 1);
     const responseTime = EXAM_TIME_LIMIT;
+    responseTimesRef.current = [...responseTimesRef.current, responseTime];
     setResponseTimes(prev => [...prev, responseTime]);
     answersRef.current.push({
       question_id: questions[current]?.question_id || "",
@@ -144,8 +184,9 @@ export default function FillBlankGame() {
       response_time_ms: EXAM_TIME_LIMIT * 1000,
       word: questions[current]?.answer || "",
     });
+    let finalWrongWords = wrongWords;
     if (questions[current]) {
-      setWrongWords(prev => [...prev, {
+      const timeoutEntry = {
         word: questions[current].answer,
         ko: questions[current].sentence,
         emoji: "📝", userAnswer: t("gc2.timeout") || "시간 초과", correct: questions[current].answer,
@@ -153,10 +194,12 @@ export default function FillBlankGame() {
         choices: questions[current].options,
         explanation: questions[current].sentence,
         example: `Correct: ${questions[current].sentence.replace(/_{2,}/g, questions[current].answer)}`,
-      }]);
+      };
+      finalWrongWords = [...wrongWords, timeoutEntry];
+      setWrongWords(prev => [...prev, timeoutEntry]);
     }
     setTimeout(() => {
-      if (current + 1 >= questions.length) { setIsComplete(true); saveScore(); saveFirebaseResult(); }
+      if (current + 1 >= questions.length) { setIsComplete(true); saveScore(score, correct, finalWrongWords); saveFirebaseResult(); }
       else { setCurrent(c => c + 1); setSelected(null); }
     }, 800);
   };
@@ -164,7 +207,8 @@ export default function FillBlankGame() {
   const handleSelect = (option) => {
     if (selected) return;
     setSelected(option);
-    const responseTime = (Date.now() - questionStartTime.current) / 1000;
+    const responseTime = (Date.now() - (questionStartTime.current || Date.now())) / 1000;
+    responseTimesRef.current = [...responseTimesRef.current, responseTime];
     setResponseTimes(prev => [...prev, responseTime]);
     answersRef.current.push({
       question_id: questions[current]?.question_id || "",
@@ -174,15 +218,17 @@ export default function FillBlankGame() {
       word: questions[current]?.answer || "",
     });
     const isCorrect = option === questions[current].answer;
+    const newScore = isCorrect ? score + 100 + (combo >= 2 ? 50 : 0) : score;
+    const newCorrect = isCorrect ? correct + 1 : correct;
+    let finalWrongWords = wrongWords;
     if (isCorrect) {
-      const newScore = score + 100 + (combo >= 2 ? 50 : 0);
       scoreRef.current = newScore;
       setScore(newScore);
       setCorrect(c => c + 1);
       setCombo(c => c + 1);
     } else {
       setCombo(0); setIncorrect(ic => ic + 1);
-      setWrongWords(prev => [...prev, {
+      const wrongEntry = {
         word: questions[current].answer,
         ko: questions[current].sentence.replace(/_{2,}/g, '___'),
         emoji: "📝", userAnswer: option, correct: questions[current].answer,
@@ -190,11 +236,15 @@ export default function FillBlankGame() {
         choices: questions[current].options,
         explanation: questions[current].sentence,
         example: `Correct: ${questions[current].sentence.replace(/_{2,}/g, questions[current].answer)}`
-      }]);
+      };
+      finalWrongWords = [...wrongWords, wrongEntry];
+      setWrongWords(prev => [...prev, wrongEntry]);
     }
     if (timerRef.current) clearInterval(timerRef.current);
+    // 마지막 문제일 때는 상태 업데이트를 기다리지 않고, 이 답까지 반영한 최종값으로 저장한다
+    // (예전에는 setTimeout 안 saveScore 가 이전 렌더의 값을 읽어, 마지막 정답이 저장에서 빠졌다)
     setTimeout(() => {
-      if (current + 1 >= questions.length) { setIsComplete(true); saveScore(); saveFirebaseResult(); }
+      if (current + 1 >= questions.length) { setIsComplete(true); saveScore(newScore, newCorrect, finalWrongWords); saveFirebaseResult(); }
       else { setCurrent(c => c + 1); setSelected(null); }
     }, isCorrect ? 800 : 1500);
   };
@@ -206,32 +256,39 @@ export default function FillBlankGame() {
     set(ref(db, `rooms/${roomId}/players/${myId}/time_seconds`), totalSeconds);
   };
 
-  const saveScore = async () => {
+  const saveScore = async (finalScore = scoreRef.current, finalCorrect = correct, finalWrongWords = wrongWords) => {
     if (!user) return;
-    const totalTime = responseTimes.reduce((sum, t) => sum + t, 0);
-    const avgResponseTime = responseTimes.length > 0
-      ? Math.round(responseTimes.reduce((sum, t) => sum + t, 0) / responseTimes.length) : 0;
+    const times = responseTimesRef.current;
+    const totalTime = times.reduce((sum, t) => sum + t, 0);
+    const avgResponseTime = times.length > 0
+      ? Math.round(totalTime / times.length) : 0;
     await saveGameResult({
-      userId: user.id, gameType: "fill_blank", score,
-      correctCount: correct, totalCount: TOTAL,
-      wrongWords, timeSpentSeconds: totalTime,
+      userId: user.id, gameType: "fill_blank", score: finalScore,
+      correctCount: finalCorrect, totalCount: questions.length || TOTAL,
+      wrongWords: finalWrongWords, timeSpentSeconds: totalTime,
       isExam: isExamMode, avgResponseTime,
       sessionId: sessionIdRef.current, answers: answersRef.current,
     });
   };
 
   const restart = () => {
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setCurrent(0); setScore(0); scoreRef.current = 0; setCorrect(0); setIncorrect(0); setCombo(0);
     setSelected(null); setIsComplete(false); setTimer(EXAM_TIME_LIMIT);
     setResponseTimes([]); setWrongWords([]);
+    responseTimesRef.current = [];
     if (timerRef.current) clearInterval(timerRef.current);
     generate();
   };
 
   const restartWrongOnly = () => {
     if (wrongWords.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     setCurrent(0); setScore(0); scoreRef.current = 0; setCorrect(0); setIncorrect(0); setCombo(0);
     setSelected(null); setIsComplete(false); setTimer(EXAM_TIME_LIMIT); setResponseTimes([]);
+    responseTimesRef.current = [];
     const wrongQuestions = wrongWords.map(ww => {
       let opts = Array.isArray(ww.choices) && ww.choices.length >= 2
         ? ww.choices

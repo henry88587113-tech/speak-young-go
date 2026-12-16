@@ -47,12 +47,19 @@ async function recomputeUserProfileStats(userId) {
   };
 
   // 최근 학습일 기준 연속 학습일 계산
+  // 연속 학습일 — played_at(UTC ISO)을 '로컬(한국) 날짜'로 바꿔 비교한다.
+  // (이전에는 UTC 날짜 문자열과 로컬 자정을 섞어 비교해, 한국 시간 09시 이후에 한 학습이
+  //  오늘로 잡히지 않아 streak가 늘지 않았다)
+  const localDay = (value) => {
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+  };
   const days = Array.from(
-    new Set(
-      results
-        .map((r) => (r.played_at || r.completed_date || '').slice(0, 10))
-        .filter(Boolean)
-    )
+    new Set(results.map((r) => localDay(r.played_at || r.completed_date)).filter(Boolean))
   ).sort((a, b) => (a < b ? 1 : -1));
   let streak = 0;
   if (days.length) {
@@ -60,9 +67,8 @@ async function recomputeUserProfileStats(userId) {
     today.setHours(0, 0, 0, 0);
     let cursor = today;
     const daySet = new Set(days);
-    const iso = (d) => d.toISOString().slice(0, 10);
-    if (!daySet.has(iso(cursor))) cursor = new Date(cursor.getTime() - 86400000);
-    while (daySet.has(iso(cursor))) {
+    if (!daySet.has(localDay(cursor))) cursor = new Date(cursor.getTime() - 86400000);
+    while (daySet.has(localDay(cursor))) {
       streak += 1;
       cursor = new Date(cursor.getTime() - 86400000);
     }

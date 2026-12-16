@@ -14,25 +14,11 @@ import { motion } from "framer-motion";
 import ListenRepeatTab from "@/components/mypage/ListenRepeatTab";
 import WebzineListeningTab from "@/components/mypage/WebzineListeningTab";
 import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
+import { normalizeGameId, gameLabel, gameEmoji } from "@/lib/homeworkStatus";
 
 // ─── 상수 ────────────────────────────────────────────────────────────────────
-const GAME_LABELS = {
-  "image-click":     "이미지 클릭",
-  "card-flip":       "카드 뒤집기",
-  "typing":          "타이핑 연습",
-  "spelling":        "스펠링 조합",
-  "fill-blank":      "빈칸 채우기",
-  "sentence-order":  "문장 나열",
-  "pattern":         "패턴 변환",
-  "timed-quiz":      "시간제한 퀴즈",
-  "pattern-training":"패턴 훈련",
-  "shadowing":       "쉐도잉",
-};
-const GAME_EMOJI = {
-  "image-click":"🖼️","card-flip":"🃏","typing":"⌨️","spelling":"🔤",
-  "fill-blank":"📝","sentence-order":"📖","pattern":"🔄","timed-quiz":"⏱️",
-  "pattern-training":"🎯","shadowing":"🎤",
-};
+// 게임 이름·이모지는 homeworkStatus 의 gameLabel/gameEmoji(영고 게임 15종)가 단일 원본.
+// (예전에는 이 파일의 표가 하이픈 키 10종만 알아 fill_blank 같은 저장값이 그대로 보였다)
 const DAY_KOR = ["일","월","화","수","목","금","토"];
 
 // ─── 유틸 ─────────────────────────────────────────────────────────────────────
@@ -163,7 +149,7 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
 
     const byGame = {};
     filteredResults.forEach(r => {
-      const gt = r.game_type || "unknown";
+      const gt = normalizeGameId(r.game_type) || "unknown";
       if (!byGame[gt]) byGame[gt] = { count: 0, scores: [] };
       byGame[gt].count++;
       byGame[gt].scores.push(r.score || 0);
@@ -542,9 +528,9 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
                             <div key={type} className="space-y-1">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-lg">{GAME_EMOJI[type] || "🎮"}</span>
+                                  <span className="text-lg">{gameEmoji(type)}</span>
                                   <span className="text-sm font-semibold text-primary">
-                                    {GAME_LABELS[type] || type}
+                                    {gameLabel(type)}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-3 text-xs">

@@ -6,6 +6,7 @@
 // 기존 게임 호환성: sessionId, answers가 없어도 정상 저장 (단, 랭킹 반영 불가)
 
 import { base44 } from "@/api/base44Client";
+import { queryClientInstance } from "@/lib/query-client";
 
 /**
  * 게임 결과를 서버 함수를 통해 저장 (서버 재검증 포함)
@@ -59,6 +60,13 @@ export async function saveGameResult({
       answers,
     });
     console.log(`✅ [${gameType}] 결과 저장 완료 (서버 검증)`, response.data);
+    // 저장 직후 마이페이지·대시보드·랭킹이 옛 캐시(5분 fresh)를 보여 주지 않도록
+    // 캐시된 조회를 무효화한다 — 게임을 마치고 바로 돌아와도 방금 기록이 보인다.
+    try {
+      queryClientInstance.invalidateQueries();
+    } catch (e) {
+      /* 캐시 무효화 실패는 저장 결과에 영향 없음 */
+    }
     return response.data;
   } catch (e) {
     // 서버 저장 실패 시 클라이언트 직접 저장 금지 - 실패 상태 반환
