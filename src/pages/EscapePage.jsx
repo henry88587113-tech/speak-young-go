@@ -696,24 +696,27 @@ export default function EscapePage() {
     if (ok) {
       correctRef.current += 1;
       setCorrect(correctRef.current);
-      // 보스 미션 — 아직 남았으면 다음 미션 문제로 넘어간다(문은 그대로 잠김)
+      // 보스 미션 — 아직 남았으면 정답 피드백을 잠깐 보여 준 뒤 다음 미션 문제로 넘어간다(문은 그대로 잠김)
       if (st.boss && streak < st.need) {
-        const step = (st.step || 0) + 1;
-        const nextQ = st.mission[step];
+        const curStep = st.step || 0;
+        const nextStep = curStep + 1;
+        const nextQ = st.mission[nextStep];
         if (nextQ) {
           const base = roomLevelRef.current?.meta?.quizSeconds || 35;
           const seconds = missionSeconds(nextQ.type, base);
-          // 정답을 맞히는 순간 시계를 새로 주면 남은 시간이 늘어나 보인다(뮤즈 검수 지적) →
-          // 다음 문제가 실제로 나타나는 순간에 그 문제의 제한시간을 시작한다.
-          const advance = { ...nextState, step, q: nextQ, seconds, deadline: Date.now() + seconds * 1000 };
-          quizRef.current = advance;
-          setQuiz(advance);
+          // 정답 순간에 다음 문제를 바로 끼워 넣으면 이전 문제의 '정답 표시·해설'(result/choice)이
+          // 다음 문제 위에 그대로 겹쳐 답을 미리 알 수 있다(뮤즈 검수) →
+          // 피드백 1.1초 동안은 지금 문제를 그대로 두고, 다음 문제로 넘어갈 때
+          // 문제·단계·채점 상태·입력값을 한 번에 초기화하고 제한시간을 새로 시작한다.
           setTimeout(() => {
             const cur = quizRef.current;
-            if (!cur || cur.doorId !== st.doorId || cur.step !== step || cur.result !== 'correct') return;
-            const cleared = { ...cur, result: '', choice: '', deadline: Date.now() + seconds * 1000 };
-            quizRef.current = cleared;
-            setQuiz(cleared);
+            if (!cur || cur.doorId !== st.doorId || (cur.step || 0) !== curStep || cur.result !== 'correct') return;
+            const next = {
+              ...cur, step: nextStep, q: nextQ, seconds,
+              result: '', choice: '', deadline: Date.now() + seconds * 1000,
+            };
+            quizRef.current = next;
+            setQuiz(next);
           }, 1100);
           return;
         }
@@ -1564,6 +1567,8 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
   const isBoss = !!quiz.boss;
   const need = quiz.need || 1;
   const streak = quiz.streak || 0;
+  // 진행 라벨은 '지금 몇 번째 문제인지'(step+1)를 보여 준다 — 완료 개수(streak)를 쓰면 1 작게 보인다.
+  const progressLabel = bossProgress(Math.max(1, Math.min(need, (quiz.step || 0) + 1)), need);
 
   /* 타이핑 입력값 · 나열 칩 상태 — 문제가 바뀌면(=보스 다음 문제) 비운다 */
   const [typed, setTyped] = useState('');
@@ -1603,7 +1608,7 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
           <div className="flex items-center gap-1.5">
             {isBoss ? (
               <span data-testid="escape-quiz-boss-badge" className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-700">
-                👑 {t('esc.quiz.boss')} {bossProgress(streak, need)}
+                👑 {t('esc.quiz.boss')} {progressLabel}
               </span>
             ) : null}
             {level ? <span className="rounded-full bg-primary/5 px-2 py-0.5 text-[10px] font-bold text-primary/70">{t(`esc.level.${levelKey(level)}`)}</span> : null}
@@ -1633,7 +1638,7 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
                     className={cn('h-2 w-2 rounded-full', i < streak ? 'bg-amber-500' : 'bg-muted-foreground/25')}
                   />
                 ))}
-                <span className="ml-1 text-[10.5px] font-black text-amber-700">{bossProgress(streak, need)}</span>
+                <span className="ml-1 text-[10.5px] font-black text-amber-700">{progressLabel}</span>
               </span>
             ) : <span />}
             <p data-testid="escape-quiz-time" data-left={left} data-total={quiz.seconds} className="text-right text-[10px] font-bold text-muted-foreground">{t('esc.quiz.secondsLeft', { s: left })}</p>
@@ -1784,7 +1789,7 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
               <p className={cn('text-[12.5px] font-black', quiz.result === 'correct' ? 'text-secondary' : 'text-rose-600')}>
                 {quiz.result === 'correct'
                   ? (isBoss
-                    ? (streak >= need ? t('esc.quiz.bossClear') : t('esc.quiz.bossNext', { s: streak, n: need }))
+                    ? (streak >= need ? t('esc.quiz.bossClear') : t('esc.quiz.bossNext', { s: Math.max(1, Math.min(need, (quiz.step || 0) + 1)), n: need }))
                     : t('esc.quiz.correct'))
                   : (isBoss ? t('esc.quiz.bossFail') : t('esc.quiz.wrong'))}
               </p>
