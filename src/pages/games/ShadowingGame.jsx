@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { shuffleArray } from "../../lib/gameData";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -267,114 +267,102 @@ export default function ShadowingGame() {
   const feedback = roundScore !== null ? getFeedbackLabel(roundScore) : null;
 
   return (
-    <div>
-      <GameHeader
-        title="쉐도잉"
-        emoji="🎤"
-        score={score}
-        combo={0}
-        current={current + 1}
-        total={TOTAL}
-        correctCount={correct}
-        incorrectCount={incorrect}
-        isExamMode={false}
-      />
+    <GameStageShell
+      title="쉐도잉" emoji="🎤" score={score}
+      subtitle="원어민 발음을 듣고 따라 말해 보세요"
+      current={current + 1} total={TOTAL}
+      correctCount={correct} incorrectCount={incorrect}
+      testId="shadowing-stage"
+    >
+      <GameQuestionCard chip="따라 말하기" chips={[{ label: `Q${current + 1} / ${TOTAL}`, plain: true }]}>
+        <p className="gq-prompt" style={{ textAlign: "center" }}>{q.en}</p>
+        <p className="gq-sub" style={{ textAlign: "center" }}>{q.ko}</p>
+      </GameQuestionCard>
 
-      <div className="max-w-lg mx-auto px-4 py-8">
-        {/* 문장 카드 */}
-        <div className="bg-white rounded-3xl shadow-md border border-border p-8 mb-6 text-center">
-          <p className="text-2xl font-black text-primary leading-relaxed mb-3">{q.en}</p>
-          <p className="text-base text-muted-foreground">{q.ko}</p>
-        </div>
-
-        {/* 듣기 버튼 — 재생 중에는 파형 애니메이션과 '재생 중' 상태를 보여 준다 */}
-        <Button
-          onClick={() => speak(q.en)}
-          data-testid="shadowing-listen"
-          data-speaking={speaking ? "1" : "0"}
-          className={`w-full mb-4 h-12 rounded-2xl text-white font-bold text-base gap-2 ${
-            speaking ? "bg-indigo-600 hover:bg-indigo-600" : "bg-blue-500 hover:bg-blue-600"
-          }`}
-        >
-          {speaking ? (
-            <span className="flex items-end gap-0.5 h-5" aria-hidden="true">
-              {[0, 1, 2, 3].map((i) => (
-                <span
-                  key={i}
-                  className="w-1 rounded-full bg-white animate-pulse"
-                  style={{ height: `${[10, 18, 14, 20][i]}px`, animationDelay: `${i * 120}ms` }}
-                />
-              ))}
-            </span>
-          ) : (
-            <Volume2 className="w-5 h-5" />
-          )}
-          {speaking ? t("gc2.speaking") : t("gc2.listenNative")}
-        </Button>
-
-        {/* 녹음 버튼 */}
-        {!hasSpeechAPI || micError ? (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center mb-4" data-testid="shadowing-mic-error">
-            <MicOff className="w-8 h-8 text-amber-500 mx-auto mb-2" />
-            <p className="text-sm font-semibold text-amber-800">
-              {micError || t("gc2.micNotSupported")}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">{t("gc2.micHelp")}</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Button onClick={() => { if (!hasSpeechAPI) return; setMicError(""); startRecording(); }} variant="outline" className="rounded-xl text-sm" disabled={!hasSpeechAPI}>
-                <Mic className="w-4 h-4 mr-1" /> {t("gc2.micRetry")}
-              </Button>
-              <Button onClick={goNext} variant="outline" className="rounded-xl text-sm">
-                {t("gc2.skipSentence")}
-              </Button>
-            </div>
-          </div>
+      {/* 듣기 버튼 */}
+      <button
+        type="button"
+        onClick={() => speak(q.en)}
+        data-testid="shadowing-listen"
+        data-speaking={speaking ? "1" : "0"}
+        className="gbtn is-primary is-block is-lg"
+        style={{ marginBottom: 14 }}
+      >
+        {speaking ? (
+          <span style={{ display: "inline-flex", alignItems: "flex-end", gap: 2, height: 20 }} aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} style={{ width: 4, borderRadius: 99, background: "#fff", height: [10, 18, 14, 20][i], display: "inline-block" }} />
+            ))}
+          </span>
         ) : (
-          <div className="flex justify-center mb-4">
-            <button
-              onClick={isListening ? stopRecording : startRecording}
-              disabled={roundScore !== null}
-              className={`w-24 h-24 rounded-full flex flex-col items-center justify-center shadow-lg transition-all font-bold text-white gap-1 ${
-                roundScore !== null
-                  ? "bg-gray-300 cursor-not-allowed"
-                  : isListening
-                  ? "bg-red-500 animate-pulse scale-110"
-                  : "bg-red-500 hover:bg-red-600 hover:scale-105"
-              }`}
-            >
-              <Mic className="w-8 h-8" />
-              <span className="text-xs">{isListening ? t("gc2.listening") : t("gc2.record")}</span>
-            </button>
-          </div>
+          <Volume2 className="w-5 h-5" />
         )}
+        {speaking ? t("gc2.speaking") : t("gc2.listenNative")}
+      </button>
 
-        {/* 인식된 텍스트 */}
-        {recognized && (
-          <div className="bg-muted/40 rounded-2xl p-4 mb-4 text-center">
-            <p className="text-xs text-muted-foreground mb-1">{t("gc2.youSaid")}</p>
-            <p className="text-base font-semibold text-foreground italic">"{recognized}"</p>
+      {/* 녹음 버튼 */}
+      {!hasSpeechAPI || micError ? (
+        <div className="gfb" style={{ background: "var(--g-warn-soft)", borderColor: "var(--g-warn-border)", color: "var(--g-warn-text)", display: "block", textAlign: "center" }} data-testid="shadowing-mic-error">
+          <MicOff className="w-8 h-8 mx-auto mb-2" />
+          <p style={{ margin: 0, fontWeight: 800 }}>{micError || t("gc2.micNotSupported")}</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13, fontWeight: 600 }}>{t("gc2.micHelp")}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 12 }}>
+            <GameStageButton onClick={() => { if (!hasSpeechAPI) return; setMicError(""); startRecording(); }} disabled={!hasSpeechAPI}>
+              <Mic className="w-4 h-4" /> {t("gc2.micRetry")}
+            </GameStageButton>
+            <GameStageButton onClick={goNext}>{t("gc2.skipSentence")}</GameStageButton>
           </div>
-        )}
-
-        {/* 점수 결과 */}
-        {roundScore !== null && (
-          <div className="bg-white rounded-2xl border border-border p-5 mb-4 text-center shadow-sm">
-            <div className="text-5xl font-black text-primary mb-1">{roundScore}<span className="text-lg text-muted-foreground">{t("gh.points")}</span></div>
-            <div className={`text-xl font-bold ${feedback.color}`}>{feedback.text}</div>
-          </div>
-        )}
-
-        {/* 다음 버튼 */}
-        {(roundScore !== null || micError || !hasSpeechAPI) && (
-          <Button
-            onClick={goNext}
-            className="w-full h-12 rounded-2xl bg-secondary hover:bg-secondary/90 text-white font-bold text-base gap-2"
+        </div>
+      ) : (
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+          <button
+            type="button"
+            onClick={isListening ? stopRecording : startRecording}
+            disabled={roundScore !== null}
+            style={{
+              width: 104, height: 104, borderRadius: 999, border: "none",
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4,
+              color: "#fff", fontWeight: 800, cursor: roundScore !== null ? "not-allowed" : "pointer",
+              background: roundScore !== null ? "#94A3B8" : "#EF4444",
+              boxShadow: isListening ? "0 0 0 10px rgba(239,68,68,.2)" : "0 12px 24px -12px rgba(239,68,68,.6)",
+              transform: isListening ? "scale(1.06)" : "none",
+              transition: "all .15s ease",
+            }}
           >
-            {current + 1 >= TOTAL ? t("gc2.viewResult") : t("gc2.nextSentence")}
-            <ChevronRight className="w-5 h-5" />
-          </Button>
-        )}
-      </div>
-    </div>
+            <Mic className="w-8 h-8" />
+            <span style={{ fontSize: 12 }}>{isListening ? t("gc2.listening") : t("gc2.record")}</span>
+          </button>
+        </div>
+      )}
+
+      {/* 인식된 텍스트 */}
+      {recognized && (
+        <div className="gfb is-info" style={{ marginBottom: 14 }}>
+          <span className="gfb-icon">🎧</span>
+          <div>
+            <p className="gfb-title" style={{ fontSize: 13 }}>{t("gc2.youSaid")}</p>
+            <p className="gfb-desc" style={{ fontStyle: "italic" }}>"{recognized}"</p>
+          </div>
+        </div>
+      )}
+
+      {/* 점수 결과 */}
+      {roundScore !== null && (
+        <div className="gq-card" style={{ textAlign: "center", marginBottom: 14 }}>
+          <div style={{ fontSize: 46, fontWeight: 900, lineHeight: 1, color: "var(--g-accent-text)" }}>
+            {roundScore}<span style={{ fontSize: 16, color: "var(--g-sub)" }}>{t("gh.points")}</span>
+          </div>
+          <div className={`text-xl font-bold ${feedback.color}`} style={{ marginTop: 4 }}>{feedback.text}</div>
+        </div>
+      )}
+
+      {/* 다음 버튼 */}
+      {(roundScore !== null || micError || !hasSpeechAPI) && (
+        <GameStageButton variant="primary" size="lg" block onClick={goNext}>
+          {current + 1 >= TOTAL ? t("gc2.viewResult") : t("gc2.nextSentence")}
+          <ChevronRight className="w-5 h-5" />
+        </GameStageButton>
+      )}
+    </GameStageShell>
   );
 }

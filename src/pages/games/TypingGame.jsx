@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
 import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
@@ -348,9 +348,9 @@ export default function TypingGame() {
   }, [isTeamMode, isSoloMode, roomId, myId, isTestMode]);
 
   const goNext = useCallback((nextIdx) => {
-    if (nextIdx >= TOTAL) { setIsComplete(true); saveResult(); saveFirebaseResult(); }
+    if (nextIdx >= (questions.length || TOTAL)) { setIsComplete(true); saveResult(); saveFirebaseResult(); }
     else { setCurrent(nextIdx); setInput(""); setFeedback(null); }
-  }, [saveResult, saveFirebaseResult]);
+  }, [questions.length, saveResult, saveFirebaseResult]);
 
   const handleTimeUp = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -380,7 +380,7 @@ export default function TypingGame() {
       setCombo(0); setIncorrect(ic => ic + 1);
       const newWrong = {
         word: q.en, ko: q.ko, emoji: q.emoji || "📚", userAnswer: input, correct: q.en,
-        explanation: q.explanation || t("g.exp.means", { en: q.en, ko: q.ko }),
+        prompt: q.ko, explanation: q.explanation || t("g.exp.means", { en: q.en, ko: q.ko }),
         example: q.example || `I like ${q.en}.`,
       };
       wrongWordsRef.current = [...wrongWordsRef.current, newWrong];
@@ -419,7 +419,7 @@ export default function TypingGame() {
 
   if (isComplete) return (
     <GameComplete
-      score={scoreRef.current} correct={correctRef.current} total={TOTAL}
+      score={scoreRef.current} correct={correctRef.current} total={questions.length || TOTAL}
       wrongWords={wrongWords} gameType="typing"
       onRestart={restart} onRestartWrongOnly={restartWrongOnly}
     />
@@ -427,69 +427,63 @@ export default function TypingGame() {
   if (!questions.length) return null;
 
   const q = questions[current];
+  const totalNow = questions.length || TOTAL;
+  const feedbackNode = feedback === "correct" ? (
+    <GameFeedbackBanner type="success" title="정답이에요! 🎉" desc={`${q.ko} = ${q.en}`} />
+  ) : feedback === "wrong" ? (
+    <GameFeedbackBanner type="danger" title={t("gc2.answerIs", { a: q.en })} desc={q.example ? t("gc2.exampleIs", { e: q.example }) : q.ko} />
+  ) : null;
+
   return (
-    <div>
-      {/* 팀전: 상대방 나감 알림 */}
-      {isTeamMode && opponentLeft && (
-        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          {t("gc2.opponentLeft")}
-        </div>
+    <GameStageShell
+      title="타이핑 연습" emoji="⌨️" score={score} combo={combo}
+      subtitle="한국어 뜻을 보고 영어 단어를 직접 입력하세요"
+      current={current + 1} total={totalNow}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      teamMode={isTeamMode}
+      feedback={feedbackNode}
+      testId="typing-stage"
+      footer={isTeamMode ? (
+        <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
+      ) : (
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{t("gc2.enterToSubmit")}</span>
       )}
-
-      <GameHeader
-        title="타이핑 연습" emoji="⌨️" score={score} combo={combo}
-        current={current + 1} total={TOTAL}
-        correctCount={correct} incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
-        teamMode={isTeamMode}
-      />
-
-      {/* 팀전 나가기 버튼 */}
-      {isTeamMode && (
-        <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
-          <button
-            onClick={handleTeamLeave}
-            style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+    >
+      {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
+      <AnimatePresence mode="wait">
+        <motion.div key={current} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <GameQuestionCard
+            chip="타이핑"
+            chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}
           >
-            {t("gc2.leaveTeam")}
-          </button>
-        </div>
-      )}
-
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <AnimatePresence mode="wait">
-          <motion.div key={current} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center">
-            <div className="text-8xl mb-3">{q.emoji || getEmoji(q.en)}</div>
-            <p className="text-2xl font-bold text-primary mb-8">{q.ko}</p>
-            {q.korean_pronunciation && (
-              <p className="text-lg text-primary/60 font-semibold mb-6">🔊 {q.korean_pronunciation}</p>
-            )}
-            {q.hint && (
-              <p className="text-sm text-muted-foreground mb-4">{t("gc2.hint", { h: q.hint })}</p>
-            )}
-            <form onSubmit={handleSubmit}>
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                placeholder={t("gc2.typeWord")}
-                className={`text-center text-xl rounded-2xl py-6 font-bold ${
-                  feedback === "correct" ? "border-green-500 bg-green-50 text-green-700" :
-                  feedback === "wrong"   ? "border-red-400 bg-red-50 text-red-600" : ""
-                }`}
-                disabled={!!feedback}
-              />
-            </form>
-            {feedback === "wrong" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
-                <p className="text-red-500 font-bold">{t("gc2.answerIs", { a: q.en })}</p>
-                {q.example && <p className="text-sm text-muted-foreground mt-1">{t("gc2.exampleIs", { e: q.example })}</p>}
-              </motion.div>
-            )}
-            <p className="mt-6 text-sm text-muted-foreground">{t("gc2.enterToSubmit")}</p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 60, lineHeight: 1 }}>{q.emoji || getEmoji(q.en)}</div>
+              <p className="gq-prompt" data-testid="typing-prompt">{q.ko}</p>
+              {q.korean_pronunciation && (
+                <p className="gq-sub">🔊 {q.korean_pronunciation}</p>
+              )}
+              {q.hint && (
+                <p className="gq-sub">{t("gc2.hint", { h: q.hint })}</p>
+              )}
+            </div>
+          </GameQuestionCard>
+          <form onSubmit={handleSubmit}>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder={t("gc2.typeWord")}
+              className={`ginput ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : ""}`}
+              disabled={!!feedback}
+              data-testid="typing-input"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+            />
+          </form>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

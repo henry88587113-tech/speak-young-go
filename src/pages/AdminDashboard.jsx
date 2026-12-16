@@ -10,6 +10,7 @@ import ListenRepeatAnalytics from "@/components/admin/listen-repeat/ListenRepeat
 import WebzineListeningAnalytics from "@/components/admin/webzine-listening/WebzineListeningAnalytics";
 import NotificationSender from "@/components/admin/NotificationSender";
 import HomeworkStatusPanel from "@/components/admin/HomeworkStatusPanel";
+import GameUiThemeAdmin from "@/components/admin/GameUiThemeAdmin";
 import GrowthChart from "@/components/reports/GrowthChart";
 import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 import { Card } from "@/components/ui/card";
@@ -26,7 +27,7 @@ import {
   GraduationCap, CheckCircle2, XCircle, Clock, Heart,
   ChevronDown, ChevronUp, Eye, Phone, PhoneIncoming, Bell,
   TrendingUp, Trophy, Target, Video,
-  RefreshCw, LayoutDashboard, Activity, FileText, Brain, Headphones, ClipboardList, BookOpenCheck
+  RefreshCw, LayoutDashboard, Activity, FileText, Brain, Headphones, ClipboardList, BookOpenCheck, Palette
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
@@ -603,6 +604,7 @@ export default function AdminDashboard() {
         {/* 왼쪽 메뉴 — 상단 정렬, 길면 패널 내 스크롤 */}
         <TabsList className="flex flex-row lg:flex-col h-auto w-full gap-1 bg-white border border-border rounded-2xl p-2 overflow-x-auto lg:overflow-visible lg:overflow-y-auto lg:w-56 lg:flex-shrink-0 lg:self-start lg:justify-start lg:items-stretch lg:max-h-[calc(100vh-220px)]">
           <TabsTrigger value="overview"     className="gap-2 justify-start w-full whitespace-nowrap"><LayoutDashboard className="w-4 h-4"/> 전체 현황</TabsTrigger>
+          <TabsTrigger value="theme"        className="gap-2 justify-start w-full whitespace-nowrap" data-testid="admin-tab-theme"><Palette className="w-4 h-4"/> 게임 UI 테마</TabsTrigger>
           <TabsTrigger value="sched-calls"   className="gap-2 justify-start w-full whitespace-nowrap"><PhoneIncoming    className="w-4 h-4"/> 예약 전화 현황</TabsTrigger>
           <TabsTrigger value="webzines"     className="gap-2 justify-start w-full whitespace-nowrap"><BookOpen        className="w-4 h-4"/> 웹교재 관리</TabsTrigger>
           <TabsTrigger value="promovideo"   className="gap-2 justify-start w-full whitespace-nowrap"><Video           className="w-4 h-4"/> 홍보영상 관리</TabsTrigger>
@@ -632,6 +634,10 @@ export default function AdminDashboard() {
         </TabsList>
 
         {/* ── 전체 현황 ── */}
+        <TabsContent value="theme">
+          <GameUiThemeAdmin user={user} />
+        </TabsContent>
+
         <TabsContent value="overview">
           <AdminOverview profiles={profiles} learningResults={learningResults} todayStr={todayStr} />
         </TabsContent>

@@ -4,7 +4,7 @@ import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion } from "framer-motion";
 import { saveGameResult } from "../../lib/saveGameResult";
@@ -195,7 +195,7 @@ export default function SpellingGame() {
 
   const goToNext = useCallback((currentIdx, currentWrongAnswers) => {
     const nextIdx = currentIdx + 1;
-    if (nextIdx >= TOTAL) { setIsComplete(true); saveResult(currentWrongAnswers); saveFirebaseResult(); }
+    if (nextIdx >= (questionsRef.current.length || TOTAL)) { setIsComplete(true); saveResult(currentWrongAnswers); saveFirebaseResult(); }
     else { currentRef.current = nextIdx; setCurrent(nextIdx); setTimer(EXAM_TIME_LIMIT); setupQuestion(nextIdx); }
   }, [saveResult, saveFirebaseResult, setupQuestion]);
 
@@ -266,13 +266,36 @@ export default function SpellingGame() {
 
   if (noContent) return <NoContentMessage gameName="스펠링 맞추기" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.spelling.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.spelling.name") }) : undefined)} />;
 
+  const restartWrongOnly = () => {
+    if (wrongAnswers.length === 0) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+    const words = wrongAnswers.map(w => ({
+      en: w.correctAnswer,
+      ko: w.question?.ko || "",
+      emoji: getEmoji(w.correctAnswer),
+      korean_pronunciation: w.question?.korean_pronunciation || "",
+    }));
+    questionsRef.current = words;
+    currentRef.current = 0;
+    scoreRef.current = 0; correctRef.current = 0;
+    gameStartTime.current = Date.now();
+    setQuestions(words); setCurrent(0); setScore(0); setCorrect(0);
+    setIncorrect(0); setCombo(0); setFeedback(null); setIsComplete(false);
+    setWrongAnswers([]); setTimer(EXAM_TIME_LIMIT);
+    isProcessingRef.current = false;
+    setupQuestion(0, words);
+  };
+
   if (isComplete) return (
     <GameComplete
-      score={scoreRef.current} correct={correctRef.current} total={TOTAL}
+      score={scoreRef.current} correct={correctRef.current} total={questions.length || TOTAL}
       onRestart={restart}
+      onRestartWrongOnly={restartWrongOnly}
       wrongWords={wrongAnswers.map(w => ({
         word: w.correctAnswer, ko: w.question?.ko || "", emoji: getEmoji(w.correctAnswer),
         userAnswer: w.myAnswer, correct: w.correctAnswer,
+        prompt: `${w.question?.ko || ""} — ${w.correctAnswer.split("").join(" ")} (${w.correctAnswer.length}글자)`.trim(),
         explanation: w.reason || t("g.exp.answerIs", { a: w.correctAnswer }),
         example: `I can spell ${w.correctAnswer}.`,
       }))}
@@ -290,70 +313,94 @@ export default function SpellingGame() {
     </div>
   );
 
+  const totalNow = questions.length || TOTAL;
+  const feedbackNode = feedback === "correct" ? (
+    <GameFeedbackBanner type="success" title={t("gc2.correctPraise")} />
+  ) : feedback === "wrong" ? (
+    <GameFeedbackBanner type="danger" title={t("gc2.answerIs", { a: q.en })} desc={q.ko} />
+  ) : null;
+
   return (
-    <div>
-      {isTeamMode && opponentLeft && (
-        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          {t("gc2.opponentLeft")}
-        </div>
+    <GameStageShell
+      title="스펠링 조합" emoji="🔡" score={score} combo={combo}
+      subtitle="뜻에 맞는 영어 단어의 철자를 순서대로 조합하세요"
+      current={current + 1} total={totalNow}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      teamMode={isTeamMode}
+      feedback={feedbackNode}
+      testId="spelling-stage"
+      footer={isTeamMode ? (
+        <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
+      ) : (
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>
+          글자 타일을 눌러 단어를 조합하세요 · 조합된 글자를 누르면 되돌아갑니다
+        </span>
       )}
-      <GameHeader
-        title="스펠링 조합" emoji="🔡" score={score} combo={combo}
-        current={current + 1} total={TOTAL} correctCount={correct} incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
-      />
-      {isTeamMode && (
-        <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
-          <button onClick={handleTeamLeave}
-            style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-            {t("gc2.leaveTeam")}
-          </button>
-        </div>
-      )}
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <div key={`q-${current}`} className="text-center">
-          <div className="text-6xl mb-2">{q.emoji || getEmoji(q.en)}</div>
-          <p className="text-xl font-bold text-primary mb-8">{q.ko}</p>
-          {q.korean_pronunciation && (
-            <p className="text-base text-primary/60 font-semibold mb-4">🔊 {q.korean_pronunciation}</p>
-          )}
-          <div className={`min-h-[56px] flex items-center justify-center gap-1 rounded-2xl border-2 p-3 mb-4 transition-all ${
-            feedback === "correct" ? "border-green-500 bg-green-50" :
-            feedback === "wrong"   ? "border-red-400 bg-red-50"    : "border-border bg-muted/30"
-          }`}>
-            {assembled.map(item => (
-              <motion.button key={item.id} initial={{ scale: 0 }} animate={{ scale: 1 }}
-                onClick={() => removeLetter(item)}
-                className={`w-10 h-10 rounded-xl font-bold text-lg transition-colors ${
-                  feedback === "correct" ? "bg-green-500 text-white" :
-                  feedback === "wrong"   ? "bg-red-400 text-white"   : "bg-primary text-white"
-                }`}>{item.letter}</motion.button>
-            ))}
-            {assembled.length === 0 && (
-              <span className="text-muted-foreground text-sm">{t("gc2.buildFromLetters")}</span>
+    >
+      {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
+      <div key={`q-${current}`}>
+        <GameQuestionCard
+          chip="스펠링"
+          chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}
+        >
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 54, lineHeight: 1 }}>{q.emoji || getEmoji(q.en)}</div>
+            <p className="gq-prompt" data-testid="spelling-prompt">{q.ko}</p>
+            {q.korean_pronunciation && (
+              <p className="gq-sub">🔊 {q.korean_pronunciation}</p>
             )}
           </div>
-          {feedback === "correct" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-green-600 font-bold text-lg mb-4">{t("gc2.correctPraise")}</motion.div>
+        </GameQuestionCard>
+
+        {/* 조합 영역 */}
+        <div
+          style={{
+            minHeight: 72,
+            display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 8,
+            borderRadius: 18,
+            border: "2px solid " + (feedback === "correct" ? "var(--g-success)" : feedback === "wrong" ? "var(--g-danger)" : "var(--g-border)"),
+            background: feedback === "correct" ? "var(--g-success-soft)" : feedback === "wrong" ? "var(--g-danger-soft)" : "var(--g-panel-2)",
+            padding: 12, marginBottom: 16,
+            transition: "all .15s ease",
+          }}
+          data-testid="spelling-assembled"
+        >
+          {assembled.map(item => (
+            <motion.button
+              key={item.id}
+              type="button"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              onClick={() => removeLetter(item)}
+              className={`gchip ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : "is-used"}`}
+              style={{ minWidth: 48, padding: "0 12px", fontSize: 22 }}
+            >
+              {item.letter}
+            </motion.button>
+          ))}
+          {assembled.length === 0 && (
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--g-sub)" }}>{t("gc2.buildFromLetters")}</span>
           )}
-          {feedback === "wrong" && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-red-500 font-bold text-lg mb-4">
-              ❌ {t("gc2.answerIs", { a: q.en })}
-            </motion.div>
-          )}
-          <div className="flex flex-wrap justify-center gap-2 mt-4">
-            {remaining.map(item => (
-              <motion.button key={item.id} layout onClick={() => addLetter(item)}
-                disabled={isProcessingRef.current}
-                className={`w-12 h-12 rounded-xl border-2 font-bold text-lg transition-colors ${
-                  isProcessingRef.current
-                    ? "bg-gray-100 border-gray-200 text-gray-300 cursor-not-allowed"
-                    : "bg-white border-border hover:border-secondary text-primary cursor-pointer"
-                }`}>{item.letter}</motion.button>
-            ))}
-          </div>
+        </div>
+
+        {/* 남은 글자 타일 */}
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
+          {remaining.map(item => (
+            <motion.button
+              key={item.id}
+              type="button"
+              layout
+              onClick={() => addLetter(item)}
+              disabled={isProcessingRef.current}
+              className="gchip"
+              style={{ minWidth: 54, height: 54, fontSize: 22, fontWeight: 900, justifyContent: "center" }}
+            >
+              {item.letter}
+            </motion.button>
+          ))}
         </div>
       </div>
-    </div>
+    </GameStageShell>
   );
 }

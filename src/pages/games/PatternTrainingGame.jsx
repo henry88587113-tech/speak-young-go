@@ -12,6 +12,9 @@ import { Volume2, Mic, RotateCcw, Check, X, ArrowRight, Star, Trophy, Zap, Alert
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { useI18n } from "@/lib/i18n";
+import GameStageShell from "@/components/games/GameStageShell";
+import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
+import { recordWrongAnswers } from "@/lib/wrongAnswerNotebook";
 
 const STAGES = [
   { id: 1, name: "기본문장 반복", emoji: "📖" },
@@ -92,6 +95,17 @@ export default function PatternTrainingGame() {
     const patternData = PATTERN_SENTENCES[level] || PATTERN_SENTENCES.beginner;
     setSentences(patternData.slice(0, 10));
   }, [level]);
+
+  // 틀린 문장은 누적 오답노트에 자동 저장 (완료 시 한 번)
+  useEffect(() => {
+    if (!isComplete || wrongSentences.length === 0) return;
+    try {
+      recordWrongAnswers("pattern-training", wrongSentences.map((sn) => ({
+        prompt: sn.ko, userAnswer: "복습 필요", correct: sn.base,
+        explanation: `${sn.ko} → ${sn.base}`, emoji: "🧩",
+      })));
+    } catch (e) { /* noop */ }
+  }, [isComplete]);
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "pattern_training");
@@ -455,7 +469,10 @@ export default function PatternTrainingGame() {
   if (isComplete) {
     const accuracy = correctCount + incorrectCount > 0 ? Math.round((correctCount / (correctCount + incorrectCount)) * 100) : 0;
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16">
+      <GameStageShell
+        title={t("pt.doneTitle")} emoji="🏆" subtitle={t("pt.doneSub")}
+        backTo="/games" current={1} total={1} testId="patterntraining-done"
+      >
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -518,14 +535,32 @@ export default function PatternTrainingGame() {
             {t("pt.toReport")} <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </motion.div>
-      </div>
+        {wrongSentences.length > 0 && (
+          <div className="gcomp-card" style={{ marginTop: 16 }}>
+            <h3>📝 오답노트</h3>
+            <p className="hint">틀린 문장은 누적 오답노트에도 자동 저장돼요.</p>
+            <WrongAnswerNotebook
+              items={wrongSentences.map((sn) => ({
+                prompt: sn.ko, userAnswer: "복습 필요", correct: sn.base,
+                explanation: `${sn.ko} → ${sn.base}`, emoji: "🧩",
+              }))}
+              showGameType={false}
+            />
+          </div>
+        )}
+      </GameStageShell>
     );
   }
 
   const currentSentence = sentences[currentSentenceIndex];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <GameStageShell
+      title={t("pt.title")} emoji="🧩" subtitle={t("pt.subtitle")}
+      current={currentSentenceIndex + 1} total={Math.max(1, sentences.length)}
+      correctCount={correctCount} incorrectCount={incorrectCount}
+      testId="patterntraining-stage"
+    >
       {/* Header */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
@@ -989,6 +1024,6 @@ export default function PatternTrainingGame() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </GameStageShell>
   );
 }

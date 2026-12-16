@@ -121,6 +121,14 @@ export default function GameHub() {
               <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("aie.escape.b1")}</span>
             </span>
           </Link>
+          <Link to="/wrong-notebook" data-testid="hub-wrong-notebook" style={{ textDecoration: "none", background: "linear-gradient(135deg, #7c2d12, #c2410c)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(124,45,18,0.2)" }}>
+            <span style={{ fontSize: "26px" }}>📝</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#fde68a", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>오답노트 · 틀린 문제만 다시 풀기</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>게임에서 틀린 문항을 모아 복습해요</span>
+            </span>
+          </Link>
         </div>
 
         {/* 학습 통계 요약 */}

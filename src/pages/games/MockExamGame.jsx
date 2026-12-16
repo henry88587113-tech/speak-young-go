@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
 
@@ -116,6 +117,16 @@ export default function MockExamGame() {
   const mm = String(Math.floor(timeLeft / 60)).padStart(2, "0");
   const ss = String(timeLeft % 60).padStart(2, "0");
 
+  const restartWrongOnly = () => {
+    const wrongQs = questions.filter((q, i) => answers[i] !== q.answer);
+    if (wrongQs.length === 0) return;
+    setQuestions(wrongQs);
+    setAnswers({});
+    setCurrentQ(0);
+    setTimeLeft(600);
+    setSubmitted(false);
+  };
+
   if (submitted && questions.length > 0) {
     const correct = questions.filter((q, i) => answers[i] === q.answer).length;
     const wrongWords = questions
@@ -124,6 +135,8 @@ export default function MockExamGame() {
         emoji: "📝",
         correct: q.answer,
         userAnswer: answers[i] || t("gc2.noAnswer"),
+        prompt: `${q.question || ""} ${q.sentence || ""}`.trim(),
+        choices: q.options,
         explanation: q.ko
       }));
     return (
@@ -134,85 +147,95 @@ export default function MockExamGame() {
         wrongWords={wrongWords}
         gameType="mock-exam"
         onRestart={() => window.location.reload()}
+        onRestartWrongOnly={restartWrongOnly}
       />
     );
   }
 
   if (questions.length === 0) return null;
 
+  const q = questions[currentQ];
+  const answeredCount = Object.keys(answers).length;
+  const isLast = currentQ === questions.length - 1;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-lg mx-auto px-4 py-6">
-        <div className="flex items-center justify-between mb-6">
-          <button onClick={() => navigate(-1)} className="text-muted-foreground text-sm font-bold">{t("gc2.leave")}</button>
-          <div className={`font-black text-lg ${timeLeft <= 60 ? "text-red-500" : "text-primary"}`}>{mm}:{ss}</div>
-          <span className="text-sm font-bold text-muted-foreground">{t("gc2.answered", { a: Object.keys(answers).length, b: questions.length })}</span>
-        </div>
-
-        <div className="flex flex-wrap gap-2 mb-6">
-          {questions.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrentQ(i)}
-              className={`w-8 h-8 rounded-full text-xs font-black transition-all ${
-                currentQ === i ? "bg-red-500 text-white" :
-                answers[i] ? "bg-green-100 text-green-700" :
-                "bg-gray-100 text-gray-500"
-              }`}
-            >
-              {i + 1}
-            </button>
-          ))}
-        </div>
-
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentQ}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+    <GameStageShell
+      title="모의고사" emoji="📝"
+      subtitle={`${t("gc2.answered", { a: answeredCount, b: questions.length })} · ${t("gc2.qNumber", { n: currentQ + 1 })}`}
+      current={currentQ + 1} total={questions.length}
+      correctCount={answeredCount} incorrectCount={Math.max(0, questions.length - answeredCount)}
+      accuracy={Math.round((answeredCount / questions.length) * 100)}
+      timer={timeLeft} timerText={`${mm}:${ss}`} timerDangerAt={60} isExamMode={true}
+      testId="mockexam-stage"
+      footer={
+        <>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {questions.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setCurrentQ(i)}
+                aria-label={`${i + 1}번 문제`}
+                style={{
+                  width: 36, height: 36, borderRadius: 99,
+                  border: "2px solid " + (currentQ === i ? "var(--g-accent)" : answers[i] ? "var(--g-success-border)" : "var(--g-border)"),
+                  background: currentQ === i ? "var(--g-accent)" : answers[i] ? "var(--g-success-soft)" : "var(--g-panel)",
+                  color: currentQ === i ? "#fff" : answers[i] ? "var(--g-success-text)" : "var(--g-sub)",
+                  fontWeight: 900, fontSize: 13, cursor: "pointer",
+                }}
+              >{i + 1}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <GameStageButton onClick={() => navigate(-1)}>{t("gc2.leave")}</GameStageButton>
+            {currentQ > 0 && (
+              <GameStageButton onClick={() => setCurrentQ(p => p - 1)}>← {t("gc2.prev")}</GameStageButton>
+            )}
+            {!isLast ? (
+              <GameStageButton variant="primary" onClick={() => setCurrentQ(p => p + 1)}>{t("gc2.next")} →</GameStageButton>
+            ) : (
+              <GameStageButton variant="primary" onClick={handleSubmit} data-testid="mockexam-submit">{t("gc2.submit")}</GameStageButton>
+            )}
+          </div>
+        </>
+      }
+    >
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={currentQ}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
+        >
+          <GameQuestionCard
+            chip={q.type || "문제"}
+            chips={[{ label: t("gc2.qNumber", { n: currentQ + 1 }), plain: true }]}
           >
-            <div className="bg-white rounded-3xl border-2 border-border p-6 mb-4">
-              <div className="flex items-center gap-2 mb-3">
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${TYPE_COLORS[questions[currentQ].type]}`}>{questions[currentQ].type}</span>
-                <span className="text-xs font-bold text-muted-foreground">{t("gc2.qNumber", { n: currentQ + 1 })}</span>
-              </div>
-              <p className="text-sm font-bold text-muted-foreground mb-3">{questions[currentQ].question}</p>
-              <p className="text-lg font-black text-primary leading-relaxed">{questions[currentQ].sentence}</p>
-              <p className="text-xs text-muted-foreground mt-2">{questions[currentQ].ko}</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 mb-6">
-              {questions[currentQ].options.map((opt, oi) => {
-                const isSelected = answers[currentQ] === opt;
-                return (
-                  <motion.button
-                    key={opt}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => handleAnswer(currentQ, opt)}
-                    className={`rounded-2xl p-4 text-center font-black text-sm transition-all border-2 ${
-                      isSelected ? "bg-red-500 text-white border-red-500" : "bg-white text-primary border-border hover:border-red-300"
-                    }`}
-                  >
-                    <span className="text-xs opacity-60 mr-1">{oi + 1}.</span> {opt}
-                  </motion.button>
-                );
-              })}
-            </div>
-
-            <div className="flex gap-3">
-              {currentQ > 0 && (
-                <button onClick={() => setCurrentQ(p => p - 1)} className="flex-1 py-3 rounded-2xl border-2 border-border font-black text-primary">{t("gc2.prev")}</button>
-              )}
-              {currentQ < questions.length - 1 ? (
-                <button onClick={() => setCurrentQ(p => p + 1)} className="flex-1 py-3 rounded-2xl bg-gray-800 text-white font-black">{t("gc2.next")}</button>
-              ) : (
-                <button onClick={handleSubmit} className="flex-1 py-3 rounded-2xl bg-red-500 text-white font-black">{t("gc2.submit")}</button>
-              )}
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+            <p className="gq-sub" style={{ marginTop: 0, marginBottom: 8 }}>{q.question}</p>
+            <p className="gq-prompt" data-testid="mockexam-prompt">{q.sentence}</p>
+            <p className="gq-sub">{q.ko}</p>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {q.options.map((opt, oi) => {
+              const isSel = answers[currentQ] === opt;
+              return (
+                <GameOptionButton
+                  key={opt}
+                  label={opt}
+                  index={oi}
+                  state={isSel ? "selected" : "idle"}
+                  showTag={isSel ? "선택" : undefined}
+                  onClick={() => handleAnswer(currentQ, opt)}
+                  testId={`mockexam-option-${oi}`}
+                />
+              );
+            })}
+          </div>
+          <p style={{ marginTop: 14, fontSize: 13, fontWeight: 700, color: "var(--g-sub)", textAlign: "center" }}>
+            답을 고르면 문제 번호가 초록색으로 바뀌어요. 마지막 문제에서 [제출]을 누르면 오답노트가 만들어집니다.
+          </p>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

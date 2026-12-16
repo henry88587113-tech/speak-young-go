@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
 
@@ -70,7 +71,7 @@ export default function SynonymHuntGame() {
   const gameStartTimeRef = useRef(Date.now());
   const [correctCount, setCorrectCount] = useState(0);
   const [round, setRound] = useState(0);
-  const [total] = useState(10);
+  const [total, setTotal] = useState(10);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
   const [finished, setFinished] = useState(false);
   const [wrongWords, setWrongWords] = useState([]);
@@ -89,7 +90,7 @@ export default function SynonymHuntGame() {
     if (q.length === 0) { setFinished(true); return; }
     const next = q[0];
     setCurrent(next);
-    setOptions(buildOptions(next));
+    setOptions(next.fixedOptions || buildOptions(next));
     setSelected(null);
     setTimeLeft(TIME_LIMIT);
     setQueue(q.slice(1));
@@ -114,7 +115,7 @@ export default function SynonymHuntGame() {
         response_time_ms: TIME_LIMIT * 1000,
         word: current?.word || "",
       });
-      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: t("gc2.timeout"), explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
+      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: t("gc2.timeout"), prompt: `"${current.word}" (${current.ko})의 유의어는?`, choices: options, item: current, explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
@@ -132,7 +133,7 @@ export default function SynonymHuntGame() {
       setScore(newScore);
       setCorrectCount(c => c + 1);
     } else {
-      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: opt, explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
+      setWrongWords(p => [...p, { emoji: "🔎", correct: current.synonym, userAnswer: opt, prompt: `"${current.word}" (${current.ko})의 유의어는?`, choices: options, item: current, explanation: `${current.word} (${current.ko}) = ${current.synonym}` }]);
     }
     answersRef.current.push({
       question_index: round - 1,
@@ -155,6 +156,25 @@ export default function SynonymHuntGame() {
     });
   }, [finished]);
 
+  const restartWrongOnly = () => {
+    if (wrongWords.length === 0) return;
+    const retry = wrongWords.map((ww) => {
+      const base = ww.item || { word: ww.prompt || "", ko: "", synonym: ww.correct, distractors: [] };
+      let opts = Array.isArray(ww.choices) && ww.choices.length >= 2 ? ww.choices : [ww.correct, ww.userAnswer];
+      opts = Array.from(new Set(opts.filter(Boolean)));
+      while (opts.length < 2) opts.push(`${ww.correct} `);
+      return { ...base, fixedOptions: opts.slice(0, 4).sort(() => Math.random() - 0.5) };
+    }).sort(() => Math.random() - 0.5);
+    setFinished(false);
+    setTotal(retry.length);
+    setRound(1);
+    setScore(0); scoreRef.current = 0; setCorrectCount(0); correctRef.current = 0;
+    setWrongWords([]); setSelected(null); setTimeLeft(TIME_LIMIT);
+    setCurrent(retry[0]);
+    setOptions(retry[0].fixedOptions || buildOptions(retry[0]));
+    setQueue(retry.slice(1));
+  };
+
   if (finished) {
     return (
       <GameComplete
@@ -164,63 +184,75 @@ export default function SynonymHuntGame() {
         wrongWords={wrongWords}
         gameType="synonym-hunt"
         onRestart={() => window.location.reload()}
+        onRestartWrongOnly={restartWrongOnly}
       />
     );
   }
 
   if (!current) return null;
 
+  const isCorrectSel = selected === current.synonym;
+  const feedbackNode = selected ? (
+    selected === "__timeout__" ? (
+      <GameFeedbackBanner type="danger" title={`시간 초과! 정답은 "${current.synonym}"`} desc={`${current.word} (${current.ko}) = ${current.synonym}`} />
+    ) : isCorrectSel ? (
+      <GameFeedbackBanner type="success" title="정답이에요! 🎉" desc={`${current.word} (${current.ko}) = ${current.synonym}`} />
+    ) : (
+      <GameFeedbackBanner type="danger" title={`아쉬워요! 정답은 "${current.synonym}"`} desc={`${current.word} (${current.ko}) = ${current.synonym}`} />
+    )
+  ) : null;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-md mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
-          <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">{t("gc2.leave")}</button>
-          <span className="font-black text-primary">{round}/{total}</span>
-          <span className="font-black text-secondary">{t("gc2.score", { n: score.toLocaleString() })}</span>
-        </div>
-        <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
-          <motion.div
-            className={`h-3 rounded-full ${timeLeft <= 3 ? "bg-red-500" : "bg-purple-500"}`}
-            animate={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }}
-            transition={{ duration: 0.3 }}
-          />
-        </div>
-        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 3 ? "text-red-500" : "text-muted-foreground"}`}>{t("gc2.seconds", { n: timeLeft })}</p>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={current.word}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6"
-          >
-            <p className="text-xs font-bold text-muted-foreground mb-3 uppercase">{t("gc2.pickSynonym")}</p>
-            <p className="text-3xl font-black text-primary mb-1">{current.word}</p>
-            <p className="text-base text-muted-foreground font-semibold">{current.ko}</p>
-          </motion.div>
-        </AnimatePresence>
-        <div className="grid grid-cols-2 gap-3">
-          {options.map((opt) => {
-            const isCorrect = opt === current.synonym;
-            const isSelected = selected === opt;
-            let cls = "bg-white border-2 border-border";
-            if (selected !== null) {
-              if (isCorrect) cls = "bg-purple-50 border-2 border-purple-400";
-              else if (isSelected) cls = "bg-red-50 border-2 border-red-400";
-            }
-            return (
-              <motion.button
-                key={opt}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => handleSelect(opt)}
-                className={`${cls} rounded-2xl p-4 text-center font-black text-primary text-sm transition-all`}
-              >
-                {opt}
-              </motion.button>
-            );
-          })}
-        </div>
+    <GameStageShell
+      title="유의어 사냥" emoji="🔎" score={score}
+      subtitle="밑줄 친 단어와 뜻이 가장 비슷한 말을 고르세요"
+      current={round} total={total}
+      correctCount={correctCount} incorrectCount={Math.max(0, round - 1 - correctCount)}
+      timer={timeLeft} isExamMode={true}
+      feedback={feedbackNode}
+      testId="synonym-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초</span>}
+    >
+      <div className="gtime-track" aria-hidden="true">
+        <div className={`gtime-fill ${timeLeft <= 3 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
       </div>
-    </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={current.word} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+          <GameQuestionCard
+            chip={t("gc2.pickSynonym")}
+            chips={[{ label: `Q${round} / ${total}`, plain: true }]}
+          >
+            <div style={{ textAlign: "center" }}>
+              <p className="gq-big" data-testid="synonym-prompt">{current.word}</p>
+              <p className="gq-sub">{current.ko}</p>
+            </div>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {options.map((opt, idx) => {
+              const isCorrect = opt === current.synonym;
+              const isSel = selected === opt;
+              let state = "idle";
+              if (selected !== null) {
+                if (isCorrect) state = "correct";
+                else if (selected !== "__timeout__" && isSel) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt}
+                  label={opt}
+                  index={idx}
+                  state={state}
+                  showTag={selected !== null && isCorrect ? "정답" : selected !== null && selected !== "__timeout__" && isSel ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={selected !== null}
+                  testId={`synonym-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

@@ -4,7 +4,7 @@ import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { ref, set } from "firebase/database";
@@ -211,6 +211,9 @@ export default function TimedQuizGame() {
       emoji: questions[current].word.emoji,
       userAnswer: t("gc2.timeoutMark"),
       correct: questions[current].word.en,
+      prompt: questions[current].word.ko,
+      choices: questions[current].options.map(o => o.en),
+      wordObj: questions[current].word,
       explanation: t("g.exp.means", { en: questions[current].word.en, ko: questions[current].word.ko }),
       example: `I like ${questions[current].word.en}.`
     }]);
@@ -218,7 +221,7 @@ export default function TimedQuizGame() {
   };
 
   const advance = () => {
-    if (current + 1 >= TOTAL) {
+    if (current + 1 >= (questions.length || TOTAL)) {
       setIsComplete(true);
       saveScore();
       if ((isTeamMode || isSoloMode) && roomId && myId && !isTestMode) {
@@ -261,6 +264,9 @@ export default function TimedQuizGame() {
         emoji: questions[current].word.emoji,
         userAnswer: option.en,
         correct: questions[current].word.en,
+        prompt: questions[current].word.ko,
+        choices: questions[current].options.map(o => o.en),
+        wordObj: questions[current].word,
         explanation: t("g.exp.means", { en: questions[current].word.en, ko: questions[current].word.ko }),
         example: `I like ${questions[current].word.en}.`
       }]);
@@ -283,64 +289,99 @@ export default function TimedQuizGame() {
 
   const restart = () => {
     setCurrent(0); setScore(0); setCorrect(0); setIncorrect(0); setCombo(0);
-    setSelected(null); setTimeLeft(TIME_LIMIT); setIsComplete(false); generate();
+    setSelected(null); setTimeLeft(TIME_LIMIT); setIsComplete(false); setWrongWords([]); generate();
+    scoreRef.current = 0; correctRef.current = 0; answersRef.current = [];
+    sessionIdRef.current = generateGameSessionId(user?.id || "anon", "timed_quiz");
+  };
+
+  // [틀린 문제만 다시 풀기] — 방금 틀린 단어·같은 보기로 바로 재도전
+  const restartWrongOnly = () => {
+    if (wrongWords.length === 0) return;
+    const qs = wrongWords.map((ww) => {
+      const w = ww.wordObj || { en: ww.correct, ko: ww.ko || "", emoji: ww.emoji || getEmoji(ww.correct) };
+      const lives = Array.isArray(ww.choices) && ww.choices.length >= 2
+        ? ww.choices
+        : [w.en, ...wrongWords.map(x => x.correct).filter(x => x !== w.en)];
+      const uniq = Array.from(new Set(lives.filter(Boolean)));
+      while (uniq.length < 2) uniq.push(`${w.en} `);
+      const opts = shuffleArray(uniq.slice(0, 4)).map((en) => (en === w.en ? w : { en, ko: "", emoji: "📚" }));
+      return { word: w, options: opts };
+    });
+    setQuestions(qs);
+    setCurrent(0); setScore(0); setCorrect(0); setIncorrect(0); setCombo(0);
+    setSelected(null); setTimeLeft(TIME_LIMIT); setIsComplete(false); setWrongWords([]);
     scoreRef.current = 0; correctRef.current = 0; answersRef.current = [];
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "timed_quiz");
   };
 
   if (noContent) return <NoContentMessage gameName="시간제한 퀴즈" levelInfo={(testLevel || tbLevel) ? t("gc2.levelEmpty", { lv: testLevel || tbLevel, game: t("game.timed_quiz.name") }) : (isTextbookMode ? t("gc2.levelEmptyTextbook", { lv: testLevel || tbLevel || "", game: t("game.timed_quiz.name") }) : undefined)} />;
 
-  if (isComplete) return <GameComplete score={score} correct={correct} total={TOTAL} wrongWords={wrongWords} onRestart={restart} />;
+  if (isComplete) return <GameComplete score={score} correct={correct} total={questions.length || TOTAL} wrongWords={wrongWords} gameType="timed-quiz" onRestart={restart} onRestartWrongOnly={restartWrongOnly} />;
   if (!questions.length) return null;
 
   const q = questions[current];
-  const timerPct = (timeLeft / TIME_LIMIT) * 100;
+  const timerPct = Math.max(0, Math.min(100, (timeLeft / TIME_LIMIT) * 100));
+  const totalNow = questions.length || TOTAL;
+  const isCorrectSel = selected && selected !== "__timeout__" && selected === q.word.en;
+  const chosenLabel = selected && selected !== "__timeout__" ? selected : null;
+  const feedbackNode = selected ? (
+    selected === "__timeout__" ? (
+      <GameFeedbackBanner type="danger" title={`시간 초과! 정답은 "${q.word.en}"`} desc={`${q.word.ko} = ${q.word.en}`} />
+    ) : isCorrectSel ? (
+      <GameFeedbackBanner type="success" title="정답이에요! 🎉" desc={`${q.word.ko} = ${q.word.en}`} />
+    ) : (
+      <GameFeedbackBanner type="danger" title={`아쉬워요! 정답은 "${q.word.en}"`} desc={`${q.word.ko} = ${q.word.en}`} />
+    )
+  ) : null;
 
   return (
-    <div>
-      <GameHeader title="시간제한 퀴즈" emoji="⏰" score={score} combo={combo} current={current + 1} total={TOTAL} correctCount={correct} incorrectCount={incorrect} />
-      <div className="max-w-lg mx-auto px-4 py-8">
-        <div className="mb-6">
-          <div className="flex items-center justify-between mb-1">
-            <span className={`text-2xl font-black ${timeLeft <= 3 ? "text-destructive animate-pulse" : "text-primary"}`}>
-              {t("gc2.seconds", { n: timeLeft })}
-            </span>
-          </div>
-          <div className="w-full h-3 bg-muted rounded-full overflow-hidden">
-            <motion.div
-              className={`h-full rounded-full ${timeLeft <= 3 ? "bg-destructive" : "bg-secondary"}`}
-              animate={{ width: `${timerPct}%` }}
-              transition={{ duration: 0.3 }}
-            />
-          </div>
-        </div>
-
-        <AnimatePresence mode="wait">
-          <motion.div key={current} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center">
-            <div className="text-6xl mb-2">{q.word.emoji}</div>
-            <p className="text-xl font-bold text-primary mb-8">{q.word.ko}</p>
-            <div className="grid grid-cols-2 gap-4">
-              {q.options.map(opt => {
-                let cls = "bg-white border-2 border-border hover:border-secondary text-primary";
-                if (selected) {
-                  if (opt.en === q.word.en) cls = "bg-green-50 border-2 border-green-500 text-green-700";
-                  else if (opt.en === selected) cls = "bg-red-50 border-2 border-red-400 text-red-600";
-                }
-                return (
-                  <button key={opt.en} onClick={() => handleSelect(opt)} disabled={!!selected}
-                    className={`${cls} rounded-2xl p-5 text-lg font-bold transition-all`}
-                  >
-                    {opt.en}
-                  </button>
-                );
-              })}
-            </div>
-            {selected === "__timeout__" && (
-              <p className="mt-4 text-destructive font-bold">{t("gc2.timeOver", { a: q.word.en })}</p>
-            )}
-          </motion.div>
-        </AnimatePresence>
+    <GameStageShell
+      title="시간제한 퀴즈" emoji="⏰" score={score} combo={combo}
+      subtitle="뜻에 맞는 영어 단어를 고르세요"
+      current={current + 1} total={totalNow}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={timeLeft} isExamMode={true}
+      feedback={feedbackNode}
+      testId="timedquiz-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초 · 빠를수록 점수가 높아요</span>}
+    >
+      <div className="gtime-track" aria-hidden="true">
+        <div className={`gtime-fill ${timeLeft <= 3 ? "is-low" : ""}`} style={{ width: `${timerPct}%` }} />
       </div>
-    </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={current} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }}>
+          <GameQuestionCard chip="단어 뜻 → 영어" chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}>
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 46, lineHeight: 1 }}>{q.word.emoji}</div>
+              <p className="gq-big" data-testid="timedquiz-prompt">{q.word.ko}</p>
+            </div>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {q.options.map((opt, idx) => {
+              let state = "idle";
+              if (selected === "__timeout__") {
+                state = opt.en === q.word.en ? "correct" : "dim";
+              } else if (selected) {
+                if (opt.en === q.word.en) state = "correct";
+                else if (opt.en === selected) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt.en}
+                  label={opt.en}
+                  index={idx}
+                  state={state}
+                  showTag={selected && opt.en === q.word.en ? "정답" : selected && opt.en === chosenLabel ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={!!selected}
+                  testId={`timedquiz-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

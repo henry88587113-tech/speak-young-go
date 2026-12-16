@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Lightbulb, CheckCircle, XCircle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { saveGameResult } from "../../lib/saveGameResult";
 import { shuffleArray } from "../../lib/gameData";
@@ -189,6 +189,7 @@ export default function PatternExpansionGame() {
         emoji: "📈",
         userAnswer: input,
         correct: currentStep.en,
+        prompt: `${currentStep.ko} → 영어 문장으로 (문장 늘리기 ${stepIdx + 1}단계)`,
         explanation: `${currentStep.ko} = ${currentStep.en}`,
       };
       wrongWordsRef.current = [...wrongWordsRef.current, newWrong];
@@ -209,6 +210,21 @@ export default function PatternExpansionGame() {
     </div>
   );
 
+  const restartWrongOnly = () => {
+    if (wrongWords.length === 0) return;
+    const retrySets = wrongWords.map((ww) => ({
+      steps: [{ ko: ww.ko || ww.prompt || "", en: ww.correct }],
+      korean_pronunciation: "",
+    }));
+    setSets(retrySets);
+    setSetIdx(0); setStepIdx(0); setInput(""); setFeedback(null);
+    setShowHint(false); setScore(0); setCorrectCount(0); setWrongCount(0);
+    setWrongWords([]); setIsComplete(false);
+    scoreRef.current = 0; correctRef.current = 0;
+    wrongWordsRef.current = []; savedRef.current = false;
+    gameStartTime.current = Date.now();
+  };
+
   if (isComplete) return (
     <GameComplete
       score={scoreRef.current}
@@ -217,128 +233,97 @@ export default function PatternExpansionGame() {
       wrongWords={wrongWords}
       gameType="pattern-expansion"
       onRestart={generate}
+      onRestartWrongOnly={restartWrongOnly}
     />
   );
 
   if (!currentSet || !currentStep) return null;
 
   const stepsInSet = currentSet.steps.length;
+  const feedbackNode = feedback === "correct" ? (
+    <GameFeedbackBanner type="success" title="정답이에요! 🎉" desc={currentStep.en} />
+  ) : feedback === "wrong" ? (
+    <GameFeedbackBanner type="danger" title={`아쉬워요! 정답은 "${currentStep.en}"`} desc={currentStep.ko} />
+  ) : null;
 
   return (
-    <div>
-      <GameHeader
-        title="문장 확장 훈련" emoji="📈" score={score}
-        current={completedSteps + 1} total={totalSteps}
-        correctCount={correctCount} incorrectCount={wrongCount}
-      />
+    <GameStageShell
+      title="문장 확장 훈련" emoji="📈" score={score}
+      subtitle="한국어 문장을 영어 문장으로 늘려 써 보세요"
+      current={completedSteps + 1} total={totalSteps}
+      correctCount={correctCount} incorrectCount={wrongCount}
+      feedback={feedbackNode}
+      testId="patternexpansion-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>한국어 뜻과 이전 단계 문장을 참고해 영어 문장을 완성하세요</span>}
+    >
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={`${setIdx}-${stepIdx}`}
+          initial={{ opacity: 0, x: 30 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -30 }}
+        >
+          {/* 단계 도트 바 */}
+          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            {currentSet.steps.map((_, i) => (
+              <div key={i} style={{
+                height: 8, flex: 1, borderRadius: 99,
+                background: i < stepIdx ? "var(--g-accent)" : i === stepIdx ? "var(--g-accent-2)" : "var(--g-border)",
+              }} />
+            ))}
+          </div>
 
-      <div className="max-w-lg mx-auto px-4 py-6">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${setIdx}-${stepIdx}`}
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-            className="bg-white rounded-3xl p-6 shadow-md border border-border"
+          <GameQuestionCard
+            chip={t("gc2.stepOf", { a: stepIdx + 1, b: stepsInSet })}
+            chips={[{ label: `Q${completedSteps + 1} / ${totalSteps}`, plain: true }]}
           >
-            {/* 단계 도트 바 */}
-            <div className="flex gap-2 mb-4">
-              {currentSet.steps.map((_, i) => (
-                <div key={i} className={`h-2 flex-1 rounded-full transition-all ${
-                  i < stepIdx ? "bg-secondary" : i === stepIdx ? "bg-primary" : "bg-muted"
-                }`} />
-              ))}
-            </div>
-
-            <div className="text-center mb-3">
-              <span className="text-xs font-bold text-muted-foreground bg-muted px-3 py-1 rounded-full">
-                {t("gc2.stepOf", { a: stepIdx + 1, b: stepsInSet })}
-              </span>
-            </div>
-
-            {/* 한국어 문장 */}
-            <div className="bg-primary/5 border border-primary/20 rounded-2xl px-5 py-4 mb-2 text-center">
-              <p className="text-xl font-black text-primary">{currentStep.ko}</p>
-            </div>
-
-            {/* 한글 발음 */}
+            <p className="gq-prompt" data-testid="patternexpansion-prompt" style={{ textAlign: "center" }}>{currentStep.ko}</p>
             {currentSet.korean_pronunciation && stepIdx === 0 && (
-              <p className="text-center text-sm text-primary/60 font-semibold mb-4">
-                🔊 {currentSet.korean_pronunciation}
-              </p>
+              <p className="gq-sub" style={{ textAlign: "center" }}>🔊 {currentSet.korean_pronunciation}</p>
             )}
-
-            {/* 이전 단계 참고 */}
             {stepIdx > 0 && (
-              <div className="mb-4 text-center">
-                <p className="text-xs text-muted-foreground mb-1">{t("gc2.prevStep")}</p>
-                <p className="text-sm font-semibold text-secondary bg-secondary/10 rounded-xl px-4 py-2">
+              <div style={{ marginTop: 14, textAlign: "center" }}>
+                <p style={{ fontSize: 12, fontWeight: 700, color: "var(--g-sub)", margin: "0 0 4px" }}>{t("gc2.prevStep")}</p>
+                <p style={{ display: "inline-block", fontSize: 16, fontWeight: 700, color: "var(--g-accent-text)", background: "var(--g-accent-soft)", borderRadius: 12, padding: "8px 14px", margin: 0 }}>
                   {currentSet.steps[stepIdx - 1].en}
                 </p>
               </div>
             )}
+          </GameQuestionCard>
 
-            {/* 입력 폼 */}
-            <form onSubmit={handleSubmit} className="mt-4">
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                placeholder={t("gc2.typeSentence")}
-                className={`text-center text-base rounded-2xl py-5 font-semibold mb-3 ${
-                  feedback === "correct" ? "border-green-500 bg-green-50 text-green-700" :
-                  feedback === "wrong"   ? "border-red-400 bg-red-50 text-red-600" : ""
-                }`}
-                disabled={!!feedback}
-              />
-              <Button type="submit" disabled={!!feedback || !input.trim()}
-                className="w-full rounded-2xl bg-primary text-white py-5 font-bold text-base">
-                {t("gc2.check")}
-              </Button>
-            </form>
+          <form onSubmit={handleSubmit}>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              placeholder={t("gc2.typeSentence")}
+              className={`ginput ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : ""}`}
+              disabled={!!feedback}
+              data-testid="patternexpansion-input"
+            />
+            <GameStageButton type="submit" variant="primary" size="lg" block disabled={!!feedback || !input.trim()} style={{ marginTop: 12 }}>
+              {t("gc2.check")}
+            </GameStageButton>
+          </form>
 
-            {/* 피드백 */}
-            <AnimatePresence>
-              {feedback === "correct" && (
-                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  className="flex items-center justify-center gap-2 mt-3 text-green-600 font-bold">
-                  <CheckCircle className="w-5 h-5" /> {t("gc2.correctNext")}
+          {!feedback && (
+            <div style={{ marginTop: 14, textAlign: "center" }}>
+              {showHint ? (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                  className="gfb is-info" style={{ textAlign: "left" }}>
+                  <span className="gfb-icon">💡</span>
+                  <div><p className="gfb-title" style={{ fontSize: 15 }}>{currentStep.en.split(" ")[0]} ...</p></div>
                 </motion.div>
+              ) : (
+                <button type="button" onClick={() => setShowHint(true)}
+                  style={{ background: "none", border: "none", color: "var(--g-sub)", fontWeight: 700, fontSize: 14, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <Lightbulb className="w-4 h-4" /> {t("gc2.showHint")}
+                </button>
               )}
-              {feedback === "wrong" && (
-                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                  className="mt-3 text-center">
-                  <div className="flex items-center justify-center gap-2 text-red-500 font-bold mb-1">
-                    <XCircle className="w-5 h-5" /> {t("gc2.wrong")}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {t("gc2.answerIs", { a: currentStep.en })}
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* 힌트 */}
-            {!feedback && (
-              <div className="mt-4 text-center">
-                {showHint ? (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                    className="bg-yellow-50 border border-yellow-200 rounded-xl px-4 py-2">
-                    <p className="text-sm text-yellow-700">
-                      💡 <span className="font-bold">{currentStep.en.split(" ")[0]}</span>...
-                    </p>
-                  </motion.div>
-                ) : (
-                  <button onClick={() => setShowHint(true)}
-                    className="text-sm text-muted-foreground hover:text-primary flex items-center gap-1 mx-auto transition-colors">
-                    <Lightbulb className="w-4 h-4" /> {t("gc2.showHint")}
-                  </button>
-                )}
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

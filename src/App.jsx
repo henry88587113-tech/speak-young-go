@@ -5,6 +5,7 @@ import { HashRouter as Router, Route, Routes, useNavigate, useLocation } from 'r
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { I18nProvider } from '@/lib/i18n';
+import { GameUiThemeProvider } from '@/lib/gameUiTheme';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import { useEffect, useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
@@ -74,6 +75,7 @@ import WebzineListeningStudy from './pages/WebzineListeningStudy';
 import WebzineListeningPlayer from './pages/WebzineListeningPlayer';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
+import WrongNotebookPage from './pages/WrongNotebookPage';
 
 const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy', '/study'];
 
@@ -148,6 +150,7 @@ const AuthenticatedApp = () => {
       <Route element={<><RoleSelectGuard user={user} /><AppLayout /></>}>
         <Route path="/" element={<Landing />} />
         <Route path="/games" element={<GameHub />} />
+        <Route path="/wrong-notebook" element={<WrongNotebookPage />} />
         <Route path="/level-test" element={<LevelTest />} />
         <Route path="/game/image-click" element={<ImageClickGame />} />
         <Route path="/game/card-flip" element={<CardFlipGame />} />
@@ -215,6 +218,7 @@ function App() {
   return (
     <I18nProvider>
       <AuthProvider>
+        <GameUiThemeProvider>
         <QueryClientProvider client={queryClientInstance}>
           <Router>
             <ScrollToTop />
@@ -225,6 +229,7 @@ function App() {
           </Router>
           <Toaster />
         </QueryClientProvider>
+        </GameUiThemeProvider>
       </AuthProvider>
     </I18nProvider>
   )

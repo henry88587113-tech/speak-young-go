@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameFeedbackBanner } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion } from "framer-motion";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -180,6 +180,7 @@ export default function CardFlipGame() {
             word: word.type === "en" ? word.content : matchedWord.content,
             ko: word.type === "ko" ? word.content : matchedWord.content,
             emoji: "🃏",
+            prompt: `카드 짝 맞추기 — "${word.type === "ko" ? word.content : matchedWord.content}"`,
             userAnswer: `${word.content} + ${matchedWord.content}`,
             correct: `${word.type === "en" ? word.content : matchedWord.content} + ${word.type === "ko" ? word.content : matchedWord.content}`,
             explanation: t("gc2.matchPair"),
@@ -260,60 +261,71 @@ export default function CardFlipGame() {
 
   if (isComplete) return <GameComplete score={score} correct={correct} total={PAIRS} wrongWords={wrongWords} gameType="card_flip" onRestart={restart} onRestartWrongOnly={restartWrongOnly} />;
 
-  return (
-    <div>
-      <GameHeader 
-        title="카드 뒤집기" 
-        emoji="🃏" 
-        score={score} 
-        combo={0} 
-        current={matched.size + 1} 
-        total={PAIRS} 
-        correctCount={correct} 
-        incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined}
-        isExamMode={isExamMode}
-      />
-      <div className="max-w-xl mx-auto px-4 py-8">
-        {feedback && (
-          <div className={`text-center font-bold text-lg rounded-xl py-2 mb-4 ${
-            feedback === "correct" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-600"
-          }`}>
-            {feedback === "correct" ? t("gc2.cardCorrect") : t("gc2.cardWrong")}
-          </div>
-        )}
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-          {cards.map((card, idx) => {
-            const isFlipped = flipped.includes(idx);
-            const isMatched = matched.has(card.pairKey);
-            const isMismatched = mismatched.includes(idx);
+  const feedbackNode = feedback ? (
+    <GameFeedbackBanner
+      type={feedback === "correct" ? "success" : "danger"}
+      title={feedback === "correct" ? t("gc2.cardCorrect") : t("gc2.cardWrong")}
+    />
+  ) : null;
 
-            return (
-              <motion.button
-                key={card.id}
-                onClick={() => handleFlip(idx)}
-                animate={isMatched ? { scale: 0.9, opacity: 0.5 } : {}}
-                className={`aspect-square rounded-2xl text-center flex items-center justify-center font-bold transition-all duration-300 ${
-                  isMatched
-                    ? "bg-green-100 border-2 border-green-400 text-green-700"
-                    : isMismatched
-                    ? "bg-red-50 border-2 border-red-500 text-red-600"
-                    : isFlipped
-                    ? "bg-white border-2 border-secondary text-primary"
-                    : "bg-primary text-white cursor-pointer hover:bg-primary/80"
-                }`}
-                disabled={isMatched}
-              >
-                {isFlipped || isMatched ? (
-                  <span className={`${card.type === "en" ? "text-base" : "text-sm"}`}>{card.content}</span>
-                ) : (
-                  <span className="text-2xl">?</span>
-                )}
-              </motion.button>
-            );
-          })}
-        </div>
+  return (
+    <GameStageShell
+      title="카드 뒤집기" emoji="🃏" score={score}
+      subtitle="영어 카드와 한국어 카드의 짝을 맞추세요"
+      current={matched.size + 1} total={PAIRS}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      feedback={feedbackNode}
+      testId="cardflip-stage"
+      narrow
+    >
+      <div className="gopt-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
+        {cards.map((card, idx) => {
+          const isFlipped = flipped.includes(idx);
+          const isMatched = matched.has(card.pairKey);
+          const isMismatched = mismatched.includes(idx);
+          return (
+            <motion.button
+              type="button"
+              key={card.id}
+              onClick={() => handleFlip(idx)}
+              animate={isMatched ? { scale: 0.94, opacity: 0.55 } : {}}
+              style={{
+                aspectRatio: "1 / 1",
+                borderRadius: 18,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                textAlign: "center", padding: 8,
+                fontFamily: "inherit",
+                fontWeight: 800,
+                fontSize: card.type === "en" ? 19 : 17,
+                cursor: isMatched ? "default" : "pointer",
+                border: "2px solid " + (
+                  isMatched ? "var(--g-success-border)"
+                    : isMismatched ? "var(--g-danger)"
+                      : isFlipped ? "var(--g-accent)"
+                        : "transparent"
+                ),
+                background: isMatched ? "var(--g-success-soft)"
+                  : isMismatched ? "var(--g-danger-soft)"
+                    : isFlipped ? "var(--g-panel)"
+                      : "var(--g-btn-bg)",
+                color: isMatched ? "var(--g-success-text)"
+                  : isMismatched ? "var(--g-danger-text)"
+                    : isFlipped ? "var(--g-text)"
+                      : "#fff",
+                boxShadow: isFlipped && !isMatched ? "0 0 0 4px var(--g-ring)" : "none",
+              }}
+              disabled={isMatched}
+            >
+              {isFlipped || isMatched ? (
+                <span>{card.content}</span>
+              ) : (
+                <span style={{ fontSize: 28 }}>?</span>
+              )}
+            </motion.button>
+          );
+        })}
       </div>
-    </div>
+    </GameStageShell>
   );
 }

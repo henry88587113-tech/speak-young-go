@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { CURRICULUM } from "../../lib/gameData";
 import GameComplete from "../../components/games/GameComplete";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -45,7 +46,7 @@ export default function VocabMatchGame() {
   const [combo, setCombo] = useState(0);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
   const [round, setRound] = useState(0);
-  const [total] = useState(10);
+  const [total, setTotal] = useState(10);
   const [finished, setFinished] = useState(false);
   const [wrongWords, setWrongWords] = useState([]);
   const [opponentLeft, setOpponentLeft] = useState(false);
@@ -89,7 +90,7 @@ export default function VocabMatchGame() {
     if (q.length === 0) { setFinished(true); return; }
     const next = q[0];
     setCurrent(next);
-    setOptions(makeOptions(next, words));
+    setOptions(next.fixedOptions || makeOptions(next, words));
     setSelected(null);
     setTimeLeft(TIME_LIMIT);
     setQueue(q.slice(1));
@@ -115,7 +116,7 @@ export default function VocabMatchGame() {
         response_time_ms: TIME_LIMIT * 1000,
         word: current?.en || "",
       });
-      setWrongWords(p => [...p, { emoji: current.emoji, correct: current.en, userAnswer: t("gc2.timeout"), explanation: `${current.ko} = ${current.en}` }]);
+      setWrongWords(p => [...p, { emoji: current.emoji, correct: current.en, userAnswer: t("gc2.timeout"), prompt: current.ko, choices: options.map(o => o.en), item: current, explanation: `${current.ko} = ${current.en}` }]);
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
@@ -138,7 +139,7 @@ export default function VocabMatchGame() {
       setCorrect(c => c + 1);
     } else {
       setCombo(0);
-      setWrongWords(p => [...p, { emoji: current.emoji, correct: current.en, userAnswer: opt.en, explanation: `${current.ko} = ${current.en}` }]);
+      setWrongWords(p => [...p, { emoji: current.emoji, correct: current.en, userAnswer: opt.en, prompt: current.ko, choices: options.map(o => o.en), item: current, explanation: `${current.ko} = ${current.en}` }]);
     }
     answersRef.current.push({
       question_index: round - 1,
@@ -167,77 +168,100 @@ export default function VocabMatchGame() {
     }
   }, [finished]);
 
+  const restartWrongOnly = () => {
+    if (wrongWords.length === 0) return;
+    const retry = wrongWords.map((ww) => {
+      const base = ww.item || { en: ww.correct, ko: ww.prompt || "", emoji: ww.emoji || "📚" };
+      let names = Array.isArray(ww.choices) && ww.choices.length >= 2 ? ww.choices : [ww.correct, ww.userAnswer];
+      names = Array.from(new Set(names.filter(Boolean)));
+      while (names.length < 2) names.push(`${ww.correct} `);
+      const fixedOptions = names.slice(0, 4).map((en) => (en === base.en ? base : { en, ko: "", emoji: "📚" }));
+      return { ...base, fixedOptions: fixedOptions.sort(() => Math.random() - 0.5) };
+    }).sort(() => Math.random() - 0.5);
+    setFinished(false);
+    setTotal(retry.length);
+    setRound(1);
+    setScore(0); scoreRef.current = 0; setCorrect(0); correctRef.current = 0; setCombo(0);
+    setWrongWords([]); setSelected(null); setTimeLeft(TIME_LIMIT);
+    setCurrent(retry[0]);
+    setOptions(retry[0].fixedOptions || makeOptions(retry[0], words));
+    setQueue(retry.slice(1));
+  };
+
   if (finished) {
     return (
       <GameComplete
         score={score} correct={correct} total={total}
         wrongWords={wrongWords} gameType="vocab-match"
         onRestart={() => window.location.reload()}
+        onRestartWrongOnly={restartWrongOnly}
       />
     );
   }
 
   if (!current) return null;
 
+  const isCorrectSel = selected === current.en;
+  const feedbackNode = selected ? (
+    <GameFeedbackBanner
+      type={isCorrectSel ? "success" : "danger"}
+      title={isCorrectSel ? "정답이에요! 🎉" : `아쉬워요! 정답은 "${current.en}"`}
+      desc={`${current.ko} = ${current.en}`}
+    />
+  ) : null;
+
   return (
-    <div className="min-h-screen bg-background">
-      {isTeamMode && opponentLeft && (
-        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          {t("gc2.opponentLeft")}
-        </div>
-      )}
-      <div className="max-w-md mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
-          {isTeamMode ? (
-            <button onClick={handleTeamLeave}
-              style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-              {t("gc2.leaveTeam")}
-            </button>
-          ) : (
-            <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">{t("gc2.leave")}</button>
-          )}
-          <span className="font-black text-primary">{round}/{total}</span>
-          <span className="font-black text-secondary">{t("gc2.score", { n: score.toLocaleString() })}</span>
-        </div>
-        <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
-          <motion.div
-            className={`h-3 rounded-full ${timeLeft <= 2 ? "bg-red-500" : "bg-green-500"}`}
-            animate={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }}
-            transition={{ duration: 0.3 }}
-          />
-        </div>
-        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 2 ? "text-red-500" : "text-muted-foreground"}`}>{t("gc2.seconds", { n: timeLeft })}</p>
-        {combo >= 2 && (
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="text-center mb-3">
-            <span className="text-xs bg-yellow-100 text-yellow-700 font-black px-3 py-1 rounded-full">{t("gc2.comboStreak", { n: combo })}</span>
-          </motion.div>
-        )}
-        <AnimatePresence mode="wait">
-          <motion.div key={current.en} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-            className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6 shadow-sm">
-            <p className="text-xs font-bold text-muted-foreground mb-2 uppercase">{t("gc2.pickByMeaning")}</p>
-            <p className="text-4xl mb-2">{current.emoji}</p>
-            <p className="text-2xl font-black text-primary">{current.ko}</p>
-          </motion.div>
-        </AnimatePresence>
-        <div className="grid grid-cols-2 gap-3">
-          {options.map((opt) => {
-            const isCorrect = opt.en === current.en;
-            const isSelected = selected === opt.en;
-            let cls = "bg-white border-2 border-border";
-            if (selected !== null) {
-              if (isCorrect) cls = "bg-green-50 border-2 border-green-400";
-              else if (isSelected) cls = "bg-red-50 border-2 border-red-400";
-            }
-            return (
-              <motion.button key={opt.en} whileTap={{ scale: 0.97 }} onClick={() => handleSelect(opt)}
-                className={`${cls} rounded-2xl p-4 text-center font-black text-primary text-base transition-all`}>
-                {opt.en}
-              </motion.button>
-            );
-          })}
-        </div>
+    <GameStageShell
+      title="단어 매치" emoji="🎯" score={score} combo={combo}
+      subtitle="뜻에 맞는 영어 단어를 고르세요"
+      current={round} total={total}
+      correctCount={correct} incorrectCount={Math.max(0, round - 1 - correct)}
+      timer={timeLeft} isExamMode={true}
+      feedback={feedbackNode}
+      testId="vocabmatch-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초</span>}
+    >
+      {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
+      <div className="gtime-track" aria-hidden="true">
+        <div className={`gtime-fill ${timeLeft <= 2 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
       </div>
-    </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={current.en} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+          <GameQuestionCard
+            chip={t("gc2.pickByMeaning")}
+            chips={[{ label: `Q${round} / ${total}`, plain: true }]}
+          >
+            <div style={{ textAlign: "center" }}>
+              <div style={{ fontSize: 52, lineHeight: 1 }}>{current.emoji}</div>
+              <p className="gq-big" data-testid="vocabmatch-prompt">{current.ko}</p>
+            </div>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {options.map((opt, idx) => {
+              const isCorrect = opt.en === current.en;
+              const isSel = selected === opt.en;
+              let state = "idle";
+              if (selected !== null) {
+                if (isCorrect) state = "correct";
+                else if (isSel) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt.en}
+                  label={opt.en}
+                  index={idx}
+                  state={state}
+                  showTag={selected !== null && isCorrect ? "정답" : selected !== null && isSel ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={selected !== null}
+                  testId={`vocabmatch-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

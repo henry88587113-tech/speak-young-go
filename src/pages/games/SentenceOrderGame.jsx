@@ -5,7 +5,7 @@ import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader
 import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, Check } from "lucide-react";
@@ -227,6 +227,8 @@ export default function SentenceOrderGame() {
         emoji: "📋",
         userAnswer: answer,
         correct: correctAnswer,
+        prompt: q.ko,
+        question_id: q.question_id || "",
         explanation: t("gc2.answerIs", { a: correctAnswer }),
         example: q.ko
       }
@@ -280,6 +282,28 @@ export default function SentenceOrderGame() {
 
   const restart = () => { startGame(); };
 
+  const restartWrongOnly = () => {
+    if (gameState.wrongWords.length === 0) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
+    const qs = gameState.wrongWords.map((w) => ({
+      question_id: w.question_id || "",
+      words: String(w.correct || "").split(" ").filter(Boolean),
+      ko: w.prompt || w.ko || w.example || "",
+    })).filter((q) => q.words.length > 0);
+    if (qs.length === 0) return;
+    setGameState({
+      questions: qs,
+      current: 0,
+      ...initQuestion(qs, 0),
+      score: 0,
+      correct: 0,
+      incorrect: 0,
+      isComplete: false,
+      wrongWords: [],
+    });
+  };
+
   // 완료 화면
   if (noContent) return <NoContentMessage gameName="문장 순서 맞추기" />;
 
@@ -292,6 +316,7 @@ export default function SentenceOrderGame() {
         wrongWords={gameState.wrongWords}
         gameType="sentence_order"
         onRestart={restart}
+        onRestartWrongOnly={restartWrongOnly}
       />
     );
   }
@@ -308,108 +333,94 @@ export default function SentenceOrderGame() {
   const q = gameState.questions[gameState.current];
   if (!q) return null;
 
+  const totalNow = gameState.questions.length;
+  const isCorrectFb = gameState.feedback === "correct";
+  const isWrongFb = gameState.feedback === "wrong";
+  const feedbackNode = isCorrectFb ? (
+    <GameFeedbackBanner type="success" title={t("gc2.correctPraise")} />
+  ) : isWrongFb ? (
+    <GameFeedbackBanner type="danger" title={t("gc2.answerIs", { a: q.words.join(" ") })} desc={q.ko} />
+  ) : null;
+
   return (
-    <div>
-      <GameHeader
-        title="문장 나열"
-        emoji="📋"
-        score={gameState.score}
-        combo={0}
-        current={gameState.current + 1}
-        total={gameState.questions.length}
-        correctCount={gameState.correct}
-        incorrectCount={gameState.incorrect}
-        timer={isExamMode ? gameState.timer : undefined}
-        isExamMode={isExamMode}
-      />
+    <GameStageShell
+      title="문장 나열" emoji="📋" score={gameState.score}
+      subtitle="단어를 순서대로 눌러 한국어 문장에 맞는 영어 문장을 만드세요"
+      current={gameState.current + 1} total={totalNow}
+      correctCount={gameState.correct} incorrectCount={gameState.incorrect}
+      timer={isExamMode ? gameState.timer : undefined} isExamMode={isExamMode}
+      feedback={feedbackNode}
+      testId="sentenceorder-stage"
+    >
+      <div key={`q-${gameState.current}`}>
+        <GameQuestionCard
+          chip={t("gc2.makeSentence")}
+          chips={[{ label: `Q${gameState.current + 1} / ${totalNow}`, plain: true }]}
+        >
+          <p className="gq-prompt" data-testid="sentenceorder-prompt" style={{ textAlign: "center" }}>{q.ko}</p>
+        </GameQuestionCard>
 
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <div key={`q-${gameState.current}`} className="text-center">
-
-          {/* 한국어 문장 */}
-          <div className="bg-white rounded-2xl p-6 border border-gray-200 mb-6 shadow-sm">
-            <p className="text-sm text-gray-400 mb-1">{t("gc2.makeSentence")}</p>
-            <p className="text-lg font-bold text-blue-900">{q.ko}</p>
-          </div>
-
-          {/* 배열 영역 */}
-          <div className={`min-h-[60px] flex flex-wrap items-center justify-center gap-2 rounded-2xl border-2 p-4 mb-4 transition-all ${
-            gameState.feedback === "correct" ? "border-green-500 bg-green-50" :
-            gameState.feedback === "wrong" ? "border-red-400 bg-red-50" :
-            "border-gray-200 bg-gray-50"
-          }`}>
-            {gameState.placed.map(item => (
-              <button
-                key={item.id}
-                onClick={() => removeWord(item)}
-                className={`px-4 py-2 rounded-xl font-semibold text-sm transition-colors ${
-                  gameState.feedback === "correct" ? "bg-green-500 text-white" :
-                  gameState.feedback === "wrong" ? "bg-red-400 text-white" :
-                  "bg-blue-900 text-white hover:bg-blue-800"
-                }`}
-              >
-                {item.word}
-              </button>
-            ))}
-            {gameState.placed.length === 0 && (
-              <span className="text-gray-400 text-sm">{t("gc2.arrangeWords")}</span>
-            )}
-          </div>
-
-          {/* 피드백 */}
-          {gameState.feedback === "correct" && (
-            <div className="text-green-600 font-bold text-lg mb-4">
-              {t("gc2.correctPraise")}
-            </div>
+        {/* 배열 영역 */}
+        <div style={{
+          minHeight: 76,
+          display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 8,
+          borderRadius: 18,
+          border: "2px solid " + (isCorrectFb ? "var(--g-success)" : isWrongFb ? "var(--g-danger)" : "var(--g-border)"),
+          background: isCorrectFb ? "var(--g-success-soft)" : isWrongFb ? "var(--g-danger-soft)" : "var(--g-panel-2)",
+          padding: 14, marginBottom: 16, transition: "all .15s ease",
+        }} data-testid="sentenceorder-placed">
+          {gameState.placed.map(item => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => removeWord(item)}
+              className={`gchip ${isCorrectFb ? "is-correct" : isWrongFb ? "is-wrong" : "is-used"}`}
+            >
+              {item.word}
+            </button>
+          ))}
+          {gameState.placed.length === 0 && (
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--g-sub)" }}>{t("gc2.arrangeWords")}</span>
           )}
-          {gameState.feedback === "wrong" && (
-            <div className="text-red-500 font-bold text-sm mb-4">
-              ❌ {t("gc2.answerIs", { a: q.words.join(" ") })}
-            </div>
-          )}
+        </div>
 
-          {/* 단어 블록 */}
-          <div className="flex flex-wrap justify-center gap-2 mb-8">
-            {gameState.available.map(item => (
-              <button
-                key={item.id}
-                onClick={() => addWord(item)}
-                disabled={!!gameState.feedback || gameState.processing}
-                className={`px-5 py-3 rounded-xl border-2 font-semibold transition-colors ${
-                  gameState.feedback || gameState.processing
-                    ? "bg-gray-100 border-gray-200 text-gray-300 cursor-not-allowed"
-                    : "bg-white border-gray-200 hover:border-blue-400 text-blue-900 cursor-pointer"
-                }`}
-              >
-                {item.word}
-              </button>
-            ))}
-          </div>
-
-          {/* 버튼 */}
-          <div className="flex gap-3 justify-center">
-            <Button
-              variant="outline"
-              onClick={resetCurrent}
+        {/* 단어 블록 */}
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, marginBottom: 20 }}>
+          {gameState.available.map(item => (
+            <button
+              type="button"
+              key={item.id}
+              onClick={() => addWord(item)}
               disabled={!!gameState.feedback || gameState.processing}
-              className="rounded-xl"
+              className="gchip"
             >
-              <RotateCcw className="w-4 h-4 mr-1" /> {t("gc2.reset")}
-            </Button>
-            <Button
-              onClick={checkAnswer}
-              disabled={
-                gameState.placed.length !== q.words.length ||
-                !!gameState.feedback ||
-                gameState.processing
-              }
-              className="rounded-xl bg-green-500 hover:bg-green-600 text-white"
-            >
-              <Check className="w-4 h-4 mr-1" /> {t("gc2.check")}
-            </Button>
-          </div>
+              {item.word}
+            </button>
+          ))}
+        </div>
+
+        {/* 버튼 */}
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <GameStageButton
+            onClick={resetCurrent}
+            disabled={!!gameState.feedback || gameState.processing}
+          >
+            <RotateCcw className="w-4 h-4" /> {t("gc2.reset")}
+          </GameStageButton>
+          <GameStageButton
+            variant="primary"
+            onClick={checkAnswer}
+            disabled={
+              gameState.placed.length !== q.words.length ||
+              !!gameState.feedback ||
+              gameState.processing
+            }
+            data-testid="sentenceorder-check"
+          >
+            <Check className="w-4 h-4" /> {t("gc2.check")}
+          </GameStageButton>
         </div>
       </div>
-    </div>
+    </GameStageShell>
   );
 }

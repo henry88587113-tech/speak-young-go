@@ -5,7 +5,7 @@ import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader
 import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -111,7 +111,8 @@ export default function FillBlankGame() {
     } else {
       // 초급에게 고급 문법(현재완료·가정법)이 섞이지 않게 난이도까지 확인해 고른다
       const available = filterLocalContent(FILL_BLANKS, level);
-      setQuestions(shuffleArray(available).slice(0, TOTAL));
+      // 보기 순서도 섞는다 (기본 데이터는 정답이 항상 첫 번째 보기라서)
+      setQuestions(shuffleArray(available).slice(0, TOTAL).map(q => ({ ...q, options: shuffleArray(q.options || []) })));
     }
   }, [user?.level, category, grade]);
 
@@ -142,6 +143,17 @@ export default function FillBlankGame() {
       response_time_ms: EXAM_TIME_LIMIT * 1000,
       word: questions[current]?.answer || "",
     });
+    if (questions[current]) {
+      setWrongWords(prev => [...prev, {
+        word: questions[current].answer,
+        ko: questions[current].sentence,
+        emoji: "📝", userAnswer: t("gc2.timeout") || "시간 초과", correct: questions[current].answer,
+        prompt: questions[current].sentence,
+        choices: questions[current].options,
+        explanation: questions[current].sentence,
+        example: `Correct: ${questions[current].sentence.replace(/_{2,}/g, questions[current].answer)}`,
+      }]);
+    }
     setTimeout(() => {
       if (current + 1 >= questions.length) { setIsComplete(true); saveScore(); saveFirebaseResult(); }
       else { setCurrent(c => c + 1); setSelected(null); }
@@ -173,6 +185,8 @@ export default function FillBlankGame() {
         word: questions[current].answer,
         ko: questions[current].sentence.replace(/_{2,}/g, '___'),
         emoji: "📝", userAnswer: option, correct: questions[current].answer,
+        prompt: questions[current].sentence,
+        choices: questions[current].options,
         explanation: questions[current].sentence,
         example: `Correct: ${questions[current].sentence.replace(/_{2,}/g, questions[current].answer)}`
       }]);
@@ -217,11 +231,14 @@ export default function FillBlankGame() {
     if (wrongWords.length === 0) return;
     setCurrent(0); setScore(0); scoreRef.current = 0; setCorrect(0); setIncorrect(0); setCombo(0);
     setSelected(null); setIsComplete(false); setTimer(EXAM_TIME_LIMIT); setResponseTimes([]);
-    const wrongQuestions = wrongWords.map(ww => ({
-      sentence: ww.explanation, answer: ww.correct,
-      options: [ww.correct, ww.userAnswer, ...shuffleArray(['wrong1', 'wrong2']).slice(0, 2)],
-      level: 1
-    }));
+    const wrongQuestions = wrongWords.map(ww => {
+      let opts = Array.isArray(ww.choices) && ww.choices.length >= 2
+        ? ww.choices
+        : [ww.correct, ww.userAnswer, 'wrong1', 'wrong2'];
+      opts = Array.from(new Set(opts.filter(Boolean)));
+      while (opts.length < 4) opts.push(`보기 ${opts.length + 1}`);
+      return { sentence: ww.prompt || ww.explanation, answer: ww.correct, options: shuffleArray(opts.slice(0, 4)), level: 1 };
+    });
     setQuestions(wrongQuestions); setWrongWords([]);
   };
 
@@ -231,51 +248,68 @@ export default function FillBlankGame() {
   if (!questions.length) return null;
 
   const q = questions[current];
+  const isCorrectSel = selected === q.answer;
+  const feedbackNode = selected ? (
+    <GameFeedbackBanner
+      type={isCorrectSel ? "success" : "danger"}
+      title={isCorrectSel ? "정답이에요! 🎉" : `아쉬워요! 정답은 "${q.answer}"`}
+      desc={isCorrectSel ? `+${100 + (combo >= 2 ? 50 : 0)}점` : (q.sentence || "").replace(/_{2,}/g, q.answer)}
+    />
+  ) : null;
+
   return (
-    <div>
+    <GameStageShell
+      title="빈칸 채우기" emoji="📝" score={score} combo={combo}
+      subtitle="빈칸에 알맞은 표현을 고르세요"
+      current={current + 1} total={questions.length}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      teamMode={isTeamMode}
+      feedback={feedbackNode}
+      testId="fillblank-stage"
+      footer={isTeamMode ? (
+        <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
+      ) : (
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>
+          {isExamMode ? "제한 시간 안에 정답을 고르세요" : "2×2 보기 중 정답 하나를 고르세요"}
+        </span>
+      )}
+    >
       {isTeamMode && opponentLeft && (
-        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          {t("gc2.opponentLeft")}
-        </div>
+        <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />
       )}
-      <GameHeader
-        title="빈칸 채우기" emoji="📝" score={score} combo={combo}
-        current={current + 1} total={questions.length}
-        correctCount={correct} incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
-      />
-      {isTeamMode && (
-        <div style={{ maxWidth: "512px", margin: "0 auto", padding: "8px 16px 0" }}>
-          <button onClick={handleTeamLeave}
-            style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-            {t("gc2.leaveTeam")}
-          </button>
-        </div>
-      )}
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <AnimatePresence mode="wait">
-          <motion.div key={current} initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} className="text-center">
-            <div className="bg-white rounded-2xl p-8 border border-border mb-8 shadow-sm">
-              <p className="text-2xl font-bold text-primary">{q.sentence}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              {q.options.map(opt => {
-                let cls = "bg-white border-2 border-border hover:border-secondary text-primary";
-                if (selected) {
-                  if (opt === q.answer) cls = "bg-green-50 border-2 border-green-500 text-green-700";
-                  else if (opt === selected) cls = "bg-red-50 border-2 border-red-400 text-red-600";
-                }
-                return (
-                  <button key={opt} onClick={() => handleSelect(opt)} disabled={!!selected}
-                    className={`${cls} rounded-2xl p-5 text-lg font-bold transition-all`}>
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={current} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }}>
+          <GameQuestionCard
+            chip="빈칸 채우기"
+            chips={[{ label: `Q${current + 1} / ${questions.length}`, plain: true }]}
+          >
+            <p className="gq-prompt" data-testid="fillblank-prompt">{q.sentence}</p>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {q.options.map((opt, idx) => {
+              let state = "idle";
+              if (selected) {
+                if (opt === q.answer) state = "correct";
+                else if (opt === selected) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt}
+                  label={opt}
+                  index={idx}
+                  state={state}
+                  showTag={selected && opt === q.answer ? "정답" : selected && opt === selected ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={!!selected}
+                  testId={`fillblank-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

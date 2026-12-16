@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -122,7 +123,7 @@ export default function ContextVocabGame() {
   const answersRef = useRef([]);
   const [correctCount, setCorrectCount] = useState(0);
   const [round, setRound] = useState(0);
-  const [total] = useState(10);
+  const [total, setTotal] = useState(10);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
   const [finished, setFinished] = useState(false);
   const [wrongWords, setWrongWords] = useState([]);
@@ -190,7 +191,7 @@ export default function ContextVocabGame() {
         response_time_ms: TIME_LIMIT * 1000,
         word: current?.answer || "",
       });
-      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: t("gc2.timeout"), explanation: current.ko }]);
+      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: t("gc2.timeout"), prompt: current.sentence, choices: current.options, item: current, explanation: current.ko }]);
       setTimeout(() => { setRound(r => r + 1); loadNext(queue); }, 1000);
       return;
     }
@@ -208,7 +209,7 @@ export default function ContextVocabGame() {
       setScore(newScore);
       setCorrectCount(c => c + 1);
     } else {
-      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: opt, explanation: current.ko }]);
+      setWrongWords(p => [...p, { emoji: "📖", correct: current.answer, userAnswer: opt, prompt: current.sentence, choices: current.options, item: current, explanation: current.ko }]);
     }
     answersRef.current.push({
       question_index: round - 1,
@@ -237,80 +238,113 @@ export default function ContextVocabGame() {
     }
   }, [finished]);
 
+  const restartWrongOnly = () => {
+    if (wrongWords.length === 0) return;
+    const retry = wrongWords.map((ww) => {
+      const base = ww.item || { sentence: ww.prompt || "___", answer: ww.correct, options: [], ko: ww.explanation || "" };
+      let opts = Array.isArray(ww.choices) && ww.choices.length >= 2 ? ww.choices : [ww.correct, ww.userAnswer];
+      opts = Array.from(new Set(opts.filter(Boolean)));
+      while (opts.length < 2) opts.push(`${ww.correct} `);
+      return { ...base, fixedOptions: opts.slice(0, 4).sort(() => Math.random() - 0.5) };
+    }).sort(() => Math.random() - 0.5);
+    setFinished(false);
+    setTotal(retry.length);
+    setRound(1);
+    setScore(0); scoreRef.current = 0; setCorrectCount(0); correctRef.current = 0;
+    setWrongWords([]); setSelected(null); setTimeLeft(TIME_LIMIT);
+    setCurrent(retry[0]);
+    setQueue(retry.slice(1));
+  };
+
   if (finished) {
     return (
       <GameComplete
         score={score} correct={correctCount} total={total}
         wrongWords={wrongWords} gameType="context-vocab"
         onRestart={() => window.location.reload()}
+        onRestartWrongOnly={restartWrongOnly}
       />
     );
   }
 
   if (!current) return null;
 
-  const parts = current.sentence.split("___");
+  const parts = String(current.sentence || "___").split("___");
+  const curOptions = current.fixedOptions || current.options;
+  const isCorrectSel = selected === current.answer;
+  const blankText = selected && selected !== "__timeout__" ? selected : "___";
+  const feedbackNode = selected ? (
+    selected === "__timeout__" ? (
+      <GameFeedbackBanner type="danger" title={`시간 초과! 정답은 "${current.answer}"`} desc={current.ko} />
+    ) : isCorrectSel ? (
+      <GameFeedbackBanner type="success" title="정답이에요! 🎉" desc={`${current.sentence.replace(/_{2,}/g, current.answer)} · ${current.ko}`} />
+    ) : (
+      <GameFeedbackBanner type="danger" title={`아쉬워요! 정답은 "${current.answer}"`} desc={current.ko} />
+    )
+  ) : null;
 
   return (
-    <div className="min-h-screen bg-background">
-      {isTeamMode && opponentLeft && (
-        <div style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "12px", padding: "12px 16px", margin: "12px", textAlign: "center", color: "#EF4444", fontWeight: 700 }}>
-          {t("gc2.opponentLeft")}
-        </div>
-      )}
-      <div className="max-w-md mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-6">
-          {isTeamMode ? (
-            <button onClick={handleTeamLeave}
-              style={{ background: "rgba(239,68,68,0.1)", color: "#EF4444", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", padding: "7px 16px", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}>
-              {t("gc2.leaveTeam")}
-            </button>
-          ) : (
-            <button onClick={() => window.history.back()} className="text-muted-foreground hover:text-primary text-sm font-bold">{t("gc2.leave")}</button>
-          )}
-          <span className="font-black text-primary">{round}/{total}</span>
-          <span className="font-black text-secondary">{t("gc2.score", { n: score.toLocaleString() })}</span>
-        </div>
-        <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
-          <motion.div
-            className={`h-3 rounded-full ${timeLeft <= 4 ? "bg-red-500" : "bg-blue-500"}`}
-            animate={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }}
-            transition={{ duration: 0.3 }}
-          />
-        </div>
-        <p className={`text-center text-sm font-black mb-6 ${timeLeft <= 4 ? "text-red-500" : "text-muted-foreground"}`}>{t("gc2.seconds", { n: timeLeft })}</p>
-        <AnimatePresence mode="wait">
-          <motion.div key={current.sentence} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-            className="bg-white rounded-3xl border-2 border-border p-8 text-center mb-6">
-            <p className="text-xs font-bold text-muted-foreground mb-4 uppercase">{t("gc2.pickBlank")}</p>
-            <p className="text-xl font-black text-primary leading-relaxed">
+    <GameStageShell
+      title="문맥 어휘" emoji="📖" score={score}
+      subtitle="문장의 빈칸에 알맞은 단어를 고르세요"
+      current={round} total={total}
+      correctCount={correctCount} incorrectCount={Math.max(0, round - 1 - correctCount)}
+      timer={timeLeft} isExamMode={true}
+      feedback={feedbackNode}
+      testId="contextvocab-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초</span>}
+    >
+      {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
+      <div className="gtime-track" aria-hidden="true">
+        <div className={`gtime-fill ${timeLeft <= 4 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
+      </div>
+      <AnimatePresence mode="wait">
+        <motion.div key={current.sentence} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
+          <GameQuestionCard
+            chip={t("gc2.pickBlank")}
+            chips={[{ label: `Q${round} / ${total}`, plain: true }]}
+          >
+            <p className="gq-prompt" data-testid="contextvocab-prompt">
               {parts[0]}
-              <span className={`inline-block min-w-16 border-b-4 mx-1 px-2 ${selected && selected === current.answer ? "border-green-500 text-green-600" : selected ? "border-red-300" : "border-primary"}`}>
-                {selected && selected !== "__timeout__" ? selected : "___"}
+              <span
+                className="gq-blank"
+                style={selected ? {
+                  borderColor: isCorrectSel ? "var(--g-success)" : "var(--g-danger)",
+                  color: isCorrectSel ? "var(--g-success-text)" : "var(--g-danger-text)",
+                } : undefined}
+              >
+                {blankText}
               </span>
               {parts[1]}
             </p>
-            <p className="text-sm text-muted-foreground mt-3">{current.ko}</p>
-          </motion.div>
-        </AnimatePresence>
-        <div className="grid grid-cols-2 gap-3">
-          {current.options.map((opt) => {
-            const isCorrect = opt === current.answer;
-            const isSelected = selected === opt;
-            let cls = "bg-white border-2 border-border";
-            if (selected !== null) {
-              if (isCorrect) cls = "bg-green-50 border-2 border-green-400";
-              else if (isSelected) cls = "bg-red-50 border-2 border-red-400";
-            }
-            return (
-              <motion.button key={opt} whileTap={{ scale: 0.97 }} onClick={() => handleSelect(opt)}
-                className={`${cls} rounded-2xl p-4 text-center font-black text-primary text-sm transition-all`}>
-                {opt}
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
+            <p className="gq-sub">{current.ko}</p>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {curOptions.map((opt, idx) => {
+              const isCorrect = opt === current.answer;
+              const isSel = selected === opt;
+              let state = "idle";
+              if (selected !== null) {
+                if (isCorrect) state = "correct";
+                else if (selected !== "__timeout__" && isSel) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt}
+                  label={opt}
+                  index={idx}
+                  state={state}
+                  showTag={selected !== null && isCorrect ? "정답" : selected !== null && selected !== "__timeout__" && isSel ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={selected !== null}
+                  testId={`contextvocab-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

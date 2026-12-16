@@ -9,6 +9,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ref, onValue, off, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
+import { recordWrongAnswers, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
+import GameStageButton from "@/components/games/GameStageShell";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
   const { t } = useI18n();
@@ -75,6 +78,16 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
     }
     if (accuracy >= 70) confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
   }, [accuracy, isTeamMode, isSoloMode, isWin, myRank]);
+
+  // 게임에서 틀린 문항을 누적 오답노트에 자동 기록 (게임 타입별로 한 번만)
+  const recordedRef = useRef(false);
+  useEffect(() => {
+    if (recordedRef.current) return;
+    if (!wrongWords || wrongWords.length === 0) return;
+    if (isTeamMode || isSoloMode) return;
+    recordedRef.current = true;
+    try { recordWrongAnswers(gameType || 'game', wrongWords); } catch (e) { /* noop */ }
+  }, [wrongWords, gameType, isTeamMode, isSoloMode]);
 
   const handleRematch = async () => {
     if (!roomId) { navigate("/team-battle"); return; }
@@ -361,80 +374,79 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
   }
 
   // =============================================
-  // 일반 / 학교교재 게임 결과 화면
+  // 일반 / 학교교재 게임 결과 화면 — 테마형 게임 종료 + 오답노트 요약
   // =============================================
+  const normalizedWrong = (wrongWords || []).map((w) => normalizeWrongItem(w, gameType)).filter(Boolean);
+  const wrongCount = normalizedWrong.length;
   return (
-    <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="max-w-2xl mx-auto px-4 py-10">
-      <div ref={cardRef} className="bg-white rounded-3xl p-8 shadow-lg border border-border">
-        <motion.img
-          src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/Character%20Mainsu2.png"
-          alt={t("hero.charAlt")} className="block mx-auto w-40 h-auto md:w-52 drop-shadow-lg mb-2"
-          animate={{ y: [0, -12, 0] }} transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }} />
-        <h2 className="text-2xl font-black text-primary mb-2">🏆 {t("gc.complete")}</h2>
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-6">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="summary" className="text-base font-bold">📊 {t("gc.tabSummary")}</TabsTrigger>
-            <TabsTrigger value="wrong" className="text-base font-bold">📝 {t("gc.tabWrong")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="summary" className="mt-0">
-            <div className="text-6xl font-black text-secondary my-6">{score}<span className="text-lg text-muted-foreground">{t("gh.points")}</span></div>
-            <div className={`inline-block px-6 py-2 rounded-full ${gradeColors[grade]} text-white font-black text-xl mb-6`}>{t("gc.grade", { g: grade })}</div>
-            <div className="grid grid-cols-3 gap-3 mb-8">
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-green-600">{correct}</div><div className="text-xs text-muted-foreground">✅ {t("gc.correct")}</div></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-red-600">{total - correct}</div><div className="text-xs text-muted-foreground">❌ {t("gc.wrong")}</div></CardContent></Card>
-              <Card><CardContent className="p-4 text-center"><div className="text-2xl font-black text-primary">{accuracy}%</div><div className="text-xs text-muted-foreground">🎯 {t("gc.accuracy")}</div></CardContent></Card>
+    <div className="gcomp-wrap" data-testid="game-complete">
+      <div className="gcomp-frame">
+        {/* 상단 히어로(테마 헤더) */}
+        <div className="gcomp-hero">
+          <div className="gcomp-hero-row">
+            <div>
+              <h2>🏆 {t("gc.complete")}</h2>
+              <p>{gameType === "mock-exam" ? "모의고사 결과와 오답노트를 확인하세요" : "결과를 확인하고 틀린 문제만 다시 풀어 보세요"}</p>
             </div>
-            <div className="flex flex-col gap-3">
-              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />{t("gc.restart")}</Button>
-              {hasWrongWords && onRestartWrongOnly && (
-                <Button onClick={onRestartWrongOnly} variant="outline" className="w-full rounded-xl border-red-300 text-red-600 hover:bg-red-50"><BookOpen className="w-4 h-4 mr-2" />{t("gc.restartWrong", { n: wrongWords.length })}</Button>
-              )}
-              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />{t("gc.otherGame")}</Link></Button>
-              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">{t("gc.home")}</Link></Button>
-            </div>
-          </TabsContent>
-          <TabsContent value="wrong" className="mt-0">
-            {hasWrongWords ? (
-              <div className="space-y-4 max-h-96 overflow-y-auto pr-2">
-                {wrongWords.map((item, idx) => (
-                  <Card key={idx} className="border-red-200 bg-red-50">
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="text-3xl">{item.emoji}</div>
-                        <Button size="icon" variant="outline" className="rounded-full w-10 h-10" onClick={() => speakWord(item.correct)}><Volume2 className="w-5 h-5 text-primary" /></Button>
-                      </div>
-                      <div className="space-y-2">
-                        <div><div className="text-sm text-muted-foreground">❌ {t("gc.myAnswer")}</div><div className="text-lg font-bold text-red-600 line-through">{item.userAnswer}</div></div>
-                        <div><div className="text-sm text-muted-foreground">✅ {t("gc.answer")}</div><div className="text-lg font-bold text-green-600">{item.correct}</div></div>
-                        {completedSentenceOf(item) && (
-                          <div className="mt-1 rounded-xl border border-green-200 bg-white p-3" data-testid="wrong-completed-sentence">
-                            <div className="mb-1 text-xs font-bold text-green-700">📝 {t("gc.completedSentence")}</div>
-                            <div className="text-[15px] font-semibold leading-relaxed text-primary">
-                              {highlightAnswer(completedSentenceOf(item), item.correct)}
-                            </div>
-                          </div>
-                        )}
-                        {item.explanation && (<div className="flex items-start gap-2 mt-3 p-3 bg-white rounded-xl"><Lightbulb className="w-5 h-5 text-yellow-500 mt-0.5" /><div className="text-sm text-muted-foreground">{item.explanation}</div></div>)}
-                        {item.example && (<div className="mt-2 p-3 bg-white rounded-xl border border-border"><div className="text-xs text-muted-foreground mb-1">📖 {t("gc.example")}</div><div className="text-sm text-primary italic">{item.example}</div></div>)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <span className={`inline-block px-5 py-2 rounded-full ${gradeColors[grade] || "bg-blue-500"} text-white font-black text-xl`}>
+                {t("gc.grade", { g: grade })}
+              </span>
+              <div className="gcomp-score" data-testid="game-complete-score">
+                {score}<small>{t("gh.points")}</small>
               </div>
-            ) : (
-              <div className="text-center py-12"><div className="text-6xl mb-4">🎉</div><p className="text-lg font-bold text-primary">{t("gc.perfect")}</p><p className="text-muted-foreground">{t("gc.perfectSub")}</p></div>
-            )}
-            {hasWrongWords && onRestartWrongOnly && (
-              <div className="mt-4"><Button onClick={onRestartWrongOnly} className="w-full rounded-xl bg-red-500 hover:bg-red-600 text-white"><BookOpen className="w-4 h-4 mr-2" />{t("gc.retryWrongN", { n: wrongWords.length })}</Button></div>
-            )}
-            <div className="flex flex-col gap-3 mt-4">
-              <Button onClick={onRestart} className="w-full rounded-xl bg-primary hover:bg-primary/90 text-white"><RotateCcw className="w-4 h-4 mr-2" />{t("gc.restart")}</Button>
-              <Button asChild variant="outline" className="w-full rounded-xl"><Link to="/games"><ArrowRight className="w-4 h-4 mr-2" />{t("gc.otherGame")}</Link></Button>
-              <Button asChild variant="ghost" className="w-full rounded-xl"><Link to="/">{t("gc.home")}</Link></Button>
             </div>
-          </TabsContent>
-        </Tabs>
+          </div>
+
+          <div className="gcomp-tiles">
+            <div className="gcomp-tile"><div className="v ok" data-testid="complete-correct">{correct}</div><div className="k">✅ {t("gc.correct")}</div></div>
+            <div className="gcomp-tile"><div className="v bad" data-testid="complete-wrong">{Math.max(0, total - correct)}</div><div className="k">❌ {t("gc.wrong")}</div></div>
+            <div className="gcomp-tile"><div className="v acc" data-testid="complete-accuracy">{accuracy}%</div><div className="k">🎯 {t("gc.accuracy")}</div></div>
+            <div className="gcomp-tile"><div className="v">{total}</div><div className="k">📚 전체 문항</div></div>
+          </div>
+        </div>
+
+        {/* 오답노트 요약 */}
+        <div className="gcomp-card">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
+            <h3>📝 {t("gc.tabWrong")} · 오답노트</h3>
+            <span style={{ fontSize: 13, fontWeight: 800, color: "var(--g-sub)" }} data-testid="wrong-summary-count">
+              {wrongCount > 0 ? `${wrongCount}문제 틀렸어요 · 틀린 문제만 다시 풀 수 있어요` : "틀린 문제 0개"}
+            </span>
+          </div>
+          <p className="hint">내가 고른 답은 빨간 취소선, 정답은 초록색으로 표시돼요. 틀린 문항은 누적 오답노트에 자동 저장됩니다.</p>
+
+          <WrongAnswerNotebook items={wrongWords} emptyText={t("gc.perfect")} showGameType={false} />
+
+          <div className="gcomp-tools">
+            {wrongCount > 0 && onRestartWrongOnly && (
+              <GameStageButton
+                variant="primary"
+                size="lg"
+                onClick={onRestartWrongOnly}
+                data-testid="restart-wrong-only"
+              >
+                <BookOpen className="w-5 h-5" /> {t("gc.restartWrong", { n: wrongCount })}
+              </GameStageButton>
+            )}
+            <GameStageButton onClick={onRestart} data-testid="restart-all">
+              <RotateCcw className="w-4 h-4" /> {t("gc.restart")}
+            </GameStageButton>
+            <a href="#/wrong-notebook" className="gbtn" style={{ textDecoration: "none" }} data-testid="go-wrong-notebook">
+              <BookOpen className="w-4 h-4" /> 누적 오답노트 복습
+            </a>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+            <Link to="/games" className="gbtn" style={{ flex: "1 1 180px", textDecoration: "none" }}>
+              <ArrowRight className="w-4 h-4" /> {t("gc.otherGame")}
+            </Link>
+            <Link to="/" className="gbtn" style={{ flex: "1 1 140px", textDecoration: "none" }}>
+              🏠 {t("gc.home")}
+            </Link>
+          </div>
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

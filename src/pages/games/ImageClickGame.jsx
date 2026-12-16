@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -271,6 +271,8 @@ export default function ImageClickGame() {
         emoji:       q.word.emoji,
         userAnswer:  option.en,
         correct:     q.word.en,
+        prompt:      `그림에 알맞은 영어 단어는? (${q.word.ko})`,
+        choices:     q.options.map(o => o.en),
         explanation: t("g.exp.means", { en: q.word.en, ko: q.word.ko }),
         example:     `I like ${q.word.en}.`,
       };
@@ -318,39 +320,58 @@ export default function ImageClickGame() {
   if (!questions.length) return null;
 
   const q = questions[current];
+  const isCorrectSel = selected === q.word.en;
+  const totalNow = TOTAL_QUESTIONS;
+  const feedbackNode = selected ? (
+    <GameFeedbackBanner
+      type={isCorrectSel ? "success" : "danger"}
+      title={isCorrectSel ? "정답이에요! 🎉" : `아쉬워요! 정답은 "${q.word.en}"`}
+      desc={`${q.word.ko} = ${q.word.en}`}
+    />
+  ) : null;
+
   return (
-    <div>
-      <GameHeader
-        title="이미지 클릭" emoji="🖼️" score={score} combo={combo}
-        current={current + 1} total={TOTAL_QUESTIONS}
-        correctCount={correct} incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
-      />
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <AnimatePresence mode="wait">
-          <motion.div key={current}
-            initial={{ opacity:0, x:50 }} animate={{ opacity:1, x:0 }} exit={{ opacity:0, x:-50 }}
-            className="text-center">
-            <WordImage word={q.word.en} ko={q.word.ko} pronunciation={q.word.korean_pronunciation} imageUrl={q.word.image_url} fromDB={q.word.fromDB} />
-            <div className="grid grid-cols-2 gap-4">
-              {q.options.map((opt) => {
-                let btnClass = "bg-white border-2 border-border hover:border-primary hover:bg-primary/5 text-primary";
-                if (selected) {
-                  if (opt.en === q.word.en) btnClass = "bg-green-50 border-2 border-green-500 text-green-700";
-                  else if (opt.en === selected) btnClass = "bg-red-50 border-2 border-red-400 text-red-600";
-                  else btnClass = "bg-white border-2 border-border text-muted-foreground opacity-50";
-                }
-                return (
-                  <button key={opt.en} onClick={() => handleSelect(opt)} disabled={!!selected}
-                    className={`${btnClass} rounded-2xl p-6 text-xl font-bold transition-all duration-200`}>
-                    {opt.en}
-                  </button>
-                );
-              })}
+    <GameStageShell
+      title="이미지 클릭" emoji="🖼️" score={score} combo={combo}
+      subtitle="그림을 보고 알맞은 영어 단어를 고르세요"
+      current={current + 1} total={totalNow}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      feedback={feedbackNode}
+      testId="imageclick-stage"
+      narrow
+    >
+      <AnimatePresence mode="wait">
+        <motion.div key={current} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }}>
+          <GameQuestionCard chip="그림 단어" chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}>
+            <div style={{ display: "flex", justifyContent: "center" }}>
+              <WordImage word={q.word.en} ko={q.word.ko} pronunciation={q.word.korean_pronunciation} imageUrl={q.word.image_url} fromDB={q.word.fromDB} />
             </div>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+          </GameQuestionCard>
+          <div className="gopt-grid">
+            {q.options.map((opt, idx) => {
+              let state = "idle";
+              if (selected) {
+                if (opt.en === q.word.en) state = "correct";
+                else if (opt.en === selected) state = "wrong";
+                else state = "dim";
+              }
+              return (
+                <GameOptionButton
+                  key={opt.en}
+                  label={opt.en}
+                  index={idx}
+                  state={state}
+                  showTag={selected && opt.en === q.word.en ? "정답" : selected && opt.en === selected ? "내가 고른 답" : undefined}
+                  onClick={() => handleSelect(opt)}
+                  disabled={!!selected}
+                  testId={`imageclick-option-${idx}`}
+                />
+              );
+            })}
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }

@@ -5,7 +5,7 @@ import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader
 import { filterLocalContent } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
-import GameHeader from "../../components/games/GameHeader";
+import GameStageShell, { GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -270,57 +270,56 @@ export default function PatternGame() {
   const fullSentence = pattern.pattern.replace("___", currentWord);
 
   return (
-    <div>
-      <GameHeader 
-        title="패턴 변환" 
-        emoji="🔄" 
-        score={score} 
-        combo={0} 
-        current={wordIndex + 1} 
-        total={pattern.words.length} 
-        correctCount={correct} 
-        incorrectCount={incorrect}
-        timer={isExamMode ? timer : undefined}
-        isExamMode={isExamMode}
-      />
-      <div className="max-w-lg mx-auto px-4 py-10">
-        <AnimatePresence mode="wait">
-          <motion.div key={`${patternIndex}-${wordIndex}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center">
-            <div className="bg-white rounded-2xl p-6 border border-border mb-6 shadow-sm">
-              <p className="text-sm text-muted-foreground mb-2">{t("gc2.basePattern")}</p>
-              <p className="text-2xl font-bold text-primary">{pattern.pattern}</p>
-            </div>
+    <GameStageShell
+      title="패턴 변환" emoji="🔄" score={score}
+      subtitle="기본 패턴의 빈칸에 바뀐 단어를 넣어 문장을 말해 보세요"
+      current={wordIndex + 1} total={pattern.words.length}
+      correctCount={correct} incorrectCount={incorrect}
+      timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      testId="pattern-stage"
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>문장을 소리 내어 말한 뒤 [다음]을 누르세요</span>}
+    >
+      <AnimatePresence mode="wait">
+        <motion.div key={`${patternIndex}-${wordIndex}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+          <GameQuestionCard
+            chip={t("gc2.basePattern")}
+            chips={[{ label: `Q${wordIndex + 1} / ${pattern.words.length}`, plain: true }]}
+          >
+            <p className="gq-prompt" style={{ textAlign: "center" }}>{pattern.pattern}</p>
+          </GameQuestionCard>
 
-            <div className="bg-secondary/10 rounded-2xl p-8 mb-6">
-              <p className="text-sm text-muted-foreground mb-2">{t("gc2.changeWord")}</p>
-              <p className="text-4xl font-black text-secondary mb-1">{currentWord}</p>
-              <p className="text-lg text-muted-foreground">({currentTranslation})</p>
-            </div>
+          <div className="gq-card" style={{ borderLeftColor: "var(--g-accent-2)", textAlign: "center" }}>
+            <p style={{ fontSize: 12.5, fontWeight: 800, color: "var(--g-sub)", margin: "0 0 6px" }}>{t("gc2.changeWord")}</p>
+            <p className="gq-big" style={{ margin: "0 0 4px" }} data-testid="pattern-word">{currentWord}</p>
+            <p style={{ fontSize: 17, fontWeight: 700, color: "var(--g-sub)", margin: 0 }}>({currentTranslation})</p>
+          </div>
 
-            <div className="bg-primary rounded-2xl p-6 mb-6">
-              <p className="text-sm text-white/60 mb-2">{t("gc2.completed")}</p>
-              <div className="flex items-center justify-center gap-3">
-                <p className="text-xl font-bold text-white">{fullSentence}</p>
-                <button onClick={() => speakWord(fullSentence)} className="text-white/70 hover:text-white">
-                  <Volume2 className="w-5 h-5" />
-                </button>
-              </div>
+          <div style={{
+            background: "var(--g-btn-bg)", color: "#fff", borderRadius: "var(--g-radius-sm)",
+            padding: "18px 22px", marginBottom: 18, textAlign: "center",
+          }}>
+            <p style={{ fontSize: 12.5, fontWeight: 800, opacity: 0.75, margin: "0 0 6px" }}>{t("gc2.completed")}</p>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+              <p style={{ fontSize: 24, fontWeight: 900, margin: 0 }} data-testid="pattern-sentence">{fullSentence}</p>
+              <button type="button" onClick={() => speakWord(fullSentence)} aria-label="듣기" style={{ background: "none", border: "none", color: "#fff", opacity: 0.85, cursor: "pointer" }}>
+                <Volume2 className="w-5 h-5" />
+              </button>
             </div>
+          </div>
 
-            <div className="flex flex-wrap gap-2 justify-center mb-8">
-              {completed.map((w, i) => (
-                <span key={i} className="px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-semibold flex items-center gap-1">
-                  <Check className="w-3 h-3" /> {w}
-                </span>
-              ))}
-            </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginBottom: 20 }}>
+            {completed.map((w, i) => (
+              <span key={i} className="gq-chip">
+                <Check className="w-3 h-3" /> {w}
+              </span>
+            ))}
+          </div>
 
-            <Button onClick={handleNext} size="lg" className="rounded-2xl bg-secondary hover:bg-secondary/90 text-white px-10 py-6 text-lg font-bold">
-              {t("gc2.saidNext")} <ArrowRight className="ml-2 w-5 h-5" />
-            </Button>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
+          <GameStageButton variant="primary" size="lg" block onClick={handleNext} data-testid="pattern-next">
+            {t("gc2.saidNext")} <ArrowRight className="ml-2 w-5 h-5" />
+          </GameStageButton>
+        </motion.div>
+      </AnimatePresence>
+    </GameStageShell>
   );
 }
