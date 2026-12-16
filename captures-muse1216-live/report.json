@@ -1,0 +1,37 @@
+{
+  "base": "https://henry88587113-tech.github.io/speak-young-go",
+  "checks": [
+    {
+      "name": "타이핑 학습 진행이 localStorage에 저장된다",
+      "ok": true,
+      "detail": "key=syg_typing_study_v1:guest:1:english:-:-:- · current=2"
+    },
+    {
+      "name": "새로고침 뒤 같은 문항·점수로 이어진다",
+      "ok": true,
+      "detail": "1/null → 3/null → 새로고침 3/null"
+    },
+    {
+      "name": "2인 방에서 1명일 때 시작 버튼이 잠긴다",
+      "ok": true,
+      "detail": "인원=1 / 30명 입장 · 버튼='참가자를 기다리는 중 (최소 2명)' · disabled=true"
+    },
+    {
+      "name": "혼자 시작을 눌러도 로비에 머문다(서버 차단)",
+      "ok": true,
+      "detail": "안내='최소 2명)'"
+    },
+    {
+      "name": "탁자(table) 이모지가 의자가 아니다",
+      "ok": true,
+      "detail": "chair:\"🪑\",table:\"🍽️\",desk:\"🖥️\",bed:\"🛏️\",sofa:\"🛋️\",lamp:"
+    },
+    {
+      "name": "콘솔/페이지 오류 없음",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failures": [],
+  "errors": []
+}
