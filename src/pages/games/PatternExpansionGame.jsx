@@ -14,6 +14,7 @@ import { gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 // ── 샘플 데이터 ────────────────────────────────────────────────────────────
 const SAMPLE_SETS = [
@@ -85,6 +86,12 @@ export default function PatternExpansionGame() {
   const category = searchParams.get("category") || "english";
   const grade = searchParams.get("grade") || "";
   const gameLevel = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
+  // 새로고침(F5) 이어하기
+  const studyKey = studyKeyOf(["pattern-expansion", user?.id || "guest", gameLevel, category, grade || "-"]);
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = readStudyResume(studyKey);
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.sets?.length));
+  useClearStudyOnLeave(studyKey, true);
 
   const [sets, setSets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +117,22 @@ export default function PatternExpansionGame() {
   const generate = useCallback(async () => {
     setLoading(true);
     setNoContent(false);
+    // 새로고침(F5)으로 돌아온 판 — 저장된 세트·단계·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.sets) && resumeRef.current.sets.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      setSets(saved.sets);
+      setSetIdx(Number(saved.setIdx) || 0);
+      setStepIdx(Number(saved.stepIdx) || 0);
+      setInput(""); setFeedback(null); setShowHint(false);
+      setScore(Number(saved.score) || 0); setCorrectCount(Number(saved.correctCount) || 0); setWrongCount(Number(saved.wrongCount) || 0);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []); setIsComplete(false);
+      scoreRef.current = Number(saved.score) || 0; correctRef.current = Number(saved.correctCount) || 0;
+      wrongWordsRef.current = Array.isArray(saved.wrongWords) ? saved.wrongWords : []; savedRef.current = false;
+      gameStartTime.current = Date.now();
+      setLoading(false);
+      return;
+    }
     const data = await loadSets({ userLevel: gameLevel, category, grade });
     if (!data) { setNoContent(true); setLoading(false); return; }
     setSets(data);
@@ -124,6 +147,14 @@ export default function PatternExpansionGame() {
 
   useEffect(() => { generate(); }, [generate]);
   useEffect(() => { if (!feedback && !loading) inputRef.current?.focus(); }, [stepIdx, setIdx, feedback, loading]);
+
+  // 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey) return;
+    if (!sets.length) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { sets, setIdx, stepIdx, score, correctCount, wrongCount, wrongWords });
+  }, [studyKey, sets, setIdx, stepIdx, score, correctCount, wrongCount, wrongWords, isComplete]);
 
   const currentSet = sets[setIdx];
   const currentStep = currentSet?.steps[stepIdx];
@@ -215,6 +246,8 @@ export default function PatternExpansionGame() {
 
   const restartWrongOnly = () => {
     if (wrongWords.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     const retrySets = wrongWords.map((ww) => ({
       steps: [{ ko: ww.ko || ww.prompt || "", en: ww.correct }],
       korean_pronunciation: "",
@@ -235,7 +268,7 @@ export default function PatternExpansionGame() {
       total={totalSteps}
       wrongWords={wrongWords}
       gameType="pattern-expansion"
-      onRestart={generate}
+      onRestart={() => { if (studyKey) clearStudyResume(studyKey); resumePendingRef.current = false; generate(); }}
       onRestartWrongOnly={restartWrongOnly}
     />
   );

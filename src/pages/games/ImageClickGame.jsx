@@ -13,6 +13,7 @@ import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import { emojiFor, themeFor } from "@/lib/wordIllustration";
 import { prepareQuestions, gameLevelFromParam } from "@/lib/levelFilter";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TOTAL_QUESTIONS = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -155,8 +156,15 @@ export default function ImageClickGame() {
   const isExamMode     = mode === "exam";
   const isTeamMode     = mode === "team";
   const isSoloMode     = mode === "solo";
+  const isStudyMode    = mode === "study";
   const roomId         = searchParams.get("room") || "";
   const myId           = user?.id || "";
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["image-click", user?.id || "guest", gameLevel, category, grade || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.questions?.length));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [wordPool,   setWordPool]   = useState([]);
   const [questions,  setQuestions]  = useState([]);
@@ -183,6 +191,25 @@ export default function ImageClickGame() {
   const generate = useCallback(async () => {
     setLoading(true);
     setNoContent(false);
+    // 새로고침(F5)으로 돌아온 판 — 저장된 문제·진행도·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.questions) && resumeRef.current.questions.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      const idx = Math.min(Math.max(0, Number(saved.current) || 0), saved.questions.length - 1);
+      setWordPool(Array.isArray(saved.wordPool) ? saved.wordPool : []);
+      setQuestions(saved.questions);
+      setCurrent(idx);
+      scoreRef.current = Number(saved.score) || 0; correctRef.current = Number(saved.correct) || 0;
+      setScore(scoreRef.current); setCorrect(correctRef.current);
+      setIncorrect(Number(saved.incorrect) || 0); setCombo(Number(saved.combo) || 0);
+      setSelected(null); setIsComplete(false); setTimer(EXAM_TIME_LIMIT);
+      wrongWordsRef.current = Array.isArray(saved.wrongWords) ? saved.wrongWords : [];
+      setWrongWords(wrongWordsRef.current);
+      responseTimesRef.current = []; savedRef.current = false;
+      gameStartTime.current = Date.now();
+      setLoading(false);
+      return;
+    }
     const result = await loadQuestions(user?.id, gameLevel, category, grade);
     if (!result) { setNoContent(true); setLoading(false); return; }
     const { words } = result;
@@ -199,6 +226,14 @@ export default function ImageClickGame() {
   }, [user?.id, gameLevel, category, grade]);
 
   useEffect(() => { generate(); }, [generate]);
+
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!questions.length) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { wordPool, questions, current, score, correct, incorrect, combo, wrongWords });
+  }, [studyKey, isStudyMode, wordPool, questions, current, score, correct, incorrect, combo, wrongWords, isComplete]);
 
   useEffect(() => {
     if (!isExamMode || isComplete || questions.length === 0 || loading) return;
@@ -283,10 +318,16 @@ export default function ImageClickGame() {
     setTimeout(() => goNext(current + 1), isCorrect ? 800 : 1500);
   };
 
-  const restart = () => { generate(); };
+  const restart = () => {
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
+    generate();
+  };
 
   const restartWrongOnly = () => {
     if (wrongWordsRef.current.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     const ww = wrongWordsRef.current.map(w => ({
       en: w.word, ko: w.ko, emoji: w.emoji || getEmoji(w.word),
     }));

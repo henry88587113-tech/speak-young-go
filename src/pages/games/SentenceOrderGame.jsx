@@ -13,6 +13,7 @@ import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/s
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TOTAL = 8;
 const EXAM_TIME_LIMIT = 30;
@@ -25,6 +26,7 @@ export default function SentenceOrderGame() {
   const isExamMode = mode === 'exam';
   const isTeamMode = mode === 'team';
   const isSoloMode = mode === 'solo';
+  const isStudyMode = mode === 'study';
   const roomId = searchParams.get("room") || "";
   const myId = user?.id || "";
   const category = searchParams.get("category") || "english";
@@ -33,6 +35,12 @@ export default function SentenceOrderGame() {
   const gameStartTimeRef = useRef(Date.now());
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["sentence-order", user?.id || "guest", gameLevel, category, grade || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.questions?.length));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   // ✅ 모든 게임 상태를 하나의 객체로 관리
   const [noContent, setNoContent] = useState(false);
@@ -72,6 +80,24 @@ export default function SentenceOrderGame() {
     if (timerRef.current) clearInterval(timerRef.current);
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
 
+    // 새로고침(F5)으로 돌아온 판 — 저장된 문제·진행도·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.questions) && resumeRef.current.questions.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      const idx = Math.min(Math.max(0, Number(saved.current) || 0), saved.questions.length - 1);
+      setGameState({
+        questions: saved.questions,
+        current: idx,
+        ...initQuestion(saved.questions, idx),
+        score: Number(saved.score) || 0,
+        correct: Number(saved.correct) || 0,
+        incorrect: Number(saved.incorrect) || 0,
+        isComplete: false,
+        wrongWords: Array.isArray(saved.wrongWords) ? saved.wrongWords : [],
+      });
+      return;
+    }
+
     const level = gameLevel;
     const dbContents = await loadGameContent({
       gameType: "sentence-order",
@@ -106,6 +132,21 @@ export default function SentenceOrderGame() {
   }, [gameLevel, category, grade]);
 
   useEffect(() => { startGame(); }, [startGame]);
+
+  // 학습 모드 진행 저장 — 새로고침해도 같은 판으로 돌아온다. 끝나면 지운다.
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!gameState.questions.length) return;
+    if (gameState.isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, {
+      questions: gameState.questions,
+      current: gameState.current,
+      score: gameState.score,
+      correct: gameState.correct,
+      incorrect: gameState.incorrect,
+      wrongWords: gameState.wrongWords,
+    });
+  }, [studyKey, isStudyMode, gameState.questions, gameState.current, gameState.score, gameState.correct, gameState.incorrect, gameState.wrongWords, gameState.isComplete]);
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "sentence_order");
@@ -281,10 +322,12 @@ export default function SentenceOrderGame() {
     }, isCorrect ? 1000 : 1500);
   };
 
-  const restart = () => { startGame(); };
+  const restart = () => { if (studyKey) clearStudyResume(studyKey); resumePendingRef.current = false; startGame(); };
 
   const restartWrongOnly = () => {
     if (gameState.wrongWords.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     if (timerRef.current) clearInterval(timerRef.current);
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
     const qs = gameState.wrongWords.map((w) => ({

@@ -14,6 +14,7 @@ import { db } from "@/lib/firebase";
 import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoader";
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TOTAL = 10;
 const EXAM_TIME_LIMIT = 15;
@@ -59,6 +60,13 @@ export default function SpellingGame() {
   const tbLevel = textbookId ? (parseInt(searchParams.get('tb_level')) || null) : null;
   const isTextbookMode = !!textbookId;
   const isTestMode = testDataMode || testPrivateMode;
+  const isStudyMode = mode === 'study';
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["spelling", user?.id || "guest", gameLevel, category, grade || "-", textbookId || "-", tbLevel || "-"]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  const resumePendingRef = useRef(Boolean(resumeRef.current?.questions?.length));
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [questions,       setQuestions]       = useState([]);
   const questionsRef                           = useRef([]);
@@ -124,6 +132,26 @@ export default function SpellingGame() {
   }, []);
 
   const generate = useCallback(async () => {
+    // 새로고침(F5)으로 돌아온 판 — 저장된 문제·진행도·점수로 이어 간다.
+    if (resumePendingRef.current && Array.isArray(resumeRef.current?.questions) && resumeRef.current.questions.length) {
+      const saved = resumeRef.current;
+      resumePendingRef.current = false;
+      const idx = Math.min(Math.max(0, Number(saved.current) || 0), saved.questions.length - 1);
+      questionsRef.current = saved.questions;
+      currentRef.current = idx;
+      scoreRef.current = Number(saved.score) || 0;
+      correctRef.current = Number(saved.correct) || 0;
+      gameStartTime.current = Date.now();
+      setQuestions(saved.questions); setCurrent(idx);
+      setScore(scoreRef.current); setCorrect(correctRef.current);
+      setIncorrect(Number(saved.incorrect) || 0); setCombo(Number(saved.combo) || 0);
+      setFeedback(null); setIsComplete(false);
+      setWrongAnswers(Array.isArray(saved.wrongAnswers) ? saved.wrongAnswers : []);
+      setTimer(EXAM_TIME_LIMIT);
+      isProcessingRef.current = false;
+      setupQuestion(idx, saved.questions);
+      return;
+    }
     let words;
     if (isTextbookMode) {
       const tbContents = await loadTextbookGameContent('spelling', textbookId, tbLevel, TOTAL);
@@ -162,6 +190,14 @@ export default function SpellingGame() {
   }, [gameLevel, setupQuestion, category, grade, testDataMode, testPrivateMode, testLevel, isTextbookMode, textbookId, tbLevel]);
 
   useEffect(() => { generate(); }, [generate]);
+
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!questions.length) return;
+    if (isComplete) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { questions, current, score, correct, incorrect, combo, wrongAnswers });
+  }, [studyKey, isStudyMode, questions, current, score, correct, incorrect, combo, wrongAnswers, isComplete]);
 
   useEffect(() => {
     if (!isExamMode || isComplete || questionsRef.current.length === 0) return;
@@ -261,6 +297,8 @@ export default function SpellingGame() {
   }, [feedback]);
 
   const restart = () => {
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     if (timerRef.current) clearInterval(timerRef.current);
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
     generate();
@@ -270,6 +308,8 @@ export default function SpellingGame() {
 
   const restartWrongOnly = () => {
     if (wrongAnswers.length === 0) return;
+    if (studyKey) clearStudyResume(studyKey);
+    resumePendingRef.current = false;
     if (timerRef.current) clearInterval(timerRef.current);
     if (nextTimerRef.current) clearTimeout(nextTimerRef.current);
     const words = wrongAnswers.map(w => ({

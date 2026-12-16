@@ -15,54 +15,19 @@ import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import { gameLevelFromParam } from "@/lib/levelFilter";
+import { studyKeyOf as studyStoreKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
+import { isTypingCorrect } from "@/lib/typingSynonyms";
 
 const TOTAL           = 10;
 const EXAM_TIME_LIMIT = 15;
 
 // ── 학습(study) 모드 새로고침 이어하기 ───────────────────────────
-// 리듬 학습게임은 문항이 즉석에서 섞여 나오므로, F5 하면 늘 1번·0점으로 돌아갔다.
-// 지금 판의 문제 목록·문항 번호·점수·오답 단어를 브라우저에 남겨 두고 그대로 이어 간다.
-const STUDY_KEY_PREFIX = "syg_typing_study_v1";
-const STUDY_TTL_MS = 6 * 60 * 60 * 1000;
-
-function studyKeyOf(parts) {
-  return `${STUDY_KEY_PREFIX}:${parts.join(":")}`;
-}
-
-function readStudy(key) {
-  if (!key || typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    const value = JSON.parse(raw);
-    if (!value || !Array.isArray(value.questions) || !value.questions.length) return null;
-    if (!value.at || Date.now() - Number(value.at) > STUDY_TTL_MS) {
-      window.localStorage.removeItem(key);
-      return null;
-    }
-    return value;
-  } catch {
-    return null;
-  }
-}
-
-function writeStudy(key, value) {
-  if (!key || typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify({ ...value, at: Date.now() }));
-  } catch {
-    /* 저장소를 못 써도 이번 판은 그대로 진행된다 */
-  }
-}
-
-function clearStudy(key) {
-  if (!key || typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    /* noop */
-  }
-}
+// 이어하기 저장은 sessionStorage 기반(src/lib/studyResume.js) — 새로고침 때만 이어 가고,
+// 게임을 나가면(unmount) 지운다.
+const studyKeyOf = (parts) => studyStoreKeyOf(["typing", ...parts]);
+const readStudy = readStudyResume;
+const writeStudy = writeStudyResume;
+const clearStudy = clearStudyResume;
 
 const EMOJI_MAP = {
   apple:"🍎", banana:"🍌", orange:"🍊", food:"🍱", milk:"🥛", water:"💧",
@@ -191,6 +156,7 @@ export default function TypingGame() {
   const studyKey        = isStudyMode
     ? studyKeyOf([myId || "guest", gameLevel, category || "english", grade || "-", textbookId || "-", tbLevel || "-"])
     : "";
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   const [questions,  setQuestions]  = useState([]);
   const [loading,    setLoading]    = useState(true);
@@ -255,7 +221,7 @@ export default function TypingGame() {
     if (!words) { setNoContent(true); setLoading(false); return; }
     // 학습 모드 — 저장된 판이 있으면 같은 문제 목록·문항 번호·점수로 이어 간다.
     const saved = studyKey ? readStudy(studyKey) : null;
-    if (saved) {
+    if (saved && Array.isArray(saved.questions) && saved.questions.length) {
       setQuestions(saved.questions);
       setCurrent(Math.min(Number(saved.current) || 0, saved.questions.length - 1));
       setScore(Number(saved.score) || 0);
@@ -369,7 +335,7 @@ export default function TypingGame() {
     const responseTime = (Date.now() - questionStartTime.current) / 1000;
     responseTimesRef.current = [...responseTimesRef.current, responseTime];
     const q         = questions[current];
-    const isCorrect = input.trim().toLowerCase() === q.en.toLowerCase();
+    const isCorrect = isTypingCorrect(input, q.en);
     setFeedback(isCorrect ? "correct" : "wrong");
     if (isCorrect) {
       const bonus = combo >= 2 ? 50 : 0;

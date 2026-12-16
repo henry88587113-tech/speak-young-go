@@ -8,6 +8,7 @@ import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TIME_LIMIT = 15;
 
@@ -110,6 +111,7 @@ export default function ContextVocabGame() {
   const mode = searchParams.get("mode") || "study";
   const isTeamMode = mode === "team";
   const isSoloMode = mode === "solo";
+  const isStudyMode = mode === "study";
   const roomId = searchParams.get("room") || "";
   const myId   = user?.id || "";
 
@@ -130,6 +132,11 @@ export default function ContextVocabGame() {
   const [opponentLeft, setOpponentLeft] = useState(false);
 
   const gameStartTimeRef = useRef(Date.now());
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["context-vocab", user?.id || "guest", curriculumId]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "context_vocab");
@@ -174,6 +181,21 @@ export default function ContextVocabGame() {
   }, []);
 
   useEffect(() => {
+    const saved = resumeRef.current;
+    if (saved && saved.current) {
+      resumeRef.current = null;
+      setCurrent(saved.current);
+      setQueue(Array.isArray(saved.queue) ? saved.queue : []);
+      setRound(Number(saved.round) || 1);
+      setTotal(Number(saved.total) || 10);
+      setScore(Number(saved.score) || 0); scoreRef.current = Number(saved.score) || 0;
+      setCorrectCount(Number(saved.correctCount) || 0); correctRef.current = Number(saved.correctCount) || 0;
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      setSelected(null);
+      setFinished(false);
+      setTimeLeft(TIME_LIMIT);
+      return;
+    }
     const data = getData(curriculumId);
     const shuffled = [...data].sort(() => Math.random() - 0.5).slice(0, total);
     setCurrent(shuffled[0]);
@@ -181,8 +203,17 @@ export default function ContextVocabGame() {
     setRound(1);
   }, []);
 
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!current) return;
+    if (finished) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { current, queue, round, total, score, correctCount, wrongWords });
+  }, [studyKey, isStudyMode, current, queue, round, total, score, correctCount, wrongWords, finished]);
+
   useEffect(() => {
     if (!current || selected !== null || finished) return;
+    if (isStudyMode) return; // 학습 모드 — 타이머 없음
     if (timeLeft <= 0) {
       setSelected("__timeout__");
       answersRef.current.push({
@@ -203,7 +234,7 @@ export default function ContextVocabGame() {
     if (selected !== null) return;
     setSelected(opt);
     if (opt === current.answer) {
-      const newScore = score + 100 + timeLeft * 5;
+      const newScore = score + 100 + (isStudyMode ? 0 : timeLeft * 5);
       scoreRef.current = newScore;
       correctRef.current += 1;
       setScore(newScore);
@@ -248,6 +279,7 @@ export default function ContextVocabGame() {
       return { ...base, fixedOptions: opts.slice(0, 4).sort(() => Math.random() - 0.5) };
     }).sort(() => Math.random() - 0.5);
     setFinished(false);
+    if (studyKey) clearStudyResume(studyKey);
     setTotal(retry.length);
     setRound(1);
     setScore(0); scoreRef.current = 0; setCorrectCount(0); correctRef.current = 0;
@@ -289,15 +321,17 @@ export default function ContextVocabGame() {
       subtitle="문장의 빈칸에 알맞은 단어를 고르세요"
       current={round} total={total}
       correctCount={correctCount} incorrectCount={Math.max(0, round - 1 - correctCount)}
-      timer={timeLeft} isExamMode={true}
+      timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
       testId="contextvocab-stage"
-      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초</span>}
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >
       {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
-      <div className="gtime-track" aria-hidden="true">
-        <div className={`gtime-fill ${timeLeft <= 4 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
-      </div>
+      {!isStudyMode && (
+        <div className="gtime-track" aria-hidden="true">
+          <div className={`gtime-fill ${timeLeft <= 4 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
+        </div>
+      )}
       <AnimatePresence mode="wait">
         <motion.div key={current.sentence} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
           <GameQuestionCard

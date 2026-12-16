@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,8 +9,18 @@ import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
+import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TIME_LIMIT = 7;
+
+// ?level=beginner|intermediate|advanced 로 고른 난이도의 단어 풀을 연결한다.
+// (예전에는 ?level 을 무시하고 늘 elem34 초급 단어만 내보냈다 — 2026-12-17 수정)
+function wordsForGameLevel(level) {
+  if (level <= 3) return [...CURRICULUM.elem34.words];
+  if (level <= 6) return [...CURRICULUM.mid1.words, ...CURRICULUM.mid2.words, ...CURRICULUM.mid3.words];
+  return [...CURRICULUM.high.words, ...CURRICULUM.toeic.words];
+}
 
 function makeOptions(correct, allWords) {
   const others = allWords.filter(w => w.en !== correct.en);
@@ -24,14 +34,20 @@ export default function VocabMatchGame() {
   const user = outletContext.user || null;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const curriculumId = searchParams.get("curriculum") || "elem34";
+  const curriculumId = searchParams.get("curriculum") || "";
   const mode = searchParams.get("mode") || "study";
   const isTeamMode = mode === "team";
   const isSoloMode = mode === "solo";
+  const isStudyMode = mode === "study";
   const roomId = searchParams.get("room") || "";
   const myId   = user?.id || "";
-  const curr = CURRICULUM[curriculumId];
-  const words = curr?.words || [];
+  const levelNum = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
+  const curr = curriculumId ? CURRICULUM[curriculumId] : null;
+  const words = useMemo(
+    () => (curr?.words?.length ? curr.words : wordsForGameLevel(levelNum)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [curriculumId, levelNum],
+  );
 
   const [queue, setQueue] = useState([]);
   const [current, setCurrent] = useState(null);
@@ -52,6 +68,11 @@ export default function VocabMatchGame() {
   const [opponentLeft, setOpponentLeft] = useState(false);
 
   const gameStartTimeRef = useRef(Date.now());
+  // 학습(study) 모드 — 새로고침(F5) 이어하기
+  const studyKey = isStudyMode ? studyKeyOf(["vocab-match", user?.id || "guest", curriculumId || levelNum]) : "";
+  const resumeRef = useRef(undefined);
+  if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
+  useClearStudyOnLeave(studyKey, isStudyMode);
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "vocab_match");
@@ -97,6 +118,23 @@ export default function VocabMatchGame() {
   }, [words]);
 
   useEffect(() => {
+    const saved = resumeRef.current;
+    if (saved && saved.current) {
+      resumeRef.current = null;
+      setCurrent(saved.current);
+      setOptions(Array.isArray(saved.options) ? saved.options : (saved.current.fixedOptions || makeOptions(saved.current, words)));
+      setQueue(Array.isArray(saved.queue) ? saved.queue : []);
+      setRound(Number(saved.round) || 1);
+      setTotal(Number(saved.total) || 10);
+      setScore(Number(saved.score) || 0); scoreRef.current = Number(saved.score) || 0;
+      setCorrect(Number(saved.correct) || 0); correctRef.current = Number(saved.correct) || 0;
+      setCombo(Number(saved.combo) || 0);
+      setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
+      setSelected(null);
+      setFinished(false);
+      setTimeLeft(TIME_LIMIT);
+      return;
+    }
     const shuffled = [...words].sort(() => Math.random() - 0.5).slice(0, total);
     const q = shuffled.slice(1);
     setCurrent(shuffled[0]);
@@ -105,8 +143,17 @@ export default function VocabMatchGame() {
     setRound(1);
   }, []);
 
+  // 학습 모드 — 진행 저장/완료 시 삭제
+  useEffect(() => {
+    if (!studyKey || !isStudyMode) return;
+    if (!current) return;
+    if (finished) { clearStudyResume(studyKey); return; }
+    writeStudyResume(studyKey, { current, options, queue, round, total, score, correct, combo, wrongWords });
+  }, [studyKey, isStudyMode, current, options, queue, round, total, score, correct, combo, wrongWords, finished]);
+
   useEffect(() => {
     if (!current || selected !== null || finished) return;
+    if (isStudyMode) return; // 학습 모드 — 타이머 없음
     if (timeLeft <= 0) {
       setSelected("__timeout__");
       setCombo(0);
@@ -132,7 +179,7 @@ export default function VocabMatchGame() {
       const newCombo = combo + 1;
       setCombo(newCombo);
       const bonus = newCombo >= 3 ? 30 : 0;
-      const newScore = score + 100 + bonus + timeLeft * 5;
+      const newScore = score + 100 + bonus + (isStudyMode ? 0 : timeLeft * 5);
       scoreRef.current = newScore;
       correctRef.current += 1;
       setScore(newScore);
@@ -179,6 +226,7 @@ export default function VocabMatchGame() {
       return { ...base, fixedOptions: fixedOptions.sort(() => Math.random() - 0.5) };
     }).sort(() => Math.random() - 0.5);
     setFinished(false);
+    if (studyKey) clearStudyResume(studyKey);
     setTotal(retry.length);
     setRound(1);
     setScore(0); scoreRef.current = 0; setCorrect(0); correctRef.current = 0; setCombo(0);
@@ -216,15 +264,17 @@ export default function VocabMatchGame() {
       subtitle="뜻에 맞는 영어 단어를 고르세요"
       current={round} total={total}
       correctCount={correct} incorrectCount={Math.max(0, round - 1 - correct)}
-      timer={timeLeft} isExamMode={true}
+      timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
       testId="vocabmatch-stage"
-      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초</span>}
+      footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >
       {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
-      <div className="gtime-track" aria-hidden="true">
-        <div className={`gtime-fill ${timeLeft <= 2 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
-      </div>
+      {!isStudyMode && (
+        <div className="gtime-track" aria-hidden="true">
+          <div className={`gtime-fill ${timeLeft <= 2 ? "is-low" : ""}`} style={{ width: `${(timeLeft / TIME_LIMIT) * 100}%` }} />
+        </div>
+      )}
       <AnimatePresence mode="wait">
         <motion.div key={current.en} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}>
           <GameQuestionCard
