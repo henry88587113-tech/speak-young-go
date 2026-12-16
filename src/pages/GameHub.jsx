@@ -6,6 +6,7 @@ import { fetchGameStats } from "../lib/gameStats";
 import { ArrowLeft, ChevronRight, Trophy, Target, Flame } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
+import UsageGuideButton from "@/components/help/UsageGuide";
 
 const DIFFICULTIES = [
   { id: "beginner", nameKey: "diff.beginner", emoji: "🌱", descKey: "diff.beginnerDesc", xp: "+10 XP", color: "#22c55e", bg: "#f0fdf4", border: "#86efac" },
@@ -96,9 +97,13 @@ export default function GameHub() {
 
         {/* 헤더 */}
         <div style={{ marginBottom: "32px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "6px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "6px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "28px" }}>🎮</span>
             <h1 style={{ fontSize: "clamp(22px, 4vw, 32px)", fontWeight: 900, color: "#1e293b", margin: 0 }}>{t("hub.title")}</h1>
+            {/* ❓ 사용법 — 게임 고르는 순서 · 오답노트 · AI 선생님 안내 + 학부모용 카톡 문구 */}
+            <div style={{ marginLeft: "auto" }}>
+              <UsageGuideButton guideId="games" testId="games-usage-guide" />
+            </div>
           </div>
           <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>{t("hub.desc")}</p>
         </div>

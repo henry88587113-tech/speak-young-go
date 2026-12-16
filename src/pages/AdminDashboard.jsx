@@ -11,6 +11,7 @@ import WebzineListeningAnalytics from "@/components/admin/webzine-listening/Webz
 import NotificationSender from "@/components/admin/NotificationSender";
 import HomeworkStatusPanel from "@/components/admin/HomeworkStatusPanel";
 import GameUiThemeAdmin from "@/components/admin/GameUiThemeAdmin";
+import UsageGuideButton from "@/components/help/UsageGuide";
 import GrowthChart from "@/components/reports/GrowthChart";
 import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 import { Card } from "@/components/ui/card";
@@ -527,6 +528,11 @@ export default function AdminDashboard() {
           </div>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          {/* ❓ 사용법 — 지금 열린 탭(테마·강사·예약전화·회원)에 맞는 순서를 보여 준다 */}
+          <UsageGuideButton
+            guideId={activeTab === "theme" ? "admin-theme" : "admin"}
+            testId="admin-usage-guide"
+          />
           {/* 📞 예약 전화 현황 — 모바일·PC 모두 맨 위에서 바로 열기 */}
           <button
             type="button"

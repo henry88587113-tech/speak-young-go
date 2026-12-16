@@ -24,6 +24,7 @@ import {
   saveSoloEscape, loadSoloEscape, clearSoloEscape,
 } from '@/lib/escapeRooms';
 import EscapeMazeCanvas from '@/components/escape/EscapeMazeCanvas';
+import UsageGuideButton from '@/components/help/UsageGuide';
 import { useI18n } from '@/lib/i18n';
 import { useTypingFocusGate } from '@/lib/typingFocus';
 import { cn } from '@/lib/utils';
@@ -1335,9 +1336,13 @@ export default function EscapePage() {
     <Shell>
       <div data-testid="escape-page" className="overflow-hidden rounded-2xl border border-border bg-white">
         <div className="border-b border-border/60 bg-gradient-to-br from-primary to-[#12395a] px-4 py-5 text-white sm:px-6">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-secondary">
-            <Compass className="h-3.5 w-3.5" /> {t('esc.tag')}
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-secondary">
+              <Compass className="h-3.5 w-3.5" /> {t('esc.tag')}
+            </p>
+            {/* ❓ 사용법 — 혼자/친구와 함께/코드 입장 순서 + 친구에게 보낼 카톡 문구 */}
+            <UsageGuideButton guideId="escape" theme="dark" testId="escape-usage-guide" />
+          </div>
           <h1 className="mt-1 text-[21px] font-black tracking-tight sm:text-[26px]">{t('esc.headline')}</h1>
           <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-white/70">{t('esc.desc')}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px] font-semibold text-white/70">

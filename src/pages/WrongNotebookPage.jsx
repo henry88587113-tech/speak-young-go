@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trash2, RotateCcw, ArrowLeft, BookOpen, Play } from 'lucide-react';
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner, GameStageButton, OPTION_LETTERS } from '@/components/games/GameStageShell';
 import WrongAnswerNotebook from '@/components/games/WrongAnswerNotebook';
+import UsageGuideButton from '@/components/help/UsageGuide';
 import {
   loadWrongNotebook, removeWrongAnswer, clearWrongNotebook, gameTypeLabel,
 } from '@/lib/wrongAnswerNotebook';
@@ -152,6 +153,7 @@ export default function WrongNotebookPage() {
         total={Math.max(1, items.length)}
         score={undefined}
         bodyClassName=""
+        headerExtra={<UsageGuideButton guideId="wrong-notebook" testId="wrong-usage-guide" />}
         testId="wrong-notebook-page"
       >
         {items.length === 0 ? (

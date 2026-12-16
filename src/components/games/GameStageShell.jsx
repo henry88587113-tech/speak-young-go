@@ -123,6 +123,7 @@ export default function GameStageShell({
   narrow,
   showHeader = true,
   bodyClassName = '',
+  headerExtra,
   testId = 'game-stage',
 }) {
   const { t, tk } = useI18n();
@@ -162,6 +163,7 @@ export default function GameStageShell({
                 </div>
               </div>
               <div className="gsh-pills">
+                {headerExtra}
                 {teamMode && (
                   <Link to="/team-battle" className="gsh-pill" style={{ textDecoration: 'none' }}>
                     <Swords size={14} /> {t('gh.toTeam')}
