@@ -60,7 +60,7 @@ export function normalizeWrongItem(raw, gameType = '') {
     prompt: prompt || '(문제 없음)',
     userAnswer,
     correct,
-    explanation: explanation || (example ? `완성: ${example}` : ''),
+    explanation: explanation || '',
     example: example && example !== explanation ? example : '',
     emoji: raw.emoji || '📝',
     choices,

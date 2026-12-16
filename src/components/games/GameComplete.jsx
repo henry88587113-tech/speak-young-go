@@ -11,7 +11,7 @@ import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
-import GameStageButton from "@/components/games/GameStageShell";
+import { GameStageButton } from "@/components/games/GameStageShell";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
   const { t } = useI18n();
