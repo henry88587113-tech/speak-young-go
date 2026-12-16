@@ -409,7 +409,7 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
         {/* 오답노트 요약 */}
         <div className="gcomp-card">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-            <h3>📝 {t("gc.tabWrong")} · 오답노트</h3>
+            <h3>📝 {t("gc.tabWrong")} 요약</h3>
             <span style={{ fontSize: 13, fontWeight: 800, color: "var(--g-sub)" }} data-testid="wrong-summary-count">
               {wrongCount > 0 ? `${wrongCount}문제 틀렸어요 · 틀린 문제만 다시 풀 수 있어요` : "틀린 문제 0개"}
             </span>

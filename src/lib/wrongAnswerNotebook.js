@@ -26,6 +26,19 @@ export const GAME_TYPE_LABELS = {
   'context-vocab': '문맥 어휘',
   'mock-exam': '모의고사',
   'wrong-review': '오답 복습',
+  // 게임이 밑줄 표기(gameType)로 넘기는 경우 별칭
+  fill_blank: '빈칸 채우기',
+  timed_quiz: '시간제한 퀴즈',
+  image_click: '이미지 클릭',
+  card_flip: '카드 뒤집기',
+  sentence_order: '문장 나열',
+  vocab_match: '단어 매치',
+  synonym_hunt: '유의어 사냥',
+  context_vocab: '문맥 어휘',
+  mock_exam: '모의고사',
+  pattern_expansion: '문장 늘리기',
+  pattern_training: '패턴 훈련',
+  'pattern-training': '패턴 훈련',
 };
 
 export function gameTypeLabel(type) {

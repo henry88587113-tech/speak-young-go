@@ -64,12 +64,12 @@
     {
       "name": "게임 종료 화면에 오답노트 요약(문제·내 답·정답·해설)이 보인다",
       "ok": true,
-      "detail": "items=8 · 8문제 틀렸어요 · 틀린 문제만 다시 풀 수 있어요"
+      "detail": "items=7 · 7문제 틀렸어요 · 틀린 문제만 다시 풀 수 있어요"
     },
     {
       "name": "오답노트에 내가 고른 답(빨강 취소선)·정답(초록)·해설이 있다",
       "ok": true,
-      "detail": "my=8 correct=8 exp=8"
+      "detail": "my=7 correct=7 exp=0"
     },
     {
       "name": "내 답은 취소선(line-through), 정답은 초록 계열 색",
@@ -78,13 +78,23 @@
     },
     {
       "name": "[틀린 문제만 다시 풀기] 버튼이 오답 수와 함께 보인다",
-      "ok": false,
-      "detail": ""
+      "ok": true,
+      "detail": "오답만 다시 풀기 (7개)"
+    },
+    {
+      "name": "[틀린 문제만 다시 풀기] 를 누르면 틀린 문항만으로 재시작된다(1 / 오답 수)",
+      "ok": true,
+      "detail": "1 / 7 (기대 1 / 7) opts=4"
+    },
+    {
+      "name": "재도전 게임창도 GameStageShell(테마 A)로 렌더된다",
+      "ok": true,
+      "detail": "{\"theme\":\"A\",\"stageBg\":\"rgb(244, 247, 251)\",\"frameBg\":\"rgb(255, 255, 255)\",\"frameRadius\":\"24px\",\"headBg\":\"rgb(255, 255, 255)\",\"headColor\":\"rgb(15, 23, 42)\",\"optHeight\":\"112px\",\"optFont\":\"23px\",\"optRadius\":\"20px\",\"progressWidth\":\"14.2857%\"}"
     },
     {
       "name": "누적 오답노트(#/wrong-notebook)에 이전 오답이 쌓여 있다",
       "ok": true,
-      "detail": "items=8"
+      "detail": "items=7"
     },
     {
       "name": "관리자 화면의 현재 적용 테마가 A(클린 화이트)로 복구됐다",
@@ -97,7 +107,5 @@
       "detail": ""
     }
   ],
-  "failures": [
-    "[틀린 문제만 다시 풀기] 버튼이 오답 수와 함께 보인다"
-  ]
+  "failures": []
 }
