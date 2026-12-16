@@ -32,6 +32,7 @@ import {
   loadGeminiSettings, saveGeminiSettings, clearGeminiSettings, requestGeminiTutor,
   testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
 } from '@/lib/geminiTutor';
+import { askFastTutor } from '@/lib/fastTutor';
 import {
   GUEST_TRIAL_LIMIT, getTrialUsed, addTrialTurn, onTrialChange,
 } from '@/lib/tutorTrial';
@@ -574,7 +575,7 @@ export default function AiTutorPage() {
   beginListeningRef.current = beginListening;
 
   /* AI 발화가 끝난 뒤 650ms 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
-  const resumeListeningSoon = useCallback((delay = 650) => {
+  const resumeListeningSoon = useCallback((delay = 400) => {
     const call = callRef.current;
     if (!call.active) return;
     const token = call.token;
@@ -791,7 +792,38 @@ export default function AiTutorPage() {
     const trialLeft = paidAccess ? GUEST_TRIAL_LIMIT : GUEST_TRIAL_LIMIT - getTrialUsed();
     // 전화 통화 중(fromCall)이거나 배정/관리자거나 무료체험이 남아있으면 100% 무조건 Gemini 호출!
     const allowGemini = fromCall || paidAccess || trialLeft > 0;
-    const engine = allowGemini ? await ensureGeminiEngine() : null;
+
+    /* ① 초고속 경로 — younggo-voice-api /api/tutor (Groq, 실측 0.5~0.7초).
+       통화에서 '말 끝 → 첫 소리'가 가장 짧은 길이라 이것을 가장 먼저 탄다. */
+    if (allowGemini) {
+      const fast = await askFastTutor({
+        scenarioId: scenarioRef.current,
+        scenario: getScenario(scenarioRef.current),
+        history: historyRef.current,
+        studentText: text,
+        name: identity.name,
+      });
+      if (fast.ok) {
+        bumpAiUsage({ turns: 1 }).catch(() => {});
+        bumpCallStat({
+          studentKey: callRef.current.studentKey || myStatKey(),
+          studentName: identity.name,
+          turns: 1,
+        }).catch(() => {});
+        reply = {
+          english: fast.english,
+          korean: fast.korean,
+          chips: fast.chips,
+          praise: fast.praise,
+          coachTip: fast.correction?.tips?.[0] || null,
+        };
+        if (fast.correction?.hasIssues) geminiCorrection = fast.correction;
+        usedEngine = 'gemini';
+      }
+    }
+
+    /* ② 느리거나 막히면 기존 Gemini 직접 호출 → ③ 내장 엔진 */
+    const engine = reply ? null : (allowGemini ? await ensureGeminiEngine() : null);
     if (engine?.connected && engine.api_key) {
       // 오늘 AI 사용량 게이지용 카운터 — 실패해도 대화는 계속된다(await 하지 않는다)
       bumpAiUsage({ turns: 1 }).catch(() => {});
