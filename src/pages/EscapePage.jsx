@@ -324,14 +324,18 @@ export default function EscapePage() {
     } catch (e) { /* 복원이 실패하면 평소처럼 설정 화면에서 시작한다 */ }
   }, [initialCode, resumePlay, t, flashNotice]);
 
-  /* 혼자 판 진행 저장 — 새로고침 직전 상태까지 남긴다(방 모드는 방 문서·진행도 백업을 따로 쓴다). */
+  /* 혼자 판 진행 저장 — 새로고침 직전 상태까지 남긴다(방 모드는 방 문서·진행도 백업을 따로 쓴다).
+     칸을 옮길 때마다 저장하면 낭비라 0.35초에 한 번만 쓰고, 탭을 닫거나 새로고침할 때(pagehide)는 바로 쓴다. */
+  const soloPayloadRef = useRef(null);
+  const soloSaveAtRef = useRef(0);
+  const soloSaveTimerRef = useRef(0);
   useEffect(() => {
     if (screen !== 'play' && screen !== 'result') return;
     if (roomRef.current?.code) return;
     // 같은 렌더에서 ref 갱신 효과보다 먼저 돌기 때문에 ref 만 보면 첫 저장을 놓친다 → 상태값을 먼저 본다.
     const lvl = roomLevel || roomLevelRef.current;
     if (!lvl?.seed) return;
-    saveSoloEscape({
+    const payload = {
       course: lvl.course,
       seed: lvl.seed,
       start_ms: startRef.current,
@@ -343,8 +347,41 @@ export default function EscapePage() {
       wrong,
       escaped_ms: finished?.ms || null,
       deck: deckRef.current,
-    });
+    };
+    soloPayloadRef.current = payload;
+    const now = Date.now();
+    const wait = 350 - (now - soloSaveAtRef.current);
+    if (wait <= 0) {
+      saveSoloEscape(payload);
+      soloSaveAtRef.current = now;
+      return;
+    }
+    if (soloSaveTimerRef.current) return;
+    soloSaveTimerRef.current = window.setTimeout(() => {
+      soloSaveTimerRef.current = 0;
+      if (!soloPayloadRef.current) return;
+      saveSoloEscape(soloPayloadRef.current);
+      soloSaveAtRef.current = Date.now();
+    }, wait);
   }, [screen, roomLevel, pos, openIds, doorsDone, correct, wrong, finished]);
+
+  // 탭을 닫거나 새로고침할 때는 미뤄 둔 저장을 바로 내보낸다(마지막 칸까지 남긴다).
+  useEffect(() => {
+    const flush = () => {
+      if (soloSaveTimerRef.current) {
+        window.clearTimeout(soloSaveTimerRef.current);
+        soloSaveTimerRef.current = 0;
+      }
+      if (soloPayloadRef.current) saveSoloEscape(soloPayloadRef.current);
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+      if (soloSaveTimerRef.current) window.clearTimeout(soloSaveTimerRef.current);
+    };
+  }, []);
 
   /* 방 코드를 주소에 남긴다 — 새로고침해도 같은 방으로 다시 들어와 방장 자리·참가자 신원을 잃지 않는다. */
   const syncRoomUrl = useCallback((code) => {

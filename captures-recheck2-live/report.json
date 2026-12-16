@@ -1,0 +1,56 @@
+{
+  "base": "https://henry88587113-tech.github.io/speak-young-go",
+  "checks": [
+    {
+      "name": "혼자 연습(초등) 시작",
+      "ok": true,
+      "detail": "screen=play total=3"
+    },
+    {
+      "name": "타이핑 창이 열린 직후 입력창에 포커스가 가지 않는다(이동키 잔여 입력 차단)",
+      "ok": true,
+      "detail": "focused=false"
+    },
+    {
+      "name": "타이핑 창이 열린 직후 입력값이 비어 있다",
+      "ok": true,
+      "detail": "value=''"
+    },
+    {
+      "name": "잠시 뒤 입력창에 포커스가 간다(바로 타이핑 가능)",
+      "ok": true,
+      "detail": "focused=true"
+    },
+    {
+      "name": "문 1개 통과(진행도 생김)",
+      "ok": true,
+      "detail": "doors=1 score=100 pos=2,1 opened=d1"
+    },
+    {
+      "name": "새로고침 뒤에도 플레이 화면으로 이어짐(설정 화면으로 안 돌아감)",
+      "ok": true,
+      "detail": "screen=play"
+    },
+    {
+      "name": "진행도(통과 문·점수) 유지",
+      "ok": true,
+      "detail": "1/100 → 1/100"
+    },
+    {
+      "name": "위치 유지",
+      "ok": true,
+      "detail": "2,1 → 2,1"
+    },
+    {
+      "name": "코스(초등) 유지",
+      "ok": true,
+      "detail": "초등"
+    },
+    {
+      "name": "콘솔 오류 없음",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failures": []
+}
