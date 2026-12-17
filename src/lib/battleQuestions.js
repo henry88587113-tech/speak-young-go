@@ -21,6 +21,14 @@ export const BATTLE_DIFFICULTIES = [
 
 export const BATTLE_QUESTION_COUNTS = [5, 10, 15, 20];
 
+/** 받침에 맞는 조사 — “결정”을 / “사과”를 (뜻 뒤에 붙는 을·를) */
+function josa(text, withBatchim, withoutBatchim) {
+  const raw = String(text || '').replace(/\s*\([^)]*\)\s*$/, '').trim(); // "눈(신체)" → "눈"
+  const code = raw.charCodeAt(raw.length - 1);
+  if (!(code >= 0xac00 && code <= 0xd7a3)) return withBatchim;
+  return (code - 0xac00) % 28 > 0 ? withBatchim : withoutBatchim;
+}
+
 export function battleDifficulty(id) {
   return BATTLE_DIFFICULTIES.find((d) => d.id === id) || BATTLE_DIFFICULTIES[0];
 }
@@ -98,7 +106,7 @@ export async function buildBattleQuestions({ difficultyId = 'elem', count = 10 }
       if (usedAnswers.has(word.en.toLowerCase())) continue;
       const q = makeQuestion({
         id: `bq${built.length + 1}`,
-        prompt: `“${word.ko}”를 영어로 하면?`,
+        prompt: `“${word.ko}”${josa(word.ko, '을', '를')} 영어로 하면?`,
         answer: word.en,
         distractors: meaningPool.filter((a) => a !== word.en),
         why: `${word.ko} = ${word.en}`,

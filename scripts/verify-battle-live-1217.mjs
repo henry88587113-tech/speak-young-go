@@ -112,11 +112,36 @@ try {
   check('학생 4명 화면에 문제 표시', true);
   await students[1].page.screenshot({ path: path.join(OUT, 'student-question-390.png') });
 
-  /* ── ④ 학생들이 실제로 풀이 — 1번 학생은 3문제, 나머지는 2문제 ── */
-  async function answer(student, times) {
+  /* ── ④ 학생들이 실제로 풀이 — 방 문서의 정답과 같은 보기를 눌러 '정답'까지 확인(마지막 학생만 일부러 오답) ── */
+  async function docQuestion(qIndex) {
+    const d = await readRoom(token, code);
+    const q = d?.fields?.questions?.arrayValue?.values?.[qIndex]?.mapValue?.fields;
+    if (!q) return null;
+    return {
+      answer: q.answer?.stringValue || '',
+      options: (q.options?.arrayValue?.values || []).map((v) => v.stringValue),
+    };
+  }
+  async function docPlayer(name) {
+    const d = await readRoom(token, code);
+    const fields = d?.fields?.players?.mapValue?.fields || {};
+    for (const v of Object.values(fields)) {
+      const f = v.mapValue.fields;
+      if (f.name?.stringValue === name) return { index: Number(f.index?.integerValue || 0) };
+    }
+    return { index: 0 };
+  }
+  async function answer(student, times, { correct = true } = {}) {
     for (let i = 0; i < times; i += 1) {
+      const me = await docPlayer(student.name);
+      const q = await docQuestion(me.index);
+      const options = q?.options || [];
+      const answerIdx = options.findIndex((o) => o === q.answer);
+      let pick = answerIdx;
+      if (!correct || pick < 0) pick = options.findIndex((o, i2) => i2 !== answerIdx);
+      if (pick < 0) pick = 0;
       const before = await student.page.locator('[data-testid="battle-question"]').innerText();
-      await student.page.locator('[data-testid="battle-option-0"]').click();
+      await student.page.locator(`[data-testid="battle-option-${pick}"]`).click();
       await student.page.waitForFunction((prev) => {
         const el = document.querySelector('[data-testid="battle-question"]');
         return el && el.innerText !== prev;
@@ -127,7 +152,7 @@ try {
   await answer(students[0], 3);
   await answer(students[1], 2);
   await answer(students[2], 2);
-  await answer(students[3], 2);
+  await answer(students[3], 1, { correct: false });
   await sleep(1500);
 
   const docPlay = await readRoom(token, code);
@@ -137,7 +162,7 @@ try {
     Number(first?.q_index?.integerValue ?? -9) === 2 && !!first?.last_choice?.stringValue
       && ['booleanValue' in (first?.last_correct || {}), true].includes(true),
     `q_index=${first?.q_index?.integerValue} last_choice=${first?.last_choice?.stringValue} last_correct=${first?.last_correct?.booleanValue} score=${first?.score?.integerValue}`);
-  check('4명 순위·점수 기록', players.length === 4 && players.some((p) => Number(p.score?.integerValue || 0) > 0),
+  check('4명 순위·점수 기록 (정답 100점씩)', players.length === 4 && players.some((p) => Number(p.score?.integerValue || 0) >= 100),
     players.map((p) => `${p.name?.stringValue}:${p.index?.integerValue}/${p.score?.integerValue}`).join(' '));
 
   /* ── ⑤ 중계화면 (1280×720) ── */
@@ -155,9 +180,9 @@ try {
     phoneTexts.push((await stage.locator(`[data-testid="battle-stage-mini-phone-${i}"]`).innerText()).replace(/\s+/g, ' '));
   }
   check('미니 핸드폰 4대에 학생 4명 이름', names.every((n, i) => phoneTexts[i].includes(n)), phoneTexts.map((t) => t.slice(0, 26)).join(' | '));
-  check('미니 폰에 실시간 풀이(문제·정답 표시)',
-    phoneTexts.some((t) => /정답!|오답/.test(t)) && phoneTexts.every((t) => /Q\d+\/\d+/.test(t)),
-    phoneTexts.map((t) => (t.match(/문제 \d+|Q\d+\/\d+|정답!|오답/) || [''])[0]).join(' | '));
+  check('미니 폰에 실시간 풀이(문제·정답/오답 모두)',
+    phoneTexts.some((t) => /정답! \+100P/.test(t)) && phoneTexts.some((t) => /오답/.test(t)) && phoneTexts.every((t) => /Q\d+\/\d+/.test(t)),
+    phoneTexts.map((t) => (t.match(/Q\d+\/\d+|정답! \+\d+P|오답/) || ['']).join(' ')).join(' | '));
 
   const bigText = (await stage.locator('[data-testid="battle-stage-question-card"]').innerText()).replace(/\s+/g, ' ');
   check('큰 문제 카드에 문제·보기 4칸', (await stage.locator('[data-testid="battle-stage-option-3"]').count()) === 1, bigText.slice(0, 90));
