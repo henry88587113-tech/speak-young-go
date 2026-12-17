@@ -53,6 +53,6 @@ if git diff --cached --quiet; then
   exit 0
 fi
 git -c user.name="henry88587113-tech" -c user.email="henry88587113@gmail.com" \
-  commit -qm "deploy: 실시간 오류 수집·버그 신고 버튼 · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  commit -qm "${DEPLOY_MSG:-deploy: 실시간 오류 수집·버그 신고 버튼} · $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 git push -q origin HEAD:gh-pages
 echo "deployed -> https://henry88587113-tech.github.io/speak-young-go/"
