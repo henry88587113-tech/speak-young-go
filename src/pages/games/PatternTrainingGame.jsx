@@ -419,6 +419,12 @@ export default function PatternTrainingGame() {
     setIsComplete(true);
     confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
 
+    // 비로그인(체험) 학습자는 저장할 계정이 없다 — user.id 를 읽다가 화면이 로그인으로 튕기던 문제(2026-12-17).
+    if (!user?.id) {
+      setSaveStatus("guest");
+      return;
+    }
+
     const totalCount = correctCount + incorrectCount;
     const timeSpent = Math.round((Date.now() - gameStartTimeRef.current) / 1000);
 
@@ -498,6 +504,11 @@ export default function PatternTrainingGame() {
           </div>
 
           {/* 저장 상태 표시 */}
+          {saveStatus === "guest" && (
+            <div className="mb-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              로그인하면 이번 학습 결과가 내 기록에 저장돼요.
+            </div>
+          )}
           {saveStatus === "saving" && (
             <div className="mb-4 flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin" />
