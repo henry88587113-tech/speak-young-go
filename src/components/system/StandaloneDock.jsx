@@ -56,7 +56,7 @@ export default function StandaloneDock() {
   };
 
   return (
-    <div className="fixed z-[60] right-2 bottom-2 sm:right-3 sm:bottom-3 flex flex-col items-end gap-2 print:hidden">
+    <div className="fixed z-[60] left-2 bottom-2 sm:left-3 sm:bottom-3 flex flex-col items-start gap-2 print:hidden">
       {open && (
         <div className="w-72 rounded-2xl border border-border bg-card shadow-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3 bg-primary text-white">

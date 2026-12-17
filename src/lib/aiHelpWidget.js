@@ -673,7 +673,7 @@ export function installAiHelp(siteConfig, options = {}) {
 
   function positionByBottomBars() {
     const bars = measureBottomBars(document, window);
-    const bugClearance = 58; // 🐛 버그 신고 버튼(40px, bottom 10px) 위로 띄운다
+    const bugClearance = 64; // 🐛 버그 신고 버튼(40px, bottom 10px) 위로 14px 띄운다 — 두 버튼이 겹치지 않게
     const bottom = bars > 0 ? Math.max(bugClearance, bars + 12) : bugClearance;
     root.style.setProperty('--ahw-bottom', `${bottom}px`);
   }

@@ -88,11 +88,13 @@ const EXPERIENCE = [
     cta: "교재 넘겨 보기",
   },
   {
-    to: "/listen-and-repeat",
+    // 상단 메뉴의 「듣기 교재」와 같은 화면(/listening-textbooks).
+    // 예전에는 /listen-and-repeat(내 이미지·PDF로 듣기)로 잘못 연결돼 있었다.
+    to: "/listening-textbooks",
     icon: Mic,
     title: "듣고 따라 말하기 교재",
-    desc: "원어민 발음을 듣고 그대로 따라 말해 보세요. 발음·억양이 바로 잡힙니다.",
-    cta: "따라 말해 보기",
+    desc: "영고 듣기 교재로 원어민 발음을 듣고 그대로 따라 말해 보세요. 발음·억양이 바로 잡힙니다.",
+    cta: "듣기 교재 보기",
   },
   {
     to: "/games",
@@ -167,7 +169,7 @@ const GROUP = [
     spec: "주 3회 · 월 12회",
     hours: "월 18시간",
     price: "329,000",
-    desc: "매일 말하고 빨리 늘고 싶은 분",
+    desc: "주 3회, 가장 빠르게 늘고 싶은 분",
     featured: false,
   },
 ];
@@ -224,7 +226,7 @@ const FAQ = [
   },
   {
     q: "체험 수업이 있나요?",
-    a: "전화상담 후 첫 수업을 체험으로 진행할 수 있습니다. 아래 교재·게임·AI 회화는 결제 없이 지금 바로 써 볼 수 있습니다.",
+    a: "전화상담 후 첫 수업을 체험으로 진행할 수 있습니다. 위 교재·게임·AI 회화는 결제 없이 지금 바로 써 볼 수 있습니다.",
   },
 ];
 
@@ -306,7 +308,9 @@ export default function StudyPage() {
   const [storedOffline, setStoredOffline] = useState(false);
 
   const applyRef = useRef(null);
-  const formRef = useRef(null);
+  const videoRef = useRef(null); // 소개 영상 + 4단계 카드
+  const expRef = useRef(null); // 교재·게임 체험 카드
+  const formRef = useRef(null); // 신청서 카드
   const nameRef = useRef(null);
 
   // 영업사원 링크(?ref=) 코드 — 게임·교재를 구경하고 돌아와도 유지된다.
@@ -450,7 +454,7 @@ export default function StudyPage() {
               </button>
               <button
                 type="button"
-                onClick={() => scrollTo(formRef)}
+                onClick={() => scrollTo(expRef)}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/5 px-6 py-4 text-[15px] font-bold text-white hover:bg-white/10 transition-colors"
               >
                 <PlayCircle className="h-5 w-5" />
@@ -461,7 +465,7 @@ export default function StudyPage() {
             <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] font-semibold text-white/65">
               <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-secondary" /> {t("study.consultOnly")}</span>
               <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-secondary" /> 30초면 끝</span>
-              <span className="inline-flex items-center gap-1.5"><Users className="h-4 w-4 text-secondary" /> 초등 ~ 성인</span>
+              <span className="inline-flex items-center gap-1.5"><Users className="h-4 w-4 text-secondary" /> 초등~성인</span>
             </div>
 
             {refCode && (
@@ -475,7 +479,7 @@ export default function StudyPage() {
       </section>
 
       {/* ─────────── 소개 영상 + 4단계 ─────────── */}
-      <section ref={formRef} className="max-w-6xl mx-auto px-4 sm:px-6 -mt-8 sm:-mt-12 relative">
+      <section ref={videoRef} className="max-w-6xl mx-auto px-4 sm:px-6 -mt-8 sm:-mt-12 relative">
         <div className="rounded-3xl bg-white shadow-2xl border border-border overflow-hidden">
           <div className="grid lg:grid-cols-5">
             <div className="lg:col-span-3 bg-[#0b1a2b] relative aspect-video lg:aspect-auto lg:min-h-[320px]">
@@ -567,7 +571,7 @@ export default function StudyPage() {
       </section>
 
       {/* ─────────── 교재·게임 체험 ─────────── */}
-      <section className="mt-14 sm:mt-20 bg-white border-y border-border">
+      <section ref={expRef} className="mt-14 sm:mt-20 bg-white border-y border-border scroll-mt-24">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
@@ -710,10 +714,10 @@ export default function StudyPage() {
             <div className="mt-5 rounded-2xl bg-primary text-white p-5">
               <div className="text-[11.5px] font-bold text-white/60">연락 가능 시간</div>
               <div className="mt-1 flex items-center gap-2 text-xl font-black tracking-tight">
-                <Clock className="h-5 w-5 text-secondary" /> 평일 10:00 ~ 19:00
+                <Clock className="h-5 w-5 text-secondary" /> 평일 10:00 ~ 21:00
               </div>
               <div className="mt-1 text-[11.5px] font-semibold text-white/60">
-                수업 신청서를 남겨 주시면 고르신 시간에 맞춰 담당 선생님이 연락드립니다.
+                점심시간(12:00~14:00)은 제외입니다. 신청서에 고르신 시간에 맞춰 담당 선생님이 연락드립니다.
               </div>
             </div>
           </div>

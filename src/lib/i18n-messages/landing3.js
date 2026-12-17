@@ -148,7 +148,7 @@ export default {
 
   // ── 푸터 ───────────────────────────────────────────────
   "footer.brand": ["영고클릭", "YoungGoClick", "ヤングゴクリック", "永高点击", "YoungGoClick", "YoungGoClick"],
-  "footer.desc1": ["코리언클릭 국제교육원 24 년 노하우가 담긴", "Built on 24 years of know-how from the KoreanClick Institute", "コリアンクリック国際教育院24年のノウハウを込めた", "凝聚 KoreanClick 国际教育院 24 年经验的", "Con 24 años de experiencia del Instituto KoreanClick", "Đúc kết 24 năm kinh nghiệm của Học viện KoreanClick"],
+  "footer.desc1": ["코리언클릭 국제교육원 24년 노하우가 담긴", "Built on 24 years of know-how from the KoreanClick Institute", "コリアンクリック国際教育院24年のノウハウを込めた", "凝聚 KoreanClick 国际教育院 24 年经验的", "Con 24 años de experiencia del Instituto KoreanClick", "Đúc kết 24 năm kinh nghiệm của Học viện KoreanClick"],
   "footer.desc2": ["디지털 영어 학습 플랫폼", "digital English learning platform", "デジタル英語学習プラットフォーム", "数字英语学习平台", "plataforma digital de aprendizaje de inglés", "nền tảng học tiếng Anh số"],
   "footer.services": ["서비스", "Services", "サービス", "服务", "Servicios", "Dịch vụ"],
   "footer.games": ["영어교재게임", "Textbook games", "英語教材ゲーム", "英语教材游戏", "Juegos de libros", "Trò chơi sách tiếng Anh"],
