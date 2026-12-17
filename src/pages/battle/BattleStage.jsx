@@ -85,7 +85,7 @@ function formatClock(ms) {
 function buildTickerText({ room, ranked, total, currentIndex, finished, t }) {
   if (!room) return t('battle.stage.tickerIdle');
   const parts = [];
-  parts.push(`${room.level_label || ''} ${room.unit_title || ''}`.trim());
+  parts.push(String(room.unit_title || '').trim());
   parts.push(`${t('battle.lobby.code')} ${room.code}`);
   if (finished) {
     parts.push(t('battle.stage.finalTicker'));
@@ -222,7 +222,7 @@ function MiniPhone({ player, room, total, playing, active, t }) {
           view.lastCorrect ? (
             <><CheckCircle2 className="h-[clamp(8px,0.72vw,13px)] w-[clamp(8px,0.72vw,13px)]" /> {t('battle.stage.correct')} +{scorePer}P</>
           ) : (
-            <><XCircle className="h-[clamp(8px,0.72vw,13px)] w-[clamp(8px,0.72vw,13px)]" /> {t('battle.stage.wrong', { answer: String(q?.answer || '').slice(0, 8) })}</>
+            <><XCircle className="h-[clamp(8px,0.72vw,13px)] w-[clamp(8px,0.72vw,13px)]" /> {t('battle.stage.wrong', { answer: String(q?.answer || '').length > 8 ? `${String(q?.answer || '').slice(0, 8)}…` : String(q?.answer || '') })}</>
           )
         ) : (
           <><span className="h-[clamp(4px,0.3vw,6px)] w-[clamp(4px,0.3vw,6px)] animate-pulse rounded-full bg-sky-300" /> {playing ? t('battle.stage.solving') : t('battle.stage.waiting')}</>
@@ -354,10 +354,13 @@ export default function BattleStage() {
   const done = ranked.filter((p) => p.finished_ms).length;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#03060d] p-0 sm:p-4">
+    <div className="flex h-screen w-full items-center justify-center overflow-hidden bg-[#03060d] p-0 sm:p-3">
       <div
-        className="po-navy relative flex aspect-video w-full max-w-[1600px] flex-col overflow-hidden text-slate-100 ring-1 ring-amber-200/25"
-        style={{ boxShadow: '0 0 0 1px rgba(246,222,148,.12), 0 40px 90px rgba(0,0,0,.7)' }}
+        className="po-navy relative flex aspect-video flex-col overflow-hidden text-slate-100 ring-1 ring-amber-200/25"
+        style={{
+          width: 'min(1600px, 100%, calc((100vh - 1.5rem) * 16 / 9))',
+          boxShadow: '0 0 0 1px rgba(246,222,148,.12), 0 40px 90px rgba(0,0,0,.7)',
+        }}
         data-testid="battle-stage"
       >
         <div className="pointer-events-none absolute -left-[8%] top-0 h-[62%] w-[46%] bg-[radial-gradient(circle_at_top_left,rgba(190,18,60,0.18),transparent_66%)]" />
@@ -393,7 +396,7 @@ export default function BattleStage() {
             <span className="shrink-0 font-mono text-[clamp(9px,0.86vw,15px)] font-bold tracking-[0.12em] text-amber-100/80" data-no-i18n>
               {room.code}
             </span>
-            {room.level_label ? (
+            {room.level_label && !String(room.unit_title || '').includes(room.level_label) ? (
               <>
                 <span className="h-[1vw] w-px shrink-0 bg-amber-200/25" />
                 <span className="shrink-0 truncate text-[clamp(9px,0.82vw,14px)] font-semibold text-slate-400">{room.level_label}</span>
