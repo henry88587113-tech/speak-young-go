@@ -108,7 +108,7 @@ export const AI_HELP_SITE = {
     },
     {
       id: 'call',
-      strong: ['예약 전화', '전화', '전화오', '전화 와'],
+      strong: ['예약 전화', '전화', '전화오', '전화 와', '아바타 전화', 'ai 전화', '전화 영어', '전화영어'],
       keywords: {
         ko: ['전화', '예약', '통화', '콜', '먼저 전화', '걸어'],
         en: ['call', 'phone', 'reservation', 'schedule a call'],
