@@ -9,6 +9,7 @@ import { syncWebzineSeed, syncDemoBuddyLinks } from '@/api/seedSync'
 import '@/index.css'
 import '@/game-ui.css'
 import { installErrorCollector, installBugButton } from '@/lib/errorReporter'
+import { installAppInstallCounter } from '@/lib/appInstallCounter'
 import { installAiHelp } from '@/lib/aiHelpWidget'
 import { AI_HELP_SITE } from '@/lib/aiHelpSite'
 
@@ -24,6 +25,9 @@ if (typeof document !== 'undefined') {
   if (document.body) installBugButton({ site: 'younggo' })
   else document.addEventListener('DOMContentLoaded', () => installBugButton({ site: 'younggo' }))
 }
+
+// 📲 앱 설치(다운로드) 카운터 — 홈 화면 앱으로 열렸거나 방금 설치했을 때 1기기 1회 기록(관제탑 숫자)
+installAppInstallCounter({ site: 'younggo' })
 
 // 💬 AI 안내 도우미 — 내장 FAQ(즉시) + 무료 LLM(0원) 폴백 (우하단 🐛 버튼 위에 뜬다)
 if (typeof document !== 'undefined') {
