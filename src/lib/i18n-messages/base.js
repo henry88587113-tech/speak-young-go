@@ -172,7 +172,7 @@ export default {
   "webzine.accessSample": ["샘플", "Sample", "サンプル", "样例", "Muestra", "Bản mẫu"],
   "webzine.accessAssigned": ["개별 지정", "Assigned", "個別指定", "个别指定", "Asignado", "Chỉ định riêng"],
   "webzine.badgeSample": ["샘플", "Sample", "サンプル", "样例", "Muestra", "Bản mẫu"],
-  "webzine.btnFlip": ["📖 책 넘겨보기", "📖 Turn the pages", "📖 ページをめくる", "📖 翻书看看", "📖 Pasar las páginas", "📖 Lật trang"],
+  "webzine.btnFlip": ["책 넘겨보기", "Turn the pages", "ページをめくる", "翻书看看", "Pasar las páginas", "Lật trang"],
   "webzine.btnOpen": ["교재 열기", "Open book", "教材を開く", "打开教材", "Abrir libro", "Mở sách"],
   "webzine.btnSite": ["사이트에서 보기", "View on site", "サイトで見る", "在网站上查看", "Ver en el sitio", "Xem trên trang"],
   "webzine.btnSample": ["샘플 보기", "See sample", "サンプルを見る", "查看样例", "Ver muestra", "Xem bản mẫu"],

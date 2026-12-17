@@ -65,7 +65,8 @@ export default {
   "gc2.prevStep": ["이전 단계 참고", "See the previous step", "前の段階を参考", "参考上一步", "Ver el paso anterior", "Tham khảo bước trước"],
   "gc2.stepOf": ["{a}단계 / {b}단계", "Step {a} / {b}", "{a}段階 / {b}段階", "第 {a} / {b} 步", "Paso {a} / {b}", "Bước {a} / {b}"],
   "gc2.showHint": ["힌트 보기 (-50점)", "Show hint (-50 pts)", "ヒントを見る（-50点）", "查看提示（-50 分）", "Ver pista (-50 pts)", "Xem gợi ý (-50 điểm)"],
-  "gc2.listenNative": ["🔊 원어민 발음 듣기", "🔊 Hear the native pronunciation", "🔊 ネイティブの発音を聞く", "🔊 听母语发音", "🔊 Escuchar la pronunciación nativa", "🔊 Nghe phát âm bản ngữ"],
+  // 버튼 안에 🔊 아이콘을 따로 그리므로 문구에는 이모지를 넣지 않는다(아이콘 2개 중복 방지)
+  "gc2.listenNative": ["원어민 발음 듣기", "Hear the native pronunciation", "ネイティブの発音を聞く", "听母语发音", "Escuchar la pronunciación nativa", "Nghe phát âm bản ngữ"],
   "gc2.micUnavailable": ["마이크를 사용할 수 없어요", "The microphone is not available", "マイクが使えません", "无法使用麦克风", "El micrófono no está disponible", "Không dùng được micro"],
   "gc2.micHelp": [
     "브라우저 마이크 권한을 허용하거나 Chrome을 사용해주세요",

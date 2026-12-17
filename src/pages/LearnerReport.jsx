@@ -368,8 +368,8 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
               <TabsTrigger value="calendar" className="gap-1.5"><Activity    className="w-4 h-4" /> 학습 캘린더</TabsTrigger>
               <TabsTrigger value="games"    className="gap-1.5"><BarChart2   className="w-4 h-4" /> 게임별 분석</TabsTrigger>
               <TabsTrigger value="words"    className="gap-1.5"><AlertCircle className="w-4 h-4" /> 취약 단어</TabsTrigger>
-              <TabsTrigger value="listening" className="gap-1.5"><Headphones className="w-4 h-4" /> 🎧 듣고 따라 말하기</TabsTrigger>
-              <TabsTrigger value="webzine-listening" className="gap-1.5"><BookOpen className="w-4 h-4" /> 📖 교재 듣기</TabsTrigger>
+              <TabsTrigger value="listening" className="gap-1.5"><Headphones className="w-4 h-4" /> 듣고 따라 말하기</TabsTrigger>
+              <TabsTrigger value="webzine-listening" className="gap-1.5"><BookOpen className="w-4 h-4" /> 교재 듣기</TabsTrigger>
             </TabsList>
 
             {/* 요일별 학습 탭 */}

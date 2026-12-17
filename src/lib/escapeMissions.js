@@ -57,27 +57,19 @@ export function isMissionCorrect(item, response) {
 
 /**
  * 문 종류 배치 — 문 개수만큼 미션 종류를 정한다. 마지막 문은 언제나 보스.
- *  · 타이핑·나열은 문 사이에 고르게 퍼뜨리고, 남는 문은 객관식으로 채운다.
- *  · 문이 6개 이상이면 타이핑·나열을 두 번씩 넣어 한 판에 여러 번 만나게 한다.
+ *  · 일반 문(0 … n-2)은 객관식·타이핑·나열을 1:1:1 로 번갈아 배치한다(객관식 쏠림 금지).
+ *    시작 종류를 한 칸씩 밀어, 판마다 첫 문이 늘 객관식이 되지 않게 한다.
+ *  · 문이 1개면 그 한 문이 보스다.
+ *  · 성헌님 지시(2026-12-17): "방탈출 게임 문제를 골고루 배치해줘"
  */
 export function missionPlan(doorCount) {
   const n = Math.max(1, Math.floor(Number(doorCount) || 0));
-  const normal = Math.max(0, n - 1);
-  const kinds = new Array(normal).fill(MISSION_CHOICE);
-  const specials = normal <= 0 ? [] : [MISSION_TYPING, MISSION_ORDER];
-  if (normal >= 6) specials.push(MISSION_TYPING, MISSION_ORDER);
-  specials.forEach((kind, i) => {
-    const slot = Math.min(normal - 1, Math.max(0, Math.round((normal * (i + 1)) / (specials.length + 1)) - 1));
-    let target = slot;
-    let step = 0;
-    // 이미 찬 자리면 옆으로 비켜 간다
-    while (kinds[target] !== MISSION_CHOICE && step < normal) {
-      step += 1;
-      target = (slot + step) % normal;
-    }
-    kinds[target] = kind;
-  });
-  if (n >= 1) kinds.push(MISSION_BOSS);
+  if (n <= 1) return [MISSION_BOSS];
+  const normal = n - 1;
+  const cycle = [MISSION_CHOICE, MISSION_TYPING, MISSION_ORDER];
+  const kinds = [];
+  for (let i = 0; i < normal; i += 1) kinds.push(cycle[i % cycle.length]);
+  kinds.push(MISSION_BOSS);
   return kinds;
 }
 

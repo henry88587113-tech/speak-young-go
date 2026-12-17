@@ -82,8 +82,14 @@ const THANKS_WORDS = ['고마', '감사', '땡큐', 'thank', 'thx', 'thanks'];
  * "제공된 정보에 없습니다" 류의 회피 답 — 이 답은 사용자에게 아무 도움도 안 되므로 버리고 매뉴얼로 답한다.
  * (사이트에 정말 없는 기능을 "없다"고 알려 주는 정상 답변과는 다르다: 아래는 '모르겠다'는 뜻의 표현만 잡는다.)
  */
+/** 짧은 후속 질문을 알아보는 표지 — 앞 대화 주제를 이어받아 답한다 */
+const FOLLOWUP_RE = /(그럼|그러면|그렇다면|그거|그건|그게|이후|그 다음|그다음|계속|더 자세히|자세히|왜|어떻게|학생|선생님|then|what about|how about|and |after that|more detail)/;
+
 const REFUSAL_RE =
   /(제공된\s*(?:정보|자료|안내)에\s*(?:는\s*)?없|정보가\s*없(?:어서|습니다|네요)|안내(?:드리기|해\s*드리기|를\s*드리기)\s*어렵|확인(?:이|할\s*수)\s*없(?:어|습니다|네요)|찾을\s*수\s*없(?:어|습니다)|죄송(?:하지만|합니다만)[^.]{0,20}(?:없|어렵)|not\s+(?:able\s+to|sure\s+(?:about|of))|i\s+(?:don'?t|do\s+not)\s+(?:have|know)|no\s+(?:information|details)|can'?t\s+(?:confirm|find)\s+(?:that|this))/i;
+
+const ICON_CLOSE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+const ICON_SEND = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.5 12h13"/><path d="M12 5.5l6.5 6.5-6.5 6.5"/></svg>`;
 
 const langLabel = (code) =>
   ({
@@ -352,7 +358,7 @@ function pageContext(site) {
   }
 }
 
-function buildSystemPrompt(site, answerLang, ctx) {
+function buildSystemPrompt(site, answerLang, ctx, topic = '') {
   const linkLines = Object.keys(site.links)
     .map((id) => `  ${id} — ${site.links[id].ko} / ${site.links[id].en}`)
     .join('\n');
@@ -360,6 +366,7 @@ function buildSystemPrompt(site, answerLang, ctx) {
     `You are the live in-site help consultant ("AI 안내 도우미") inside the real website ${site.name.ko} (${site.name.en})${site.url ? ` at ${site.url}` : ''}.`,
     'A visitor is chatting with you in the help window at the bottom right of the page. You explain this website; you are not a tutor and you do not role-play.',
     ctx && ctx.path ? `The visitor is looking at this page right now: ${ctx.path}${ctx.title ? ` (title: ${ctx.title})` : ''}` : '',
+    topic ? `The conversation so far has been about: "${topic}". A short new message is most likely a follow-up on that same topic (for example: free AI trial 5 times → then paid plan) — answer inside that topic first, and do not switch to an unrelated menu or price list.` : '',
     '',
     '=== FACT SHEET — the only things you may state as true ===',
     site.facts,
@@ -411,7 +418,7 @@ function parseLooseJson(text) {
   return null;
 }
 
-async function askFreeLLM(site, question, answerLang, history) {
+async function askFreeLLM(site, question, answerLang, history, topic = '') {
   if (llmCalls() >= SESSION_LLM_LIMIT) return { ok: false, reason: 'session_limit' };
   if (breakerOpen()) return { ok: false, reason: 'breaker' };
   const controller = new AbortController();
@@ -432,7 +439,7 @@ async function askFreeLLM(site, question, answerLang, history) {
         outputMode: 'raw',
         maxTokens: 420,
         temperature: 0.3,
-        systemPrompt: buildSystemPrompt(site, answerLang, pageContext(site)),
+        systemPrompt: buildSystemPrompt(site, answerLang, pageContext(site), topic),
         messages,
       }),
       signal: controller.signal,
@@ -510,6 +517,7 @@ const CSS = `
 .ahw-title small{font-size:11px;font-weight:700;opacity:.9;background:rgba(255,255,255,.18);padding:2px 7px;border-radius:999px;white-space:nowrap}
 .ahw-tools{display:flex;align-items:center;gap:6px}
 .ahw-tools button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:9px;padding:5px 8px;
+  display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;
   font:800 11px/1 system-ui,-apple-system,sans-serif;cursor:pointer}
 .ahw-tools button:hover{background:rgba(255,255,255,.3)}
 .ahw-body{flex:1;overflow-y:auto;padding:12px;background:#f8fafc;display:flex;flex-direction:column;gap:10px;
@@ -542,13 +550,17 @@ const CSS = `
   font-family:inherit;outline:none;background:#f8fafc;color:#0f172a}
 .ahw-form input:focus{border-color:#6366f1;background:#fff}
 .ahw-form button{border:0;border-radius:11px;background:#0f172a;color:#fff;font:800 14px/1 system-ui,sans-serif;
+  display:inline-flex;align-items:center;justify-content:center;min-width:46px;
   padding:0 14px;cursor:pointer}
 .ahw-form button[disabled]{opacity:.5;cursor:default}
 .ahw-note{font-size:10px;color:#94a3b8;text-align:center;line-height:1.3}
 @media (max-width:520px){
-  .ahw-panel{left:8px;right:8px;width:auto;height:min(66vh,calc(100vh - var(--ahw-bottom,58px) - 130px))}
+  /* 폰에서는 두 버튼을 맨 아래 한 줄로 나란히 둔다 — 화면 가운데 카드/버튼을 가리지 않게 */
+  .ahw-fab{right:52px;bottom:calc(8px + env(safe-area-inset-bottom));width:44px;height:44px}
+  .ahw-ring{right:52px;bottom:calc(8px + env(safe-area-inset-bottom));width:44px;height:44px}
+  .ahw-panel{left:8px;right:8px;width:auto;bottom:calc(60px + env(safe-area-inset-bottom));height:min(62vh,calc(100vh - 80px))}
   .ahw-fab .ahw-fab-txt{display:none}
-  .ahw-fab{padding:0;width:48px;justify-content:center}
+  .ahw-fab{padding:0;justify-content:center}
 }
 @media print{.ahw-fab,.ahw-panel,.ahw-ring{display:none !important}}
 `;
@@ -624,7 +636,7 @@ export function installAiHelp(siteConfig, options = {}) {
       <div class="ahw-title"><b data-ahw="title"></b><small data-ahw="site"></small></div>
       <div class="ahw-tools">
         <button type="button" data-ahw="lang" title="한국어 / English">EN</button>
-        <button type="button" data-ahw="close" aria-label="닫기">✕</button>
+        <button type="button" data-ahw="close" aria-label="닫기">${ICON_CLOSE}</button>
       </div>
     </header>
     <div class="ahw-body" data-ahw="body" aria-live="polite"></div>
@@ -632,7 +644,7 @@ export function installAiHelp(siteConfig, options = {}) {
       <div class="ahw-chips" data-ahw="chips"></div>
       <form class="ahw-form" data-ahw="form">
         <input data-ahw="input" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" />
-        <button type="submit" data-ahw="send">➤</button>
+        <button type="submit" data-ahw="send">${ICON_SEND}</button>
       </form>
       <div class="ahw-note" data-ahw="note"></div>
     </div>`;
@@ -654,6 +666,8 @@ export function installAiHelp(siteConfig, options = {}) {
   let lang = options.lang === 'en' || options.lang === 'ko' ? options.lang : siteLang();
   let opened = false;
   let busy = false;
+  /* 지금까지 이야기한 주제 — 짧은 후속 질문("그럼 5회 이후엔요?")을 앞 맥락에서 읽는다 */
+  let topic = '';
   const history = []; // {role, content} 최근 대화만 서버로 보낸다 (맥락 이어받기)
 
   const t = () => TEXT[lang] || TEXT.ko;
@@ -663,7 +677,7 @@ export function installAiHelp(siteConfig, options = {}) {
     titleEl.textContent = t().title;
     siteEl.textContent = site.name[lang] || site.name.ko;
     input.placeholder = t().placeholder;
-    sendBtn.textContent = '➤';
+    sendBtn.innerHTML = ICON_SEND;
     sendBtn.setAttribute('aria-label', t().send);
     noteEl.textContent = t().note;
     langBtn.textContent = lang === 'ko' ? 'EN' : '한국어';
@@ -753,9 +767,16 @@ export function installAiHelp(siteConfig, options = {}) {
   }
 
   /** 내장 매뉴얼 답 — 어떤 경우에도 "정보 없음"으로 끝나지 않는다. */
-  function localAnswer(question, strict = true) {
-    const intent = matchIntent(site, question, strict ? 2 : 1);
-    if (!intent) return null;
+  function localAnswer(question, strict = true, ctxQuestion = '') {
+    const minScore = strict ? 2 : 1;
+    let intent = matchIntent(site, question, minScore);
+    // 후속 질문은 앞 질문과 이어 붙여 한 번 더 찾는다("5회 무료 이후 유료 결제" 뒤의 "그럼 학생은요?" 같은 말)
+    const isFollowUp = FOLLOWUP_RE.test(normalize(question)) || normalize(question).split(' ').filter(Boolean).length <= 3;
+    if (ctxQuestion && isFollowUp && (!intent || intent.special)) {
+      const merged = matchIntent(site, `${ctxQuestion} ${question}`, minScore);
+      if (merged && !merged.special) intent = merged;
+    }
+    if (!intent) return ctxQuestion ? localAnswer(ctxQuestion, strict) : null;
     if (intent.special === 'thanks') {
       return { text: t().thanks, links: [], followups: defaultChips(), tag: t().tagFaq, tagKind: '' };
     }
@@ -764,7 +785,7 @@ export function installAiHelp(siteConfig, options = {}) {
     }
     const ans = answerFromIntent(intent);
     if (!ans.text) return null;
-    return { ...ans, tag: t().tagFaq, tagKind: '' };
+    return { ...ans, intentId: intent.id, topic: ctxQuestion && isFollowUp ? `${ctxQuestion} · ${question}` : question, tag: t().tagFaq, tagKind: '' };
   }
 
   /** 매뉴얼에도 안 잡히는 질문의 마지막 그물 — 실제 메뉴 바로가기 + 되묻는 말. */
@@ -779,6 +800,7 @@ export function installAiHelp(siteConfig, options = {}) {
     renderChips(answer.followups && answer.followups.length ? answer.followups : defaultChips());
     history.push({ role: 'assistant', content: answer.text });
     if (history.length > HISTORY_KEEP) history.splice(0, history.length - HISTORY_KEEP);
+    if (answer.topic) topic = answer.topic;
   }
 
   async function ask(questionRaw) {
@@ -826,13 +848,15 @@ export function installAiHelp(siteConfig, options = {}) {
     // 3) 무료 LLM — 최근 대화를 함께 보내 티키타카 (2.2초 안에 오면 그 답)
     const typing = addMessage('bot', '', { typing: true });
     const started = Date.now();
-    const res = await askFreeLLM(site, question, answerLang, history.slice(0, -1));
+    const prevQuestion = [...history].reverse().find((m, i) => m.role === 'user' && i > 0)?.content || '';
+    const res = await askFreeLLM(site, question, answerLang, history.slice(0, -1), topic || prevQuestion);
     typing.remove();
     if (res.ok) {
       const answer = {
         text: res.reply,
         links: res.links,
         followups: res.followups,
+        topic: question,
         tag: t().tagAi,
         tagKind: 'ai',
       };
@@ -848,12 +872,14 @@ export function installAiHelp(siteConfig, options = {}) {
       }
     } else {
       // 4) 어떤 상황에서도 안내는 나간다 — 최신 매뉴얼(내장 FAQ → 메뉴 지도)
-      const manual = localAnswer(question, false) || guideAnswer();
+      //    짧은 후속 질문은 앞 주제(topic)와 이어 붙여 찾는다.
+      const manual = localAnswer(question, false, topic || prevQuestion) || guideAnswer();
       const text = manual.text || t().fallback;
       addMessage('bot', text, { tag: manual.tag || t().tagFallback, tagKind: manual.tagKind || 'fb', links: manual.links });
       renderChips(manual.followups && manual.followups.length ? manual.followups : defaultChips());
       history.push({ role: 'assistant', content: text });
       if (history.length > HISTORY_KEEP) history.splice(0, history.length - HISTORY_KEEP);
+      if (manual.topic) topic = manual.topic;
     }
     if (options.debug && typeof console !== 'undefined') {
       console.info('[aihelp]', site.apiSite, res.ok ? `ai:${res.provider}` : `fallback:${res.reason}`, `${Date.now() - started}ms`);

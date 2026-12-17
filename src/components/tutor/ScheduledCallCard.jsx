@@ -341,11 +341,20 @@ export default function ScheduledCallCard({
         )}
         <button
           type="button"
-          onClick={() => testNow()}
-          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-2.5 text-[12px] font-black text-amber-950 shadow-sm transition hover:brightness-105 active:scale-[0.99]"
+          onClick={() => { if (!locked) testNow(); }}
+          disabled={locked}
+          aria-disabled={locked}
+          title={locked ? '관리자 승인 후 이용할 수 있어요' : undefined}
+          className={cn(
+            'flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-[12px] font-black shadow-sm transition',
+            locked
+              ? 'cursor-not-allowed border border-slate-300 bg-slate-200 text-slate-700 shadow-none'
+              : 'bg-gradient-to-r from-amber-400 to-orange-500 text-amber-950 hover:brightness-105 active:scale-[0.99]',
+          )}
           data-testid="sched-test"
+          data-locked={locked ? 'true' : 'false'}
         >
-          <Zap className="h-4 w-4" /> {t('sched.test')}
+          {locked ? <Lock className="h-4 w-4" /> : <Zap className="h-4 w-4" />} {t('sched.test')}
         </button>
         {adminMode && (
           <button

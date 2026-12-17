@@ -73,7 +73,7 @@ export default function WebzineListeningTab({ userId }) {
     <div className="space-y-5">
       <div className="flex items-center gap-2">
         <BookOpen className="w-5 h-5 text-secondary" />
-        <h2 className="font-black text-primary">📖 일반 교재 듣기 학습</h2>
+        <h2 className="font-black text-primary">일반 교재 듣기 학습</h2>
       </div>
 
       <WebzineListeningSummary totals={report.totals} />

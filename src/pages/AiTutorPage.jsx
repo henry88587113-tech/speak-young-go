@@ -1153,11 +1153,12 @@ export default function AiTutorPage() {
                   <button
                     type="button"
                     disabled
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-200 px-3 py-3 text-[13px] font-bold text-slate-500"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-200 px-3 py-3 text-[13px] font-bold text-slate-700"
                     data-testid="tutor-call-start-locked"
                   >
                     <Lock className="h-4 w-4" />
                     {t('tutor.call.start')}
+                    <span className="rounded-full bg-slate-700 px-1.5 py-0.5 text-[10px] font-black text-white">잠김</span>
                   </button>
                   <p className="mt-1.5 text-[10.5px] leading-relaxed text-rose-700">{t('tutor.paywall.callLocked')}</p>
                   <button

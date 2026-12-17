@@ -290,7 +290,7 @@
         'animation:iux-in .18s ease-out;}' +
       '@keyframes iux-in{from{transform:translateY(10px) scale(.98);opacity:0}to{transform:none;opacity:1}}' +
       '.iux-x{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:#f1f5f9;' +
-        'color:#475569;font-size:16px;line-height:1;cursor:pointer;}' +
+        'color:#475569;font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}' +
       '.iux-ico{font-size:34px;line-height:1;margin:2px 0 10px;}' +
       '.iux-h{margin:0 0 6px;font-size:18px;font-weight:800;letter-spacing:-.02em;color:#0f172a;}' +
       '.iux-p{margin:0;font-size:13.5px;line-height:1.6;color:#4b5563;white-space:pre-line;}' +
@@ -342,7 +342,8 @@
     x.type = 'button';
     x.className = 'iux-x';
     x.setAttribute('aria-label', t('close'));
-    x.textContent = '✕';
+    /* 글꼴에 ✕ 글자가 없으면 ☒/네모로 깨지므로 아이콘(SVG)으로 그린다 */
+    x.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     x.addEventListener('click', close);
     card.appendChild(x);
     overlay.appendChild(card);

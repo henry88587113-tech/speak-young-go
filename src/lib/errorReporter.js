@@ -320,6 +320,10 @@ const CSS = `
   font-family:inherit;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 .bmn-bug-btn:hover{opacity:1;transform:translateY(-1px);background:rgba(15,23,42,.9)}
 .bmn-bug-btn:active{transform:translateY(0)}
+/* 폰: 💬 AI 버튼과 같은 줄에 작게 나란히 — 화면 가운데 콘텐츠를 가리지 않는다 */
+@media (max-width:520px){
+  .bmn-bug-btn{right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:36px;height:36px;font-size:16px}
+}
 @media print{.bmn-bug-btn{display:none}}
 .bmn-bug-back{position:fixed;inset:0;z-index:2147483001;background:rgba(2,6,23,.55);display:flex;
   align-items:flex-end;justify-content:center;padding:14px}

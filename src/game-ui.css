@@ -409,7 +409,10 @@ html[data-game-theme="A"] .gsh-pill.is-danger,
   text-align: left;
   cursor: pointer;
   transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-  word-break: break-word;
+  /* 영단어 중간이 끊겨 'knowled / ge' 처럼 두 줄로 내려가던 문제 — 단어 안쪽에서는 절대 줄바꾸지 않는다 */
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 /* 호버 테두리는 마우스가 실제로 움직인 뒤에만 보여 준다.
    (터치 기기에서 누른 자리에 hover 가 붙어 남거나, 다음 문항의 보기가 이전 선택처럼
@@ -452,7 +455,14 @@ html[data-game-theme="B"] .gopt[data-idx="3"] .gopt-badge { background: #D6408A;
 html[data-game-theme="C"] .gopt.is-selected .gopt-badge,
 html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-accent); color: #fff; }
 
-.gopt-text { flex: 1; min-width: 0; }
+.gopt-text {
+  flex: 1; min-width: 0;
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+/* 한 단어짜리 영단어 보기(relationship·knowledge·necessary 등)는 한 줄로 */
+.gopt[data-single-word="true"] .gopt-text { white-space: nowrap; letter-spacing: -0.01em; }
 .gopt-state {
   flex-shrink: 0; width: 30px; height: 30px; border-radius: 99px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -663,8 +673,12 @@ html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-acc
   .gsh-body { padding: 16px 14px 18px; }
   .gsh-foot { padding: 12px 14px; }
   .gopt-grid { gap: 10px; }
-  .gopt { min-height: 84px; padding: 12px 12px; gap: 10px; border-radius: 16px; }
-  html[data-game-theme="B"] .gopt { min-height: 96px; }
+  /* 모바일 2×2 에서도 긴 영단어가 한 줄에 들어가도록 글씨·여백·배지를 함께 줄인다 */
+  .gopt { min-height: 76px; padding: 10px 10px; gap: 8px; border-radius: 16px; font-size: clamp(11px, 3.2vw, 15px); }
+  html[data-game-theme="B"] .gopt { min-height: 84px; }
+  .gopt-badge { width: 30px; height: 30px; font-size: 15px; border-radius: 10px; }
+  .gopt-state { width: 24px; height: 24px; font-size: 13px; }
+  .gopt-tag { top: -9px; right: 10px; padding: 2px 8px; font-size: 10.5px; }
   .gq-card { padding: 16px; }
   .wrn-answers { grid-template-columns: 1fr; }
   .gcomp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -672,7 +686,7 @@ html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-acc
   .gcomp-hero { padding: 20px 18px; }
 }
 @media (max-width: 420px) {
-  html[data-game-theme="B"] .gopt { font-size: 24px; }
+  html[data-game-theme="B"] .gopt { font-size: clamp(11px, 3.2vw, 15px); }
   html[data-game-theme="B"] .gq-prompt { font-size: 25px; }
-  .gopt { font-size: 19px; }
+  .gopt { font-size: clamp(11px, 3.2vw, 15px); }
 }

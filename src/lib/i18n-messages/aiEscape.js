@@ -412,7 +412,8 @@ export default {
   'sched.custom': ['요일 선택', 'Pick days', '曜日を選択', '选择星期', 'Elegir días', 'Chọn thứ'],
   'sched.once': ['1회', 'Once', '1回', '一次', 'Una vez', 'Một lần'],
   'sched.daysShort': ['일,월,화,수,목,금,토', 'Sun,Mon,Tue,Wed,Thu,Fri,Sat', '日,月,火,水,木,金,土', '日,一,二,三,四,五,六', 'Dom,Lun,Mar,Mié,Jue,Vie,Sáb', 'CN,T2,T3,T4,T5,T6,T7'],
-  'sched.test': ['⚡ 10초 뒤 테스트 전화 받기', '⚡ Get a test call in 10 seconds', '⚡ 10秒後にテスト電話を受ける', '⚡ 10秒后接收测试电话', '⚡ Recibir llamada de prueba en 10 s', '⚡ Nhận cuộc gọi thử sau 10 giây'],
+  // 버튼 안에 ⚡(Zap) 아이콘을 따로 그리므로 문구에는 이모지를 넣지 않는다(아이콘 2개 중복 방지)
+  'sched.test': ['10초 뒤 테스트 전화 받기', 'Get a test call in 10 seconds', '10秒後にテスト電話を受ける', '10秒后接收测试电话', 'Recibir llamada de prueba en 10 s', 'Nhận cuộc gọi thử sau 10 giây'],
   'sched.testSoon': ['10초 뒤에 Ava가 전화를 겁니다. 다른 탭으로 가도 알림으로 알려 드려요.', 'Ava will call in 10 seconds. Switch tabs if you like — we will notify you.', '10秒後にAvaが電話します。別のタブに移動しても通知で知らせます。', '10秒后Ava会打来。切换到其他标签也会通知你。', 'Ava llamará en 10 segundos. Puedes cambiar de pestaña; te avisamos.', 'Ava sẽ gọi sau 10 giây. Bạn có thể chuyển tab, chúng tôi sẽ báo.'],
   'sched.open': ['예약 설정', 'Set schedule', '予約設定', '预约设置', 'Configurar', 'Cài đặt hẹn giờ'],
   'sched.dialogTitle': ['📞 예약 전화 설정', '📞 Scheduled call settings', '📞 予約電話の設定', '📞 预约电话设置', '📞 Ajustes de llamada programada', '📞 Cài đặt cuộc gọi hẹn giờ'],

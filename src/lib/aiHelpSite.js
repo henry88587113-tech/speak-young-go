@@ -58,6 +58,7 @@ export const AI_HELP_SITE = {
     '- 게임 화면에는 🐛 문항 신고 버튼이 있다. 한 번 누르면 지금 보고 있는 문제가 그대로 접수되어(1초 문항 신고) 개발팀이 확인한다.',
     '- 영어 방탈출(#/escape)은 미로에서 잠긴 문을 풀고 탈출하는 게임으로, 문제은행 340문항에서 4지선다·타이핑·문장 나열이 섞여 나온다.',
     '- AI 선생님 Ava(#/ai-tutor)는 화면에서 영어로 말하면 영어로 대답하고 틀린 문장을 그 자리에서 고쳐 준다. 무료 체험은 5회다.',
+    '- AI 아바타 대화는 무료 5회 뒤에 화면이 잠기고 [유료 이용 안내 보기]·[유료 이용권 문의하기]로 유료 이용권(구독) 안내가 뜬다. 사이트 안에서 카드 결제가 바로 되지는 않고, 유료 이용권 문의(메일)·개인레슨 신청(#/study)으로 이어진다. 게임·교재는 횟수 제한이 없다.',
     '- 예약 전화: AI 선생님이 먼저 전화를 거는 기능이다. #/ai-tutor 화면에서 시간을 예약하면 그 시간에 앱으로 전화가 온다(관리자가 배정하는 회원 통화도 있다).',
     '- 개인레슨 신청(#/study)은 이름·전화번호·통화 가능한 시간만 남기면 담당 선생님이 확인하고 연락드린다. 회원가입 없이도 신청할 수 있다.',
     '- #/study 화면의 요금제: 1:1 PERSONAL 60분 월 199,000원, 90분 월 299,000원. GROUP SPEAKING 90분 BASIC 월 129,000원, STANDARD 월 229,000원(추천), PREMIUM 월 329,000원. 모두 VAT 포함이고 교재비는 따로 없다.',
@@ -141,14 +142,14 @@ export const AI_HELP_SITE = {
     },
     {
       id: 'trial',
-      strong: ['무료 체험', '몇 회', '체험'],
+      strong: ['무료 체험', '몇 회', '체험', '유료', '유료 결제', '유료 이용', '이용권', '구독', '잠김', '잠겼'],
       keywords: {
-        ko: ['무료', '체험', '몇 회', '횟수', '제한', '잠금'],
-        en: ['free', 'trial', 'how many times', 'limit'],
+        ko: ['무료', '체험', '몇 회', '횟수', '제한', '잠금', '결제', '구독', '이후', '다 쓰면'],
+        en: ['free', 'trial', 'how many times', 'limit', 'paid', 'payment', 'subscribe', 'after'],
       },
       answer: {
-        ko: 'AI 대화 무료 체험은 5회예요. 5회를 다 쓰면 유료 안내가 뜨고, 계속하시려면 [개인레슨 신청]으로 이어 가시면 됩니다. 게임·교재는 횟수 제한 없이 보실 수 있어요.',
-        en: 'Free AI conversations: 5. After that a paid notice appears — 1:1 lesson application is the next step. Games and textbooks have no limit.',
+        ko: 'AI 대화 무료 체험은 5회예요. 5회를 다 쓰면 대화가 잠기고 화면에 [유료 이용 안내 보기]와 [유료 이용권 문의하기]가 떠요. 사이트 안에서 카드 결제가 바로 되지는 않고, 유료 이용권 문의(메일)나 [개인레슨 신청]으로 이어집니다. 게임·교재는 횟수 제한 없이 보실 수 있어요.',
+        en: 'Free AI conversations: 5. After that the screen locks and [See plan notice] / [Ask about a paid plan] appear. There is no card checkout inside the site — you reach a paid plan by asking (email) or through 1:1 lesson application. Games and textbooks have no limit.',
       },
       links: ['aiTutor', 'study'],
       followups: {

@@ -363,7 +363,7 @@ export default function ListenAndRepeat() {
           <Headphones className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-2xl font-black text-primary">🎧 듣고 따라 말하기</h1>
+          <h1 className="text-2xl font-black text-primary">듣고 따라 말하기</h1>
           <p className="text-sm text-muted-foreground">
             사진이나 PDF를 올리고, 영어 문장을 반복해서 들으며 따라 말해 보세요.
           </p>

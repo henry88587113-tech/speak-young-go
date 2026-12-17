@@ -2,13 +2,12 @@ import React, { useState, useEffect, useRef } from "react";
 import { getRouteQuery } from '@/lib/routeQuery';
 import { useOutletContext } from "react-router-dom";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
-import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Volume2, Mic, RotateCcw, Check, X, ArrowRight, Star, Trophy, Zap, AlertCircle, Loader2 } from "lucide-react";
+import { Volume2, Mic, RotateCcw, Check, ArrowRight, Star, Trophy, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import confetti from "canvas-confetti";
 import { useI18n } from "@/lib/i18n";
@@ -795,7 +794,7 @@ export default function PatternTrainingGame() {
                       key={`s3-${currentSentenceIndex}-${i}`}
                       onClick={() => handleStage3Answer(word === stage3BlankWord, currentSentence, word)}
                       variant="outline"
-                      className="rounded-xl py-6 text-lg"
+                      className="rounded-xl py-4 sm:py-6 px-2 text-[13px] sm:text-lg whitespace-nowrap [word-break:keep-all]"
                     >
                       {word}
                     </Button>

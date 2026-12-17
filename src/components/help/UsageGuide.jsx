@@ -222,16 +222,22 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
               flexShrink: 0,
               width: 32,
               height: 32,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
               borderRadius: 10,
               border: `1px solid ${palette.softBorder}`,
               background: palette.soft,
               color: palette.title,
-              fontSize: 16,
               lineHeight: 1,
               cursor: "pointer",
             }}
           >
-            ✕
+            {/* 글꼴에 ✕ 글자가 없으면 ☒/네모로 깨지므로 아이콘(SVG)으로 그린다 */}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6"
+              strokeLinecap="round" aria-hidden="true" focusable="false">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
 

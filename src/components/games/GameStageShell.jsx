@@ -19,6 +19,21 @@ import QuestionQuickReport from '@/components/games/QuestionQuickReport';
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+/* ✓ · ✕ 같은 글자는 글꼴에 없으면 ☒·네모로 깨진다 — 상태 표시는 SVG로 그린다 */
+function StateIcon({ kind, size = 16 }) {
+  return kind === 'check' ? (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M5 12.5l4.5 4.5L19 7" />
+    </svg>
+  ) : (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"
+      strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 export function GameStageButton({ children, variant = 'default', size, block, className = '', ...rest }) {
   const cls = [
     'gbtn',
@@ -52,7 +67,9 @@ export function GameFeedbackBanner({ type = 'info', title, desc, icon, children,
   const tone = type === 'success' ? 'is-success' : type === 'danger' ? 'is-danger' : 'is-info';
   return (
     <div className={`gfb ${tone}`} role="status" aria-live="polite" data-testid={testId || 'game-feedback'}>
-      <span className="gfb-icon" aria-hidden="true">{icon || (type === 'success' ? '✓' : type === 'danger' ? '✕' : 'i')}</span>
+      <span className="gfb-icon" aria-hidden="true">
+        {icon || (type === 'success' ? <StateIcon kind="check" size={18} /> : type === 'danger' ? <StateIcon kind="cross" size={18} /> : 'i')}
+      </span>
       <div style={{ minWidth: 0 }}>
         {title && <p className="gfb-title">{title}</p>}
         {desc && <p className="gfb-desc">{desc}</p>}
@@ -79,12 +96,15 @@ export function GameOptionButton({ label, index = 0, state = 'idle', showTag, on
   // 시안 A·C 는 알파벳(A·B·C·D), 시안 B 는 1~4 번호
   const theme = useGameUiTheme();
   const badge = theme === 'B' ? String(index + 1) : OPTION_LETTERS[index % OPTION_LETTERS.length];
+  /* 띄어쓰기가 없는 한 단어 보기는 좁은 폰 화면에서도 한 줄로 보여 준다 */
+  const singleWord = typeof label === 'string' && !/\s/.test(label.trim());
   return (
     <button
       type="button"
       className={cls.join(' ')}
       data-idx={index}
       data-state={state}
+      data-single-word={singleWord ? 'true' : 'false'}
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
@@ -93,8 +113,8 @@ export function GameOptionButton({ label, index = 0, state = 'idle', showTag, on
       {showTag && <span className="gopt-tag">{showTag}</span>}
       <span className="gopt-badge" aria-hidden="true">{badge}</span>
       <span className="gopt-text">{label}</span>
-      {state === 'correct' && <span className="gopt-state" aria-hidden="true">✓</span>}
-      {state === 'wrong' && <span className="gopt-state" aria-hidden="true">✕</span>}
+      {state === 'correct' && <span className="gopt-state" aria-hidden="true"><StateIcon kind="check" size={15} /></span>}
+      {state === 'wrong' && <span className="gopt-state" aria-hidden="true"><StateIcon kind="cross" size={15} /></span>}
     </button>
   );
 }
