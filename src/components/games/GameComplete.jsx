@@ -10,7 +10,7 @@ import { ref, onValue, off, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
-import { recordWrongAnswers, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
+import { recordWrongAnswers, recordQuizTotals, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
 import { GameStageButton } from "@/components/games/GameStageShell";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
@@ -88,6 +88,18 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
     recordedRef.current = true;
     try { recordWrongAnswers(gameType || 'game', wrongWords); } catch (e) { /* noop */ }
   }, [wrongWords, gameType, isTeamMode, isSoloMode]);
+
+  // 이번 판의 '푼 문제·맞힌 문제'를 누적한다 — 오답노트 상단 통계(전체 푼 문제·정답률)의 근거.
+  // 오답이 없는 판도 기록해야 정답률이 실제와 맞는다.
+  const totalsRef = useRef(false);
+  useEffect(() => {
+    if (totalsRef.current) return;
+    if (isTeamMode || isSoloMode) return;
+    const attempted = Number(total) || 0;
+    if (attempted <= 0) return;
+    totalsRef.current = true;
+    try { recordQuizTotals({ total: attempted, correct: Number(correct) || 0 }); } catch (e) { /* noop */ }
+  }, [total, correct, isTeamMode, isSoloMode]);
 
   const handleRematch = async () => {
     if (!roomId) { navigate("/team-battle"); return; }

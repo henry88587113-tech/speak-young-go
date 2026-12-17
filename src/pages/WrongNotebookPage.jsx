@@ -7,7 +7,10 @@ import WrongAnswerNotebook from '@/components/games/WrongAnswerNotebook';
 import UsageGuideButton from '@/components/help/UsageGuide';
 import {
   loadWrongNotebook, removeWrongAnswer, clearWrongNotebook, gameTypeLabel,
+  buildNotebookStats,
 } from '@/lib/wrongAnswerNotebook';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 
 function shuffle(arr) {
   const a = [...arr];
@@ -30,8 +33,10 @@ function optionsFor(item) {
 
 export default function WrongNotebookPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [items, setItems] = useState(() => loadWrongNotebook());
+  const [serverTotals, setServerTotals] = useState(null);
   const [filter, setFilter] = useState(searchParams.get('game') || 'all');
   const [mode, setMode] = useState('list'); // list | quiz | done
   const [queue, setQueue] = useState([]);
@@ -51,6 +56,33 @@ export default function WrongNotebookPage() {
       window.removeEventListener('storage', reload);
     };
   }, []);
+
+  // 로그인 사용자는 서버 학습이력도 함께 본다 — 다른 기기에서 푼 문제까지 통계에 들어간다.
+  useEffect(() => {
+    let alive = true;
+    const userId = user?.id;
+    if (!userId) {
+      setServerTotals(null);
+      return undefined;
+    }
+    (async () => {
+      try {
+        const rows = await base44.entities.LearningResult.filter({ user_id: userId }, '-played_at', 200);
+        const total = (rows || []).reduce((sum, r) => sum + Number(r.total_count ?? r.questions_total ?? 0), 0);
+        const correct = (rows || []).reduce((sum, r) => sum + Number(r.correct_count ?? r.questions_correct ?? 0), 0);
+        if (alive) setServerTotals({ total, correct });
+      } catch (e) {
+        if (alive) setServerTotals(null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [user?.id]);
+
+  // 상단 통계 — 오답노트 목록과 항상 맞아떨어지게 [누적 기록 + 서버 이력 + 오답노트]로 계산한다.
+  const notebookStats = useMemo(
+    () => buildNotebookStats(items, serverTotals),
+    [items, serverTotals],
+  );
 
   // ?game=... 로 들어오면 바로 복습 시작
   const autoStartedRef = useRef(false);
@@ -152,6 +184,9 @@ export default function WrongNotebookPage() {
         current={Math.max(1, items.length)}
         total={Math.max(1, items.length)}
         score={undefined}
+        correctCount={notebookStats.correct}
+        incorrectCount={notebookStats.wrong}
+        accuracy={notebookStats.accuracy}
         bodyClassName=""
         headerExtra={<UsageGuideButton guideId="wrong-notebook" testId="wrong-usage-guide" />}
         testId="wrong-notebook-page"
@@ -167,6 +202,21 @@ export default function WrongNotebookPage() {
           </div>
         ) : (
           <>
+            <div className="gcomp-tiles" style={{ marginTop: 0, marginBottom: 14 }} data-testid="wrong-notebook-stats">
+              <div className="gcomp-tile">
+                <div className="v" data-testid="wrong-stats-attempted">{notebookStats.attempted}</div>
+                <div className="k">전체 푼 문제</div>
+              </div>
+              <div className="gcomp-tile">
+                <div className="v bad" data-testid="wrong-stats-wrong">{notebookStats.wrong}</div>
+                <div className="k">오답</div>
+              </div>
+              <div className="gcomp-tile">
+                <div className="v acc" data-testid="wrong-stats-accuracy">{notebookStats.accuracy}%</div>
+                <div className="k">정답률</div>
+              </div>
+            </div>
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
               <button
                 type="button"

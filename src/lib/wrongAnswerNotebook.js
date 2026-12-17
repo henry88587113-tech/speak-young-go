@@ -147,3 +147,69 @@ export function clearWrongNotebook() {
   persist([]);
   return [];
 }
+
+/* ── 누적 푼 문제·정답 수 (오답노트 상단 통계) ─────────────────────────────
+ * 왜 필요한가:
+ *  · 오답노트에는 '틀린 문제'만 쌓이므로, 상단 통계(전체 푼 문제·정답률)를
+ *    오답노트만 보고 계산하면 늘 0이 된다. (뮤즈 검수 FAIL: 목록에 오답 7개가
+ *    있는데 상단은 "전체 푼 문제 0 · 오답 0 · 정답률 0%")
+ *  · 그래서 게임을 마칠 때마다 푼 문제 수·맞힌 수를 따로 누적해 두고,
+ *    오답노트 화면은 [누적 기록 + 서버 학습이력 + 오답노트]를 합쳐 보여 준다.
+ */
+export const QUIZ_TOTALS_KEY = 'yg_quiz_totals_v1';
+
+function toCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+}
+
+/** 누적 푼 문제·맞힌 문제 (없으면 0) */
+export function loadQuizTotals() {
+  try {
+    const raw = safeStorage.getItem(QUIZ_TOTALS_KEY);
+    if (!raw) return { total: 0, correct: 0 };
+    const obj = JSON.parse(raw) || {};
+    const total = toCount(obj.total);
+    const correct = Math.min(total, toCount(obj.correct));
+    return { total, correct };
+  } catch (e) {
+    return { total: 0, correct: 0 };
+  }
+}
+
+/** 게임 1판의 푼 문제·맞힌 문제를 누적한다. (같은 판 중복 호출은 화면에서 막는다) */
+export function recordQuizTotals({ total = 0, correct = 0 } = {}) {
+  const addTotal = toCount(total);
+  if (addTotal === 0) return loadQuizTotals();
+  const addCorrect = Math.min(addTotal, toCount(correct));
+  const prev = loadQuizTotals();
+  const next = { total: prev.total + addTotal, correct: prev.correct + addCorrect };
+  try {
+    safeStorage.setItem(QUIZ_TOTALS_KEY, JSON.stringify(next));
+  } catch (e) {
+    /* 저장 실패해도 게임은 계속 */
+  }
+  return next;
+}
+
+/**
+ * 오답노트 화면 상단 통계.
+ *  · 오답 = 지금 오답노트에 남아 있는 문제 수(목록과 항상 일치)
+ *  · 전체 푼 문제 = 누적 기록·서버 이력·오답노트 중 가장 큰 값
+ *    (오답노트에 N개가 있으면 최소 N문제는 푼 것이므로 0으로 보이지 않는다)
+ */
+export function buildNotebookStats(items = [], server = null) {
+  const notebookCount = Array.isArray(items) ? items.length : 0;
+  const local = loadQuizTotals();
+  const serverTotal = toCount(server?.total);
+  const serverCorrect = Math.min(serverTotal, toCount(server?.correct));
+
+  const attempted = Math.max(notebookCount, local.total, serverTotal);
+  // 맞힌 수는 기록 중 가장 많이 확인된 값을 쓴다(푼 문제 수를 넘지 않게).
+  const correctRaw = Math.max(local.correct, serverCorrect, attempted - notebookCount);
+  const correct = Math.min(attempted, Math.max(0, correctRaw));
+  const wrong = Math.max(notebookCount, attempted - correct);
+  const accuracy = attempted > 0 ? Math.round((correct / Math.max(attempted, wrong)) * 100) : 0;
+
+  return { attempted, correct, wrong, accuracy, notebookCount };
+}

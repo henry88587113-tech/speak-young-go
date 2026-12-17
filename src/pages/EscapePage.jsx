@@ -13,7 +13,7 @@ import { buildEscapeDeck, deckSizeFor } from '@/lib/escapeQuiz';
 import { ESCAPE_QUESTION_BANK } from '@/lib/escapeQuestionBank';
 import { ESCAPE_MISSION_TOTAL } from '@/lib/escapeMissionBank';
 import {
-  MISSION_BOSS, MISSION_ORDER, MISSION_TYPING,
+  MISSION_BOSS, MISSION_CHOICE, MISSION_ORDER, MISSION_TYPING,
   bossProgress, isMissionCorrect, missionSeconds,
 } from '@/lib/escapeMissions';
 import {

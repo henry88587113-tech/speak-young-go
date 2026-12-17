@@ -14,7 +14,7 @@ import confetti from "canvas-confetti";
 import { useI18n } from "@/lib/i18n";
 import GameStageShell from "@/components/games/GameStageShell";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
-import { recordWrongAnswers } from "@/lib/wrongAnswerNotebook";
+import { recordWrongAnswers, recordQuizTotals } from "@/lib/wrongAnswerNotebook";
 
 const STAGES = [
   { id: 1, name: "기본문장 반복", emoji: "📖" },
@@ -98,7 +98,12 @@ export default function PatternTrainingGame() {
 
   // 틀린 문장은 누적 오답노트에 자동 저장 (완료 시 한 번)
   useEffect(() => {
-    if (!isComplete || wrongSentences.length === 0) return;
+    if (!isComplete) return;
+    const attempted = Array.isArray(sentences) ? sentences.length : 0;
+    if (attempted > 0) {
+      try { recordQuizTotals({ total: attempted, correct: Math.max(0, attempted - wrongSentences.length) }); } catch (e) { /* noop */ }
+    }
+    if (wrongSentences.length === 0) return;
     try {
       recordWrongAnswers("pattern-training", wrongSentences.map((sn) => ({
         prompt: sn.ko, userAnswer: "복습 필요", correct: sn.base,

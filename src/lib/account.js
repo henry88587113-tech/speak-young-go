@@ -12,6 +12,7 @@ import { base44 } from '@/api/base44Client';
 import { signInRealUser } from '@/api/localSession';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { ensureYounggoApp } from '@/lib/younggoFirebase';
+import { getDeviceId, isDeviceLimitBypassed } from '@/lib/deviceId';
 
 const ITERATIONS = 120000;
 
@@ -123,6 +124,25 @@ export async function signUp({ name, email, password, role = 'learner' }) {
   const exists = await findByEmail(cleanEmail);
   if (exists) return { ok: false, message: '이미 가입된 이메일이에요. 이메일 로그인을 이용해 주세요.' };
 
+  // 문자(SMS) 비용 0원 '1기기 1계정' — 같은 폰에서 추가 가입을 막는다(관리자·테스트 기기 예외).
+  const deviceId = getDeviceId();
+  if (!isDeviceLimitBypassed()) {
+    try {
+      const users = await base44.entities.User.list('-created_date', 1000);
+      const used = (users || []).find((u) => u && u.signup_device_id && u.signup_device_id === deviceId);
+      if (used) {
+        return {
+          ok: false,
+          message:
+            '이 기기에서는 이미 계정을 만들었어요. 같은 휴대폰으로는 1개 계정만 가입할 수 있습니다.\n' +
+            '기존 계정으로 로그인해 주세요. (관리자·테스트 기기는 로그인 화면 아래 "관리자·테스트 기기 해제"에서 코드를 입력하세요.)',
+        };
+      }
+    } catch (e) {
+      // 회원 목록을 읽지 못하면 가입을 막지 않는다(정상 가입자 피해 방지).
+    }
+  }
+
   const { salt, hash, algo } = await makeHash(password);
   let userRow;
   try {
@@ -131,6 +151,7 @@ export async function signUp({ name, email, password, role = 'learner' }) {
       full_name: fullName,
       role: 'user',
       signup_channel: 'younggo-web',
+      signup_device_id: deviceId,
       password_salt: salt,
       password_hash: hash,
       password_algo: algo,
@@ -211,11 +232,29 @@ export async function signInGoogle() {
     let profileRow = null;
 
     if (!userRow) {
+      // 구글 '신규 가입'도 같은 원칙 — 이 기기로 이미 만든 계정이 있으면 가입을 막는다.
+      if (!isDeviceLimitBypassed()) {
+        try {
+          const users = await base44.entities.User.list('-created_date', 1000);
+          const used = (users || []).find((u) => u && u.signup_device_id && u.signup_device_id === getDeviceId());
+          if (used) {
+            return {
+              ok: false,
+              message:
+                '이 기기에서는 이미 계정을 만들었어요. 같은 휴대폰으로는 1개 계정만 가입할 수 있습니다.\n' +
+                '기존 계정으로 로그인해 주세요. (관리자·테스트 기기는 로그인 화면 아래 "관리자·테스트 기기 해제"에서 코드를 입력하세요.)',
+            };
+          }
+        } catch (e) {
+          /* 목록을 읽지 못하면 가입을 막지 않는다 */
+        }
+      }
       userRow = await base44.entities.User.create({
         email,
         full_name: name,
         role: 'user',
         signup_channel: 'google-oauth',
+        signup_device_id: getDeviceId(),
       });
       profileRow = await base44.entities.UserProfile.create({
         user_id: userRow.id,

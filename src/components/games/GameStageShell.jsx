@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Swords, Trophy, Clock } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useGameUiTheme } from '@/lib/gameUiTheme';
+import QuestionQuickReport from '@/components/games/QuestionQuickReport';
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -125,6 +126,7 @@ export default function GameStageShell({
   showHeader = true,
   bodyClassName = '',
   headerExtra,
+  gameType = '',
   testId = 'game-stage',
 }) {
   const { t, tk } = useI18n();
@@ -165,6 +167,7 @@ export default function GameStageShell({
               </div>
               <div className="gsh-pills">
                 {headerExtra}
+                <QuestionQuickReport gameType={gameType} />
                 {teamMode && (
                   <Link to="/team-battle" className="gsh-pill" style={{ textDecoration: 'none' }}>
                     <Swords size={14} /> {t('gh.toTeam')}

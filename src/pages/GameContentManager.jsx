@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { checkTeacherQuestionBatch } from "@/lib/teacherQuestionCheck";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -328,6 +329,24 @@ export default function GameContentManager() {
     });
   }
 
+  // ── 저장 전 자동 검사(교사 업로드 안전망) ──────────────────────
+  //  빈 보기·정답 누락·언어 혼용·보기 중복은 저장 전에 알려 주고 막는다.
+  function guardQuestionBatch(rows) {
+    const { ok, errors, warnings } = checkTeacherQuestionBatch(rows);
+    if (warnings.length > 0) console.warn("[문항 자동검수 경고]", warnings);
+    if (!ok) {
+      const shown = errors.slice(0, 12).join("\n");
+      const more = errors.length > 12 ? `\n… 외 ${errors.length - 12}건` : "";
+      alert(`저장 전 자동검사에서 걸렸어요. 아래 문항을 고쳐 주세요:\n\n${shown}${more}`);
+      return false;
+    }
+    if (warnings.length > 0) {
+      const proceed = window.confirm(`알림 ${warnings.length}건이 있어요. 그래도 저장할까요?\n\n${warnings.slice(0, 5).join("\n")}`);
+      if (!proceed) return false;
+    }
+    return true;
+  }
+
   // ── 텍스트 붙여넣기 파싱
   function parsePasteText() {
     const fmt     = PASTE_FORMATS[activeGame];
@@ -356,6 +375,8 @@ export default function GameContentManager() {
       return;
     }
     if (items.length === 0) { alert("등록할 데이터가 없습니다."); return; }
+    // 저장 전 자동 검사 — 빈 보기·정답 누락·언어 혼용·보기 중복을 먼저 막는다.
+    if (!guardQuestionBatch(items)) return;
     bulkAddMutation.mutate(items);
   }
 
@@ -385,7 +406,8 @@ export default function GameContentManager() {
           items.push(obj);
         }
       });
-      if (items.length > 0) bulkAddMutation.mutate(items);
+      if (items.length > 0 && guardQuestionBatch(items)) bulkAddMutation.mutate(items);
+      else if (items.length === 0) alert("등록할 수 있는 문항이 없습니다. (문제·정답 확인)");
     };
     reader.readAsText(file, "UTF-8");
   }

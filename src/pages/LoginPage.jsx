@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { unlockDeviceLimit, relockDeviceLimit, isDeviceLimitBypassed } from "@/lib/deviceId";
 import { useI18n } from "@/lib/i18n";
 import { ROLE_OPTIONS, signInEmail, signInGoogle, signUp } from "@/lib/account";
 import {
@@ -31,6 +32,22 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [signupForm, setSignupForm] = useState({ name: "", email: "", password: "", password2: "", role: "learner" });
+  // 관리자·테스트 기기 해제 (1기기 1계정 제한 예외)
+  const [showUnlock, setShowUnlock] = useState(false);
+  const [unlockCode, setUnlockCode] = useState("");
+  const [unlockMsg, setUnlockMsg] = useState("");
+  const [bypassed, setBypassed] = useState(() => isDeviceLimitBypassed());
+
+  const handleUnlock = (e) => {
+    e.preventDefault();
+    if (unlockDeviceLimit(unlockCode)) {
+      setBypassed(true);
+      setUnlockMsg("");
+      setUnlockCode("");
+    } else {
+      setUnlockMsg("코드가 맞지 않아요.");
+    }
+  };
 
   const loginDemo = (key, fallbackHome) => {
     base44.__demo.setDemoRole(key);
@@ -325,6 +342,50 @@ export default function LoginPage() {
           <Link to="/" className="text-xs font-semibold text-primary hover:underline">
             {t("login.backHome")}
           </Link>
+        </div>
+
+        {/* 관리자·테스트 기기 해제 — 1기기 1계정 제한의 예외 (대표님·QA용) */}
+        <div className="mt-5 border-t border-border pt-3 text-center" data-testid="device-unlock-area">
+          {bypassed ? (
+            <p className="text-[11px] font-semibold text-green-600">
+              이 기기는 테스트 기기로 해제돼 있어요.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => { relockDeviceLimit(); setBypassed(false); setUnlockMsg(""); }}
+              >
+                다시 잠그기
+              </button>
+            </p>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="text-[11px] text-muted-foreground underline"
+                onClick={() => { setShowUnlock((v) => !v); setUnlockMsg(""); }}
+              >
+                관리자·테스트 기기 해제
+              </button>
+              {showUnlock && (
+                <form onSubmit={handleUnlock} className="mt-2 flex items-center justify-center gap-2">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    value={unlockCode}
+                    onChange={(e) => setUnlockCode(e.target.value)}
+                    placeholder="관리자 코드"
+                    className="h-9 w-28 rounded-lg border border-border px-2 text-center text-sm"
+                    data-testid="device-unlock-code"
+                  />
+                  <button type="submit" className="h-9 rounded-lg border border-border px-3 text-xs font-bold" data-testid="device-unlock-submit">해제</button>
+                </form>
+              )}
+              {unlockMsg && <p className="mt-2 text-[11px] font-semibold text-red-500">{unlockMsg}</p>}
+            </>
+          )}
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+            같은 휴대폰에서는 1개 계정만 만들 수 있어요. (문자 인증 없이 0원으로 중복 가입만 막습니다 · 관리자 코드는 본사에서 안내)
+          </p>
         </div>
       </div>
     </div>

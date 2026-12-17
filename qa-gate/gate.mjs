@@ -12,8 +12,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   makeReporter, scanText, deepScanText, checkChoice, makeUniqueGuard,
-  gateMazeCells, reportAndExit,
+  gateMazeCells, reportAndExit, checkOptionHygiene, checkLanguageMix,
 } from './lib-gate.mjs';
+import { spawnSync } from 'node:child_process';
 import { ESCAPE_QUESTION_BANK, ESCAPE_LEVELS } from '../src/lib/escapeQuestionBank.js';
 import { ESCAPE_TYPING_BANK, ESCAPE_ORDER_BANK } from '../src/lib/escapeMissionBank.js';
 import { isMissionCorrect, normalizeAnswer } from '../src/lib/escapeMissions.js';
@@ -128,6 +129,42 @@ for (const [part, list] of Object.entries(LEVEL_TEST_QUESTIONS || {})) {
   scanText(r, `데일리문장[${i}]`, String(text || ''));
 });
 
+console.log('== 3-1) 보기 위생·언어 혼용 (영어 사이트에 한글 섞임·보기 품기)');
+{
+  let checked = 0;
+  // 방탈출 4지선다 — 정답·보기는 영어, 문제·해설은 한국어가 정상.
+  for (const q of ESCAPE_QUESTION_BANK) {
+    checkOptionHygiene(r, { where: `방탈출 ${q.id}`, options: q.options, answer: q.answer, lang: 'en' });
+    checkLanguageMix(r, { where: `방탈출 ${q.id}`, label: '정답', text: q.answer, site: 'en' });
+    (q.options || []).forEach((o, i) => checkLanguageMix(r, {
+      where: `방탈출 ${q.id}`, label: `보기${i + 1}`, text: o, site: 'en', error: false,
+    }));
+    checked += 1;
+  }
+  // 일반 게임 빈칸·레벨테스트
+  for (const f of FILL_BLANKS) {
+    checkOptionHygiene(r, { where: `빈칸 ${f.question_id}`, options: f.options, answer: f.answer, lang: 'en' });
+    checkLanguageMix(r, { where: `빈칸 ${f.question_id}`, label: '정답', text: f.answer, site: 'en' });
+    checked += 1;
+  }
+  for (const [part, list] of Object.entries(LEVEL_TEST_QUESTIONS || {})) {
+    list.forEach((q, i) => {
+      // part2('beautiful의 뜻은?')처럼 보기가 한국어인 문항은 '뜻 고르기'라 한국어 정답이 정상이다.
+      const englishOptions = (q.options || []).every((o) => !/[가-힣]/.test(String(o)));
+      checkOptionHygiene(r, { where: `레벨테스트 ${part}[${i}]`, options: q.options, answer: q.answer, lang: englishOptions ? 'en' : 'ko' });
+      checkLanguageMix(r, { where: `레벨테스트 ${part}[${i}]`, label: '정답', text: q.answer, site: englishOptions ? 'en' : 'ko', error: englishOptions });
+      checked += 1;
+    });
+  }
+  // 단어장 — 영어 단어에 한글이 섞이면 오타다.
+  for (const [level, list] of Object.entries(WORD_POOLS)) {
+    list.forEach((w, i) => checkLanguageMix(r, {
+      where: `단어 ${level}[${i}]`, label: '영어 단어', text: w.en, site: 'en',
+    }));
+  }
+  console.log(`   ${checked}문항`);
+}
+
 console.log('== 4) 방탈출 카드 구성(코스별 30판)');
 for (const course of ESCAPE_COURSES) {
   for (let i = 0; i < 30; i += 1) {
@@ -174,6 +211,29 @@ console.log('== 6) 번역 t 가림(TDZ) 정적 검사');
     }
   }
   console.log(`   ${scanned}개 파일 검사`);
+}
+
+console.log('== 7) 정의되지 않은 변수(ReferenceError) 정적 검사');
+{
+  // 2026-12-17 관제탑: 동사 타이핑 시작 시 `level is not defined` 로 게임이 뜨지 않았다(말문클릭).
+  // 같은 종류가 영고에 숨어 있지 않은지 배포 전에 src 전체를 eslint no-undef 로 본다.
+  const eslintBin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', '.bin', 'eslint');
+  if (!fs.existsSync(eslintBin)) {
+    r.warn('no-undef', 'eslint 를 찾지 못해 정적 검사를 건너뛰었습니다(npm install 필요)');
+  } else {
+    const cwd = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const run = spawnSync(eslintBin, ['-c', 'qa-gate/eslint-nodef.config.mjs', 'src/**/*.{js,jsx}'], {
+      cwd, encoding: 'utf8',
+      env: { ...process.env, PATH: `${path.join(cwd, 'node_modules', '.bin')}:${process.env.PATH || ''}` },
+    });
+    const out = `${run.stdout || ''}${run.stderr || ''}`.trim();
+    if (run.status === 0) {
+      console.log('   src 전체 0건 (정의되지 않은 변수 없음)');
+    } else {
+      const lines = out.split('\n').filter((l) => /error/i.test(l)).slice(0, 12);
+      r.fail('no-undef', `정의되지 않은 변수 의심 ${lines.length ? `— ${lines.join(' / ')}` : ''}`);
+    }
+  }
 }
 
 reportAndExit(r, { title: '영고(speak-young-go) 배포 전 차단기' });
