@@ -578,14 +578,15 @@ export default function PatternTrainingGame() {
   // 3단계 빈칸 문제 — 화면에는 "단어 + ___" 가 아니라 **문장 전체에서 그 단어만 ___ 로 가린 문장**을 보여 준다.
   // (2026-12-17 수정: 예전에는 단어와 밑줄만 크게 나와서 문제 문장이 보이지 않고,
   //  채점·오답노트에도 그 단어 하나만 남았다.)
-  const stage3BlankSentence = React.useMemo(() => {
+  // (훅 아님 — 위쪽 early return 뒤이므로 useMemo 를 쓰면 훅 순서가 깨진다.)
+  const stage3BlankSentence = (() => {
     const base = currentSentence?.base || "";
     const blank = stage3BlankWord || "";
     if (!base || !blank) return base;
     const at = base.indexOf(blank);
     if (at === -1) return `${base} ___`;
     return `${base.slice(0, at)}___${base.slice(at + blank.length)}`;
-  }, [currentSentence?.base, stage3BlankWord]);
+  })();
 
   return (
     <GameStageShell
