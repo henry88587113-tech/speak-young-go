@@ -3,6 +3,7 @@
 // 입력은 DB에 저장된 문장(english_text) 문자열만. OCR 문자열은 들어오지 않습니다.
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { toSpokenKorean } from "@/lib/koreanSpeechNumber";
 
 // 언어에 맞는 보이스 선택 (없으면 null → 브라우저 기본 보이스 + lang 속성으로 재생)
 function pickVoiceFor(lang) {
@@ -94,7 +95,9 @@ export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
       return;
     }
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(sentence);
+    // 한국어 교재는 숫자를 한국어 발음으로 읽는다 (4,500원 → 사천오백 원 · #37532)
+    const spoken = String(langRef.current || "").startsWith("ko") ? toSpokenKorean(sentence) : sentence;
+    const u = new SpeechSynthesisUtterance(spoken);
     u.lang = langRef.current;
     u.rate = settingsRef.current.rate;
     if (voiceRef.current) u.voice = voiceRef.current;

@@ -2,6 +2,8 @@
 // 일반 교재 듣기 — 브라우저 음성(TTS) 유틸. 서버 호출·비용 없음.
 // 기존 듣고 따라 말하기 훅(useListenRepeatTTS)은 수정하지 않고 별도로 사용합니다.
 
+import { toSpokenKorean } from '../koreanSpeechNumber.js';
+
 export const isSpeechSupported = () =>
   typeof window !== "undefined" && !!window.speechSynthesis;
 
@@ -18,7 +20,9 @@ function pickVoice(lang) {
 
 // 문장 1개 재생 — 중복 음성 방지를 위해 기존 재생을 먼저 취소합니다.
 export function speakText(text, lang = "en-US", rate = 1) {
-  const value = String(text || "").trim();
+  const shown = String(text || "").trim();
+  // 한국어 교재는 숫자를 한국어 발음으로 읽는다 (4,500원 → 사천오백 원 · #37532)
+  const value = String(lang || "").startsWith("ko") ? toSpokenKorean(shown) : shown;
   if (!isSpeechSupported() || !value) return false;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(value);
