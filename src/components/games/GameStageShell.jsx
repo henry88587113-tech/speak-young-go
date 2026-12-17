@@ -237,9 +237,9 @@ export default function GameStageShell({
                 )}
                 {!hideStats && (
                   <span className="gsh-pill" data-testid="game-stats">
-                    <span style={{ color: 'var(--g-success)' }}>✓</span> {correctCount}
+                    <span style={{ color: 'var(--g-success)', display: 'inline-flex' }}><StateIcon kind="check" size={13} /></span> {correctCount}
                     <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span>
-                    <span style={{ color: 'var(--g-danger)' }}>✕</span> {incorrectCount}
+                    <span style={{ color: 'var(--g-danger)', display: 'inline-flex' }}><StateIcon kind="cross" size={13} /></span> {incorrectCount}
                     <span style={{ margin: '0 4px', opacity: 0.35 }}>·</span> 🎯 {acc}%
                   </span>
                 )}
