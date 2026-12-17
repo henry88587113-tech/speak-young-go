@@ -17,10 +17,11 @@ import aiEscape from "./aiEscape";
 import reports from "./reports";
 import study from "./study";
 import fsrs from "./fsrs";
+import wrongnotebook from "./wrongnotebook";
 
 export const LANG_ORDER = ["ko", "en", "ja", "zh", "es", "vi"];
 
-const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, reports, study, fsrs];
+const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, reports, study, fsrs, wrongnotebook];
 
 const packs = {};
 for (const code of LANG_ORDER) packs[code] = {};

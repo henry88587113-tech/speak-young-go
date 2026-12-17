@@ -44,5 +44,4 @@ export default {
   "fsrs.quizSub": ["잊을 때가 된 문제만 골랐어요", "Only the questions you may have forgotten", "忘れかけの問題だけを選びました", "只选了快忘记的题", "Solo las que puedes haber olvidado", "Chỉ những câu bạn có thể đã quên"],
   "fsrs.doneTitle": ["오늘 복습 완료", "Today's review complete", "今日の復習は完了", "今天复习完成", "Repaso de hoy completado", "Hoàn thành ôn hôm nay"],
   "fsrs.doneReview": ["복습한 문제 {n}개", "{n} reviewed", "復習した問題 {n}問", "复习了 {n} 题", "{n} repasadas", "Đã ôn {n} câu"],
-  "fsrs.doneNext": ["다음 복습까지 남은 문제 {n}개", "{n} left for later", "次回までの残り {n}問", "以后复习还剩 {n} 题", "Quedan {n} para después", "Còn {n} câu cho lần sau"],
 };

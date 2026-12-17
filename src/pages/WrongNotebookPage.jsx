@@ -135,6 +135,13 @@ export default function WrongNotebookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.length]);
 
+  // 게임 이름도 화면 언어로 — 'gt.fill_blank' 같은 번역 키가 있으면 그것을 쓴다.
+  const gameLabel = (type) => {
+    const key = `gt.${String(type || '').replace(/-/g, '_')}`;
+    const text = t(key);
+    return text && text !== key ? text : gameTypeLabel(type);
+  };
+
   const gameTypes = useMemo(() => Array.from(new Set(items.map((it) => it.gameType).filter(Boolean))), [items]);
   const filtered = useMemo(
     () => (filter === 'all' ? items : items.filter((it) => it.gameType === filter)),
@@ -254,7 +261,7 @@ export default function WrongNotebookPage() {
   }
 
   function handleClear() {
-    if (!window.confirm('누적 오답노트를 모두 비울까요? (되돌릴 수 없어요)')) return;
+    if (!window.confirm(t('wn.clearConfirm'))) return;
     clearWrongNotebook();
     setItems([]);
     setCards({});
@@ -266,11 +273,11 @@ export default function WrongNotebookPage() {
   if (mode === 'list') {
     return (
       <GameStageShell
-        title="오답노트"
+        title={t('wn.title')}
         emoji="📝"
-        subtitle={`누적 오답 ${items.length}개 · 틀린 문제만 모아 다시 풀어요`}
+        subtitle={t('wn.subtitle', { n: items.length })}
         backTo="/games"
-        backLabel="게임 목록"
+        backLabel={t('wn.backGames')}
         current={Math.max(1, items.length)}
         total={Math.max(1, items.length)}
         score={undefined}
@@ -284,10 +291,10 @@ export default function WrongNotebookPage() {
         {items.length === 0 ? (
           <div className="gcomp-perfect">
             <div className="big">🌟</div>
-            <div className="t">아직 기록된 오답이 없어요</div>
-            <div className="s">게임에서 틀리면 이곳에 자동으로 모여요.</div>
+            <div className="t">{t('wn.empty')}</div>
+            <div className="s">{t('wn.emptyHint')}</div>
             <div style={{ marginTop: 18 }}>
-              <Link to="/games" className="gbtn is-primary" style={{ textDecoration: 'none' }}>게임 하러 가기</Link>
+              <Link to="/games" className="gbtn is-primary" style={{ textDecoration: 'none' }}>{t('wn.goGames')}</Link>
             </div>
           </div>
         ) : (
@@ -295,15 +302,15 @@ export default function WrongNotebookPage() {
             <div className="gcomp-tiles" style={{ marginTop: 0, marginBottom: 14 }} data-testid="wrong-notebook-stats">
               <div className="gcomp-tile">
                 <div className="v" data-testid="wrong-stats-attempted">{notebookStats.attempted}</div>
-                <div className="k">전체 푼 문제</div>
+                <div className="k">{t('wn.attempted')}</div>
               </div>
               <div className="gcomp-tile">
                 <div className="v bad" data-testid="wrong-stats-wrong">{notebookStats.wrong}</div>
-                <div className="k">오답</div>
+                <div className="k">{t('wn.wrong')}</div>
               </div>
               <div className="gcomp-tile">
                 <div className="v acc" data-testid="wrong-stats-accuracy">{notebookStats.accuracy}%</div>
-                <div className="k">정답률</div>
+                <div className="k">{t('wn.accuracy')}</div>
               </div>
             </div>
 
@@ -311,7 +318,6 @@ export default function WrongNotebookPage() {
             <div className="gcomp-card" data-testid="fsrs-due-panel" style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }} data-testid="fsrs-due-count">
-                  <CalendarClock size={18} aria-hidden="true" />
                   {dueTotal > 0 ? t('fsrs.title', { n: dueTotal }) : t('fsrs.titleDone')}
                 </h3>
                 <GameStageButton
@@ -338,7 +344,7 @@ export default function WrongNotebookPage() {
                 style={{ border: 'none', cursor: 'pointer', fontSize: 13 }}
                 onClick={() => setFilter('all')}
               >
-                전체 {items.length}
+                {t('wn.all', { n: items.length })}
               </button>
               {gameTypes.map((g) => (
                 <button
@@ -348,17 +354,17 @@ export default function WrongNotebookPage() {
                   style={{ border: 'none', cursor: 'pointer', fontSize: 13 }}
                   onClick={() => setFilter(g)}
                 >
-                  {gameTypeLabel(g)} {items.filter((it) => it.gameType === g).length}
+                  {gameLabel(g)} {items.filter((it) => it.gameType === g).length}
                 </button>
               ))}
             </div>
 
             <div className="gcomp-tools" style={{ marginTop: 0, marginBottom: 16 }}>
               <GameStageButton variant="primary" size="lg" onClick={() => startQuiz()} disabled={filtered.length === 0} data-testid="start-wrong-review">
-                <Play size={18} /> 틀린 문제만 다시 풀기 ({filtered.length})
+                <Play size={18} /> {t('wn.startAll', { n: filtered.length })}
               </GameStageButton>
               <GameStageButton variant="danger" onClick={handleClear}>
-                <Trash2 size={16} /> 오답노트 비우기
+                <Trash2 size={16} /> {t('wn.clear')}
               </GameStageButton>
             </div>
 
@@ -380,11 +386,11 @@ export default function WrongNotebookPage() {
     const totalQ = queue.length;
     return (
       <GameStageShell
-        title={quizScope === 'due' ? `${t('fsrs.quizTitle')} · ${gameTypeLabel(current.gameType)}` : `오답 복습 · ${gameTypeLabel(current.gameType)}`}
+        title={`${t('fsrs.quizTitle')} · ${gameLabel(current.gameType)}`}
         emoji="📝"
-        subtitle={quizScope === 'due' ? t('fsrs.quizSub') : '틀린 문제만 다시 풀기'}
+        subtitle={quizScope === 'due' ? t('fsrs.quizSub') : t('wn.startAll', { n: queue.length })}
         backTo="/wrong-notebook"
-        backLabel="오답노트"
+        backLabel={t('wn.title')}
         current={qi + 1}
         total={totalQ}
         score={sessionStats.correct * 100}
@@ -395,8 +401,8 @@ export default function WrongNotebookPage() {
         <AnimatePresence mode="wait">
           <motion.div key={current.key} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}>
             <GameQuestionCard
-              chip={`Q${qi + 1} · ${gameTypeLabel(current.gameType)}`}
-              chips={[{ label: isMcq ? '알맞은 답을 고르세요' : t('fsrs.rating.hint'), plain: true }]}
+              chip={`Q${qi + 1} · ${gameLabel(current.gameType)}`}
+              chips={[{ label: isMcq ? t('wn.pickAnswer') : t('fsrs.rating.hint'), plain: true }]}
             >
               <p className="gq-prompt" data-testid="wrong-review-prompt">{current.prompt}</p>
             </GameQuestionCard>
@@ -409,7 +415,7 @@ export default function WrongNotebookPage() {
                     label={opt}
                     index={i}
                     state={myState(opt)}
-                    showTag={answered && opt === current.correct ? '정답' : answered && opt === selected ? '내가 고른 답' : undefined}
+                    showTag={answered && opt === current.correct ? t('wn.tagCorrect') : answered && opt === selected ? t('wn.tagMine') : undefined}
                     onClick={() => chooseOption(opt)}
                     disabled={!!answered}
                     testId={`wrong-review-option-${i}`}
@@ -420,13 +426,13 @@ export default function WrongNotebookPage() {
               <div style={{ textAlign: 'center' }}>
                 {!revealed ? (
                   <GameStageButton variant="primary" size="lg" onClick={() => setRevealed(true)} data-testid="wrong-review-reveal">
-                    정답 보기
+                    {t('wn.reveal')}
                   </GameStageButton>
                 ) : (
                   <>
                     <GameFeedbackBanner
                       type="info"
-                      title={`정답: ${current.correct}`}
+                      title={`${t('wn.tagCorrect')}: ${current.correct}`}
                       desc={current.explanation || undefined}
                     />
                     <p className="hint" style={{ margin: '10px 0 6px' }}>{t('fsrs.rating.hint')}</p>
@@ -457,7 +463,7 @@ export default function WrongNotebookPage() {
                   type={answered === 'correct' ? 'success' : 'danger'}
                   title={answered === 'correct'
                     ? (lastGrade?.graduated ? t('fsrs.graduated') : `✅ ${t('fsrs.next', { when: lastGrade?.label || '' })}`)
-                    : `아쉬워요! 정답은 "${current.correct}"`}
+                    : t('wn.wrongAnswer', { a: current.correct })}
                   desc={current.explanation || undefined}
                 />
                 {lastGrade && !lastGrade.graduated ? (
@@ -466,7 +472,7 @@ export default function WrongNotebookPage() {
                   </p>
                 ) : null}
                 <GameStageButton variant="primary" size="lg" block onClick={() => advance()} data-testid="wrong-review-next">
-                  {qi + 1 >= queue.length ? '결과 보기' : '다음 문제'}
+                  {qi + 1 >= queue.length ? t('wn.seeResult') : t('wn.next')}
                 </GameStageButton>
               </div>
             )}
@@ -480,23 +486,22 @@ export default function WrongNotebookPage() {
   const again = sessionStats.wrongItems || [];
   const total = sessionStats.total || 1;
   const accuracy = Math.round((sessionStats.correct / total) * 100);
-  const laterCount = schedule.today + schedule.soon + schedule.later;
   return (
     <GameStageShell
-      title="오답 복습 완료"
+      title={t('wn.done')}
       emoji="🏆"
-      subtitle="틀린 문제만 다시 풀기 결과"
+      subtitle={t('wn.doneSub')}
       backTo="/wrong-notebook"
-      backLabel="오답노트"
+      backLabel={t('wn.title')}
       current={1}
       total={1}
       testId="wrong-review-done"
     >
       <div className="gcomp-tiles" style={{ marginTop: 0 }}>
-        <div className="gcomp-tile"><div className="v ok">{sessionStats.correct}</div><div className="k">맞힌 문제</div></div>
-        <div className="gcomp-tile"><div className="v bad">{sessionStats.wrong}</div><div className="k">다시 외울 문제</div></div>
-        <div className="gcomp-tile"><div className="v acc">{accuracy}%</div><div className="k">정답률</div></div>
-        <div className="gcomp-tile"><div className="v">{total}</div><div className="k">푼 문제</div></div>
+        <div className="gcomp-tile"><div className="v ok">{sessionStats.correct}</div><div className="k">{t('wn.correctCount')}</div></div>
+        <div className="gcomp-tile"><div className="v bad">{sessionStats.wrong}</div><div className="k">{t('wn.againCount')}</div></div>
+        <div className="gcomp-tile"><div className="v acc">{accuracy}%</div><div className="k">{t('wn.accuracy')}</div></div>
+        <div className="gcomp-tile"><div className="v">{total}</div><div className="k">{t('wn.solved')}</div></div>
       </div>
 
       {/* 망각곡선이 정한 다음 복습 일정 */}
@@ -507,16 +512,14 @@ export default function WrongNotebookPage() {
         <p className="hint">
           {t('fsrs.doneReview', { n: sessionStats.total })}
           {' · '}
-          {t('fsrs.doneNext', { n: laterCount })}
-          {' · '}
           {t('fsrs.plan', { today: schedule.today, soon: schedule.soon, later: schedule.later })}
         </p>
       </div>
 
       {again.length > 0 && (
         <div className="gcomp-card">
-          <h3>📝 아직 남은 오답</h3>
-          <p className="hint">틀린 문제만 다시 풀어 볼 수 있어요.</p>
+          <h3>📝 {t('wn.leftWrong')}</h3>
+          <p className="hint">{t('wn.leftWrongHint')}</p>
           <WrongAnswerNotebook items={again} showGameType />
         </div>
       )}
@@ -524,14 +527,14 @@ export default function WrongNotebookPage() {
       <div className="gcomp-tools">
         {again.length > 0 && (
           <GameStageButton variant="primary" size="lg" onClick={() => startQuiz(again)} data-testid="wrong-review-retry">
-            <RotateCcw size={18} /> 틀린 문제만 다시 풀기 ({again.length})
+            <RotateCcw size={18} /> {t('wn.startAll', { n: again.length })}
           </GameStageButton>
         )}
         <GameStageButton size="lg" onClick={() => { setItems(loadWrongNotebook()); setMode('list'); }}>
-          <BookOpen size={18} /> 오답노트로 돌아가기
+          <BookOpen size={18} /> {t('wn.backNotebook')}
         </GameStageButton>
         <GameStageButton size="lg" onClick={() => navigate('/games')}>
-          <ArrowLeft size={18} /> 게임 목록
+          <ArrowLeft size={18} /> {t('wn.backGames')}
         </GameStageButton>
       </div>
     </GameStageShell>
