@@ -227,7 +227,10 @@ export function makeUniqueGuard(r, label, opts = {}) {
  * ────────────────────────────────────────────────────────────── */
 
 /** A) 시작점 → 모든 문 → 출구 BFS 도달. verifyEscapeReachability 를 그대로 쓴다. */
-export function gateMazeCells(r, { courses, buildLevel, verifyReachability, courseOf, seeds }) {
+export function gateMazeCells(r, {
+  courses, buildLevel, verifyReachability, courseOf, seeds,
+  spreadOf = null, minGap = 2, minSpanFrac = 0.35,
+}) {
   let checked = 0;
   let repaired = 0;
   for (const course of courses) {
@@ -249,6 +252,23 @@ export function gateMazeCells(r, { courses, buildLevel, verifyReachability, cour
       if (reach.exitReachable === false) r.fail(`${course.id}#${seed}`, '출구 도달 불가');
       if (courseOf && level.doors && level.doors.length !== courseOf(course.id).doors) {
         r.fail(`${course.id}#${seed}`, `문 개수 ${level.doors.length} ≠ ${courseOf(course.id).doors}`);
+      }
+      // 문 분산 검사 (2026-12-17 #37547) — 노란 문이 미로 한 구석에 몰리면 배포를 막는다.
+      if (spreadOf) {
+        const sp = spreadOf(level);
+        if (sp) {
+          if (sp.minGap < minGap) {
+            r.fail(`${course.id}#${seed}`, `문이 뭉침 — 문끼리 최소 ${sp.minGap}칸(기준 ${minGap}칸)`);
+          }
+          const w = Math.max(1, level.cols - 1);
+          const h = Math.max(1, level.rows - 1);
+          if (sp.spanX / w < minSpanFrac) {
+            r.fail(`${course.id}#${seed}`, `문이 가로로 퍼지지 않음 — 좌우 폭 ${Math.round((sp.spanX / w) * 100)}%`);
+          }
+          if (sp.spanY / h < minSpanFrac) {
+            r.fail(`${course.id}#${seed}`, `문이 세로로 퍼지지 않음 — 상하 폭 ${Math.round((sp.spanY / h) * 100)}%`);
+          }
+        }
       }
       if (level.repaired) repaired += 1;
     }

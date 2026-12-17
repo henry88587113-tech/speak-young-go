@@ -16,7 +16,8 @@
 
 import {
   speakVoiceApi, stopVoiceAudio, unlockAudioPlayback, estimateVoiceMs,
-} from './voiceTts';
+} from './voiceTts.js';
+import { toSpokenKorean } from './koreanSpeechNumber.js';
 import { syntheticLipSyncLevel } from './lipSync.js';
 
 /*
@@ -109,7 +110,9 @@ export function estimateSpeechMs(text) {
  * onStart 는 부르지 않는다(상위 speakTutor 가 이미 불렀다).
  */
 function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
-  const value = String(text || '').trim();
+  const shown = String(text || '').trim();
+  /* 한국어 음성은 숫자를 한국어 발음으로 바꿔 읽는다 — 4,500원 → 사천오백 원 (#37532) */
+  const value = String(lang || '').startsWith('ko') ? toSpokenKorean(shown) : shown;
   const durationMs = estimateSpeechMs(value);
   let finished = false;
   let raf = 0;

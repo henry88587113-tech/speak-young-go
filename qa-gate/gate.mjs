@@ -22,6 +22,8 @@ import {
   WORD_POOLS, SENTENCES, FILL_BLANKS, PATTERNS, LEVEL_TEST_QUESTIONS, DAILY_SENTENCES,
 } from '../src/lib/gameData.js';
 import { ESCAPE_COURSES, buildEscapeLevel, verifyEscapeReachability, escapeCourse } from '../src/lib/escapeMaze.js';
+import { toSpokenKorean } from '../src/lib/koreanSpeechNumber.js';
+import { speechText, VOICES } from '../src/lib/voiceTts.js';
 
 const SEEDS = Number(process.env.SEEDS || 120);
 const r = makeReporter('영고');
@@ -187,8 +189,41 @@ if (!process.env.SKIP_MAZE) {
   const maze = gateMazeCells(r, {
     courses: ESCAPE_COURSES, buildLevel: buildEscapeLevel, verifyReachability: verifyEscapeReachability,
     courseOf: escapeCourse, seeds: SEEDS,
+    spreadOf: (level) => level.doorSpread,
   });
-  console.log(`   ${maze.checked}판 검사 · 길을 뚫어 고친 판 ${maze.repaired}`);
+  console.log(`   ${maze.checked}판 검사 · 길을 뚫어 고친 판 ${maze.repaired} · 문 분산(문끼리 2칸 이상·좌우/상하 35% 이상)`);
+}
+
+console.log('== 5-b) TTS 한국어 숫자 읽기 (4,500원 → 사천오백 원)');
+{
+  // 2026-12-17 성헌님 제보 #37532 — `4` 를 고유어 '네' 로 읽어 "네 천오백 원" 이 되던 문제.
+  // 숫자 변환이 깨지면 배포를 막는다. (화면 글자는 그대로, 음성 글자만 바뀜)
+  const cases = [
+    ['4,500원', '사천오백 원'],
+    ['15,000원', '만 오천 원'],
+    ['1,500원', '천오백 원'],
+    ['2,300원', '이천삼백 원'],
+    ['12,000원', '만 이천 원'],
+    ['불고기가 4,500원이에요.', '불고기가 사천오백 원이에요.'],
+    ['수업은 3시 30분에 시작해요.', '수업은 세 시 삼십 분에 시작해요.'],
+    ['3명', '세 명'],
+    ['20살', '스무 살'],
+    ['30%', '삼십 퍼센트'],
+    ['It costs 4,500 won.', 'It costs 4,500 won.'],
+    ['2026-12-17', '2026-12-17'],
+  ];
+  for (const [input, want] of cases) {
+    const got = toSpokenKorean(input);
+    if (got !== want) r.fail(`TTS 숫자 ${input}`, `"${got}" ≠ "${want}"`);
+  }
+  // 성우 요청 경로 연결 확인 — 한국어 성우에만 변환된 글자가 나가고, 영어 성우는 원문 그대로.
+  if (speechText('4,500원', VOICES.ko) !== '사천오백 원') {
+    r.fail('TTS 연결', `한국어 성우 요청 글자가 "${speechText('4,500원', VOICES.ko)}" — 변환 미적용`);
+  }
+  if (speechText('It costs 4,500 won.', VOICES.en) !== 'It costs 4,500 won.') {
+    r.fail('TTS 연결', '영어 성우 요청 글자가 바뀜 — 영어 문장은 그대로 보내야 함');
+  }
+  console.log(`   ${cases.length}건 검사`);
 }
 
 console.log('== 6) 번역 t 가림(TDZ) 정적 검사');

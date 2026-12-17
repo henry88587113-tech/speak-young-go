@@ -11,11 +11,14 @@
  *  · 500자 제한 → 첫 구절은 58자, 그 뒤는 120자 단위로 나눠 순차 재생한다(첫소리를 빨리 내기 위해).
  *    뒤 문장은 재생되는 동안 미리 병렬로 받아 두어 사이 공백을 줄인다.
  *  · 받은 MP3 는 Blob 으로 메모리에 조금 캐시해 두어 같은 문장을 다시 들을 때 즉시 재생한다.
+ *  · 한국어 성우(선희)로 보낼 때는 숫자를 한국어 발음으로 바꿔 보낸다 (4,500원 → 사천오백 원).
+ *    화면 글자는 그대로 두고 요청 글자만 바꾼다 — koreanSpeechNumber.js (성헌님 제보 #37532).
  *  · 실패(네트워크·타임아웃·HTTP 오류·재생 오류)는 onError 로 알린다.
  *    호출한 쪽(tutorSpeech)이 브라우저 내장 음성으로 즉시 폴백한다.
  */
 
 import { attachLipSync, hasLipSyncAnalyser, readLipSyncLevel, resetLipSync, resumeLipSyncAudio, syntheticLipSyncLevel } from './lipSync.js';
+import { toSpokenKorean } from './koreanSpeechNumber.js';
 
 export const VOICE_API_BASE = 'https://younggo-voice-api.vercel.app/api/tts';
 
@@ -254,6 +257,22 @@ function cacheKey(text, voice, rate) {
   return `${voice}|${rate}|${text}`;
 }
 
+/**
+ * 성우에게 보낼 글자 — 한국어 성우면 화면 숫자를 한국어 발음으로 바꾼다.
+ *  4,500원 → 사천오백 원 ("네 천오백 원" 으로 읽히던 문제 · 성헌님 제보 #37532)
+ *  영어 성우(Jenny)는 그대로 보낸다 — 영어 문장 속 숫자는 영어로 읽혀야 한다.
+ *  화면 자막(onChunk)은 원문(`4,500원`)을 그대로 쓰고, 요청·캐시에만 이 글자를 쓴다.
+ */
+export function speechText(text, voice) {
+  const src = String(text || '');
+  if (voice !== VOICES.ko) return src;
+  try {
+    return toSpokenKorean(src);
+  } catch (e) {
+    return src;
+  }
+}
+
 function remember(key, blob) {
   if (blobCache.size >= CACHE_LIMIT) {
     const oldest = blobCache.keys().next().value;
@@ -273,7 +292,8 @@ function buildUrl(text, voice, rate) {
 /** 문장 하나를 MP3 Blob 으로 받는다 (6초 타임아웃, 같은 문장은 캐시) */
 function fetchClip(text, lang, voiceOverride, rate, timeoutMs = FIRST_TIMEOUT_MS) {
   const voice = pickVoice(text, lang, voiceOverride);
-  const key = cacheKey(text, voice, rate);
+  const spoken = speechText(text, voice);
+  const key = cacheKey(spoken, voice, rate);
   const cached = blobCache.get(key);
   if (cached) {
     // 최근 사용으로 올려 둔다
@@ -288,7 +308,7 @@ function fetchClip(text, lang, voiceOverride, rate, timeoutMs = FIRST_TIMEOUT_MS
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(buildUrl(text, voice, rate), {
+      const res = await fetch(buildUrl(spoken, voice, rate), {
         mode: 'cors',
         signal: ctrl.signal,
         headers: { Accept: 'audio/mpeg' },
@@ -331,7 +351,7 @@ const FIRST_HEDGE_MS = 700;
 function fetchClipDirect(text, voice, rate, timeoutMs) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : 0;
-  return fetch(buildUrl(text, voice, rate), {
+  return fetch(buildUrl(speechText(text, voice), voice, rate), {
     mode: 'cors',
     signal: ctrl?.signal,
     headers: { Accept: 'audio/mpeg' },
@@ -346,7 +366,8 @@ function fetchClipDirect(text, voice, rate, timeoutMs) {
 /** 첫 구절: 700ms 안에 안 오면 한 번 더 요청해 빠른 쪽을 쓴다 */
 async function fetchFirstClip(text, lang, voiceOverride, rate, timeoutMs = FIRST_TIMEOUT_MS, hedgeAfterMs = FIRST_HEDGE_MS) {
   const voice = pickVoice(text, lang, voiceOverride);
-  const key = cacheKey(text, voice, rate);
+  const spoken = speechText(text, voice);
+  const key = cacheKey(spoken, voice, rate);
   const cached = blobCache.get(key);
   if (cached) return cached;
 

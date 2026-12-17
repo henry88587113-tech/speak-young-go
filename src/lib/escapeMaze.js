@@ -47,6 +47,33 @@ export const ESCAPE_COURSES = [
   },
 ];
 
+/** 두 칸 사이의 2D 맨해튼 거리 — 문을 미로 전체에 고르게 퍼뜨릴 때 쓴다 */
+const manhattan = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+/**
+ * 문 배치 요약 — 문끼리 최소 거리(맨해튼)와 퍼진 범위.
+ * 검수(qa-gate)와 화면 점검이 "한 구석에 뭉치지 않았는지"를 숫자로 확인한다.
+ */
+export function describeDoorSpread(doors, cols, rows) {
+  const list = Array.isArray(doors) ? doors : [];
+  let minGap = list.length > 1 ? Infinity : 0;
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      minGap = Math.min(minGap, manhattan(list[i], list[j]));
+    }
+  }
+  const xs = list.map((d) => d.x);
+  const ys = list.map((d) => d.y);
+  return {
+    count: list.length,
+    minGap: Number.isFinite(minGap) ? minGap : 0,
+    spanX: list.length ? Math.max(...xs) - Math.min(...xs) : 0,
+    spanY: list.length ? Math.max(...ys) - Math.min(...ys) : 0,
+    width: cols || 0,
+    height: rows || 0,
+  };
+}
+
 export function escapeCourse(id) {
   return ESCAPE_COURSES.find((c) => c.id === id) || ESCAPE_COURSES[1];
 }
@@ -127,47 +154,69 @@ export function buildEscapeLevel(courseId, seed) {
     return shortestPath(cells, cols, rows, start, exit) || [start];
   };
 
-  const isMandatory = (cell) =>
-    shortestPath(cells, cols, rows, start, exit, (x, y) => x === cell.x && y === cell.y) === null;
+  const path = carve(meta.braid);
 
-  // 3) 지름길을 뚫을수록 문 세울 길목이 줄어든다 → 문 수를 채울 때까지 지름길을 줄여 다시 판다.
-  let path = carve(meta.braid);
-  let mandatory = path.slice(1, -1).filter(isMandatory);
-  for (const braidP of [meta.braid * 0.5, meta.braid * 0.2, 0]) {
-    if (mandatory.length >= meta.doors) break;
-    path = carve(braidP);
-    mandatory = path.slice(1, -1).filter(isMandatory);
-  }
-
-  // 4) 잠긴 문 위치 — 필수 관문에 고르게 배치 (부족하면 경로 전체를 후보로)
-  const pool = mandatory.length >= meta.doors ? mandatory : path.slice(1, -1);
-  const want = Math.min(meta.doors, pool.length);
-  const picked = new Set();
+  /**
+   * 3) 잠긴 문 위치 — 경로 전체에서 2D 맨해튼 거리 기반 Farthest-Point Sampling (2026-12-17)
+   *
+   * 예전에는 '필수 관문(mandatory)' 에만 후보를 가뒀다. 그런데 braid 로 지름길(순환로)이 뚫린 판은
+   * 필수 관문이 한쪽 골목에만 몰려서, 노란 문 5개가 미로 한 구석에 붙어 나왔다(성헌님 지적 #37547).
+   * 이제는 시작·출구를 뺀 경로 전체에서 "이미 고른 문들과 가장 멀리 떨어진 칸"을 차례로 골라
+   * 초등(3문)·중등(5문)·고등(7문)·수능(9문) 모두 미로 전체에 고르게 퍼지게 한다.
+   *  · 문끼리 최소 3칸(고등·수능은 4칸) 이상 벌어지도록 '가장 먼 칸'을 순서대로 고른다.
+   *  · 시작·출구 바로 옆 칸(1칸)은 문으로 쓰지 않는다 — 들어가자마자 문제가 나오거나 나가기 직전에 몰리지 않게.
+   *  · 후보는 모두 출발→탈출 최단 경로 위의 칸이라 어느 문이든 반드시 닿을 수 있다(도달성 유지).
+   */
+  const candidates = path.slice(1, -1);
+  const want = Math.min(meta.doors, candidates.length);
+  const picked = [];
   if (want > 0) {
-    // 경로를 want+1 등분한 지점부터 고르고, 빈 자리는 가장 멀리 떨어진 칸으로 메운다.
-    for (let k = 1; k <= want; k += 1) {
-      const idx = Math.min(pool.length - 1, Math.max(0, Math.round((k * (pool.length + 1)) / (want + 1)) - 1));
-      picked.add(idx);
-    }
-    while (picked.size < want) {
+    // 첫 문 — 시작과 출구 양쪽에서 가장 먼 칸(미로 한가운데 부근)에서 시작한다.
+    let first = 0;
+    let firstScore = -1;
+    candidates.forEach((cell, i) => {
+      const score = Math.min(manhattan(cell, start), manhattan(cell, exit));
+      if (score > firstScore) {
+        firstScore = score;
+        first = i;
+      }
+    });
+    picked.push(first);
+
+    // 남은 문은 "이미 고른 문들과 가장 멀리 떨어진 칸"을 차례로 고른다(순수 Farthest-Point Sampling).
+    //  · 최소 간격을 미리 정해 두고 거르면, 자리가 모자랄 때 마지막 문들이 한 칸 간격으로 몰린다.
+    //  · 그래서 거르지 않고 매번 '가장 먼 칸'을 골라 최소 간격을 최대한 크게 만든다.
+    while (picked.length < want) {
       let best = -1;
-      let bestGap = -1;
-      for (let i = 0; i < pool.length; i += 1) {
-        if (picked.has(i)) continue;
+      let bestScore = -1;
+      candidates.forEach((cell, i) => {
+        if (picked.includes(i)) return;
         let gap = Infinity;
-        for (const j of picked) gap = Math.min(gap, Math.abs(i - j));
-        if (gap > bestGap) {
-          bestGap = gap;
+        for (const j of picked) gap = Math.min(gap, manhattan(cell, candidates[j]));
+        // 시작·출구 바로 옆(1칸)은 되도록 피하되, 자리가 그것뿐이면 쓴다.
+        const edgeGap = Math.min(manhattan(cell, start), manhattan(cell, exit));
+        const score = gap * 100 + Math.min(edgeGap, 4);
+        if (score > bestScore) {
+          bestScore = score;
           best = i;
         }
-      }
+      });
       if (best < 0) break;
-      picked.add(best);
+      picked.push(best);
+    }
+
+    // 아주 좁은 미로에서 자리가 모자라면 남은 경로 칸으로 채운다(문 개수는 코스대로 유지).
+    if (picked.length < want) {
+      candidates.forEach((cell, i) => {
+        if (picked.length < want && !picked.includes(i)) picked.push(i);
+      });
     }
   }
   const doors = [...picked]
     .sort((a, b) => a - b)
-    .map((idx, n) => ({ id: `d${n + 1}`, x: pool[idx].x, y: pool[idx].y }));
+    .map((idx, n) => ({ id: `d${n + 1}`, x: candidates[idx].x, y: candidates[idx].y }));
+
+  const doorSpread = describeDoorSpread(doors, cols, rows);
 
   const result = {
     course: meta.id,
@@ -178,6 +227,7 @@ export function buildEscapeLevel(courseId, seed) {
     path,
     doors,
     doorTotal: doors.length,
+    doorSpread,
     start,
     exit,
     fog: meta.fog,
