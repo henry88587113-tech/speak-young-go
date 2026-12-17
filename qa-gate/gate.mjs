@@ -226,6 +226,78 @@ console.log('== 5-b) TTS 한국어 숫자 읽기 (4,500원 → 사천오백 원)
   console.log(`   ${cases.length}건 검사`);
 }
 
+console.log('== 5-c) 오답노트 망각곡선(FSRS) 복습 스케줄');
+{
+  // 오답노트에 붙인 ts-fsrs 스케줄이 실제로 '점점 늘어나는 간격'과 '졸업'을 만드는지 확인한다.
+  // (복습 예정일이 과거로 가거나 간격이 줄어들면 오늘 복습 목록이 영원히 안 줄어든다)
+  const {
+    ensureCards, dueItems, dueCount, gradeCard, dueParts, dueLabel, scheduleSummary, MATURE_DAYS,
+  } = await import('../src/lib/fsrsReview.js');
+  const DAY = 86400000;
+  const now = Date.UTC(2026, 11, 17, 3, 0, 0);
+  const items = [
+    { key: 'gate::a::x', prompt: 'A', correct: 'x', lastAt: now - DAY },
+    { key: 'gate::b::y', prompt: 'B', correct: 'y', lastAt: now - DAY },
+  ];
+  const fresh = ensureCards(items, now);
+  if (fresh.created !== 2) r.fail('FSRS 카드', `세 카드 생성 ${fresh.created} ≠ 2`);
+  if (dueCount(items, fresh.cards, now) !== 2) r.fail('FSRS 오늘 복습', '새 오답 2개가 오늘 복습 대상이 아님');
+  if (scheduleSummary(items, fresh.cards, now).dueNow !== 2) r.fail('FSRS 요약', '오늘 복습 개수가 2가 아님');
+
+  const g1 = gradeCard(fresh.cards['gate::a::x'], 'good', now);
+  if (!(g1.dueAt > now)) r.fail('FSRS 채점', '좋음으로 채점했는데 예정일이 과거');
+  const g2 = gradeCard(g1.card, 'good', g1.dueAt);
+  const g3 = gradeCard(g2.card, 'good', g2.dueAt);
+  if (!(g3.intervalDays > g2.intervalDays && g2.intervalDays >= g1.intervalDays)) {
+    r.fail('FSRS 간격', `복습할수록 간격이 늘어야 하는데 ${g1.intervalDays} → ${g2.intervalDays} → ${g3.intervalDays}일`);
+  }
+  const lapse = gradeCard(g3.card, 'again', g3.dueAt);
+  if (!(lapse.intervalDays < g3.intervalDays)) {
+    r.fail('FSRS 오답', `틀리면 간격이 짧아져야 하는데 ${g3.intervalDays} → ${lapse.intervalDays}일`);
+  }
+
+  let walk = g3.card;
+  let walkAt = g3.dueAt;
+  let graduated = false;
+  for (let i = 0; i < 15 && !graduated; i += 1) {
+    const step = gradeCard(walk, 'easy', walkAt);
+    walk = step.card;
+    walkAt = step.dueAt;
+    graduated = step.graduated;
+  }
+  if (!graduated) r.fail('FSRS 졸업', `간격 ${MATURE_DAYS}일 이상이면 오답노트를 졸업해야 하는데 졸업하지 않음`);
+
+  const day3 = dueParts({ due: now + 3 * DAY }, now);
+  if (day3.unit !== 'day' || day3.n !== 3) r.fail('FSRS 라벨', `3일 뒤 표시가 ${day3.unit}/${day3.n}`);
+  if (dueLabel({ due: now + 10 * 60000 }, now, null) !== '10분 뒤') r.fail('FSRS 라벨', '10분 뒤 표시가 틀림');
+  if (dueLabel({ due: now - 1000 }, now, null) !== '지금 복습') r.fail('FSRS 라벨', '지난 문제가 "지금 복습"으로 표시되지 않음');
+
+  const pruned = ensureCards([items[0]], now);
+  if (!(pruned.pruned >= 1)) r.fail('FSRS 정리', '오답노트에서 지운 문제의 카드가 남음');
+
+  // 문구 표 — 새로 넣은 fsrs.* 키가 6개 언어 모두 채워졌는지
+  const fsrsTable = (await import('../src/lib/i18n-messages/fsrs.js')).default;
+  let rows = 0;
+  for (const [key, list] of Object.entries(fsrsTable)) {
+    rows += 1;
+    if (!Array.isArray(list) || list.length !== 6 || list.some((s) => typeof s !== 'string' || !s.trim())) {
+      r.fail(`FSRS 문구 ${key}`, '6개 언어(ko·en·ja·zh·es·vi)가 모두 채워지지 않음');
+    }
+  }
+  // 화면 코드가 쓰는 키가 실제로 있는지(오타로 빈칸이 생기는 것 방지)
+  const pageSrc = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'pages', 'WrongNotebookPage.jsx'), 'utf8');
+  for (const m of pageSrc.matchAll(/t\(['"](fsrs\.[a-zA-Z.]+)['"]/g)) {
+    if (!fsrsTable[m[1]]) r.fail('FSRS 문구', `화면이 쓰는 키가 없음: ${m[1]}`);
+  }
+  for (const rating of ['again', 'hard', 'good', 'easy']) {
+    if (!fsrsTable[`fsrs.rating.${rating}`]) r.fail('FSRS 문구', `평가 버튼 문구 없음: fsrs.rating.${rating}`);
+  }
+  for (const unit of ['now', 'min', 'hour', 'day', 'week', 'month', 'year']) {
+    if (!fsrsTable[`fsrs.due.${unit}`]) r.fail('FSRS 문구', `예정일 문구 없음: fsrs.due.${unit}`);
+  }
+  console.log(`   카드·간격·졸업·라벨 검사 · 문구 ${rows}행`);
+}
+
 console.log('== 6) 번역 t 가림(TDZ) 정적 검사');
 {
   // `const t = setTimeout(...)` 처럼 지역 변수 t 가 i18n 번역 함수 t를 가리면

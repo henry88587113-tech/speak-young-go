@@ -5,6 +5,7 @@
  * 게임 종료 화면(GameComplete)과 #/wrong-notebook 에서 복습할 수 있다.
  */
 import { safeStorage } from '@/lib/safeStorage';
+import { registerWrong, store as fsrsStore } from '@/lib/fsrsReview';
 
 export const WRONG_NOTEBOOK_KEY = 'yg_wrong_notebook_v1';
 const MAX_ITEMS = 200;
@@ -76,6 +77,8 @@ export function normalizeWrongItem(raw, gameType = '') {
     explanation: explanation || '',
     example: example && example !== explanation ? example : '',
     emoji: raw.emoji || '📝',
+    // 망각곡선 복습 예정일 라벨 — 화면이 붙여 줄 때만 채워진다(게임이 넘기는 항목엔 없음)
+    dueLabel: clean(raw.dueLabel || ''),
     choices,
   };
 }
@@ -131,6 +134,8 @@ export function recordWrongAnswers(gameType, rawItems = []) {
       lastAt: now,
       wrongCount: (prev?.wrongCount || 0) + 1,
     });
+    // 망각곡선(FSRS) 카드도 함께 갱신 — 게임에서 또 틀린 문제는 오늘 복습 목록에 바로 뜬다.
+    try { registerWrong(key, now); } catch (e) { /* 스케줄 실패해도 오답노트는 계속 */ }
   }
   const merged = Array.from(map.values()).sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
   persist(merged);
@@ -140,11 +145,14 @@ export function recordWrongAnswers(gameType, rawItems = []) {
 export function removeWrongAnswer(key) {
   const next = loadWrongNotebook().filter((it) => it.key !== key);
   persist(next);
+  try { fsrsStore.removeCard(key); } catch (e) { /* 카드 정리 실패는 무시 */ }
   return next;
 }
 
 export function clearWrongNotebook() {
   persist([]);
+  // 문제를 모두 지웠다면 복습 스케줄도 같이 비운다(고아 카드 방지)
+  try { fsrsStore.reset(); } catch (e) { /* 무시 */ }
   return [];
 }
 

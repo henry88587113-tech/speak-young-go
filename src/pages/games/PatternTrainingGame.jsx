@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Volume2, Mic, RotateCcw, Check, ArrowRight, Star, Trophy, AlertCircle, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import confetti from "canvas-confetti";
+import { fireWinConfetti } from "@/lib/confetti";
 import { useI18n } from "@/lib/i18n";
 import GameStageShell from "@/components/games/GameStageShell";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
@@ -426,7 +426,7 @@ export default function PatternTrainingGame() {
 
   const handleStage6Complete = () => {
     setIsComplete(true);
-    confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 } });
+    fireWinConfetti();
 
     // 비로그인(체험) 학습자는 저장할 계정이 없다 — user.id 를 읽다가 화면이 로그인으로 튕기던 문제(2026-12-17).
     if (!user?.id) {

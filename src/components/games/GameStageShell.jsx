@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Swords, Trophy, Clock } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useGameUiTheme } from '@/lib/gameUiTheme';
+import { fireComboConfetti } from '@/lib/confetti';
 import QuestionQuickReport from '@/components/games/QuestionQuickReport';
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -167,6 +168,12 @@ export default function GameStageShell({
   //  문항이 바뀌면 ① 포커스를 풀고 ② 잠깐 동안(data-pointer="idle") hover 효과를 끈다.
   //  실제 마우스·터치가 움직이면 다시 켠다.
   const [pointerIdle, setPointerIdle] = useState(false);
+  // 콤보 5·10·15… 마다 작은 폭죽 — 화면을 가리지 않게 상단에서 짧게.
+  // (동작 줄이기 사용자는 lib/confetti 가 알아서 건너뛴다)
+  useEffect(() => {
+    if (typeof combo !== 'number') return;
+    if (combo >= 5 && combo % 5 === 0) fireComboConfetti();
+  }, [combo]);
   useEffect(() => {
     setPointerIdle(true);
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {

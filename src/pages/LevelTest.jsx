@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
-import confetti from "canvas-confetti";
+import { fireWinConfetti } from "@/lib/confetti";
 import { useI18n } from "@/lib/i18n";
 
 const PARTS = ["part1", "part2", "part3", "part4", "part5"];
@@ -69,7 +69,7 @@ export default function LevelTest() {
     const level = calculateTestLevel(correctByPart);
     setResultLevel(level);
     setShowResult(true);
-    confetti({ particleCount: 150, spread: 90, origin: { y: 0.6 } });
+    fireWinConfetti();
 
     if (user) {
       // 1. UserProfile.level 저장 (영고클릭 실제 레벨 source)

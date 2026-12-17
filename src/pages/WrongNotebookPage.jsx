@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Trash2, RotateCcw, ArrowLeft, BookOpen, Play } from 'lucide-react';
+import { Trash2, RotateCcw, ArrowLeft, BookOpen, Play, CalendarClock } from 'lucide-react';
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner, GameStageButton, OPTION_LETTERS } from '@/components/games/GameStageShell';
 import WrongAnswerNotebook from '@/components/games/WrongAnswerNotebook';
 import UsageGuideButton from '@/components/help/UsageGuide';
@@ -9,8 +9,13 @@ import {
   loadWrongNotebook, removeWrongAnswer, clearWrongNotebook, gameTypeLabel,
   buildNotebookStats,
 } from '@/lib/wrongAnswerNotebook';
+import {
+  ensureCards, dueItems, dueLabel, dueLabelMs, gradeCard, previewRatings,
+  scheduleSummary, store as fsrsStore,
+} from '@/lib/fsrsReview';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useI18n } from '@/lib/i18n';
 
 function shuffle(arr) {
   const a = [...arr];
@@ -31,9 +36,18 @@ function optionsFor(item) {
   return shuffle([correct, ...uniq]);
 }
 
+/* 네 평가 버튼의 색 — 다시(빨강) · 어려움(기본) · 좋음(초록) · 쉬움(파랑) */
+const RATING_BUTTONS = [
+  { rating: 'again', variant: 'danger' },
+  { rating: 'hard', variant: 'default' },
+  { rating: 'good', variant: 'success' },
+  { rating: 'easy', variant: 'primary' },
+];
+
 export default function WrongNotebookPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const [items, setItems] = useState(() => loadWrongNotebook());
   const [serverTotals, setServerTotals] = useState(null);
@@ -45,6 +59,11 @@ export default function WrongNotebookPage() {
   const [answered, setAnswered] = useState(null); // 'correct' | 'wrong'
   const [revealed, setRevealed] = useState(false);
   const [sessionStats, setSessionStats] = useState({ correct: 0, wrong: 0, total: 0, wrongItems: [] });
+  const [quizScope, setQuizScope] = useState('all'); // all | due
+  // 망각곡선(FSRS) 카드 — 문제 key → { due, stability, difficulty, reps, lapses, state … }
+  const [cards, setCards] = useState({});
+  const [now, setNow] = useState(() => Date.now());
+  const [lastGrade, setLastGrade] = useState(null); // 방금 채점 결과(예정일 안내)
   const selectedRef = useRef(null);
 
   useEffect(() => {
@@ -55,6 +74,23 @@ export default function WrongNotebookPage() {
       window.removeEventListener('yg-wrong-notebook-changed', reload);
       window.removeEventListener('storage', reload);
     };
+  }, []);
+
+  // 오답노트가 바뀔 때마다 복습 카드를 맞춘다 — 새 오답은 '지금 복습', 지운 오답의 카드는 정리.
+  useEffect(() => {
+    try {
+      const { cards: next } = ensureCards(items);
+      setCards(next);
+    } catch (e) {
+      setCards({});
+    }
+    setNow(Date.now());
+  }, [items]);
+
+  // 화면을 다시 열었을 때 '오늘 복습할 문제'가 실제 시각 기준으로 맞도록 1분마다 시각만 갱신한다.
+  useEffect(() => {
+    const tm = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(tm);
   }, []);
 
   // 로그인 사용자는 서버 학습이력도 함께 본다 — 다른 기기에서 푼 문제까지 통계에 들어간다.
@@ -84,6 +120,11 @@ export default function WrongNotebookPage() {
     [items, serverTotals],
   );
 
+  // ── 망각곡선 복습 일정 ────────────────────────────────────────────
+  const dueList = useMemo(() => dueItems(items, cards, now), [items, cards, now]);
+  const dueTotal = dueList.length;
+  const schedule = useMemo(() => scheduleSummary(items, cards, now), [items, cards, now]);
+
   // ?game=... 로 들어오면 바로 복습 시작
   const autoStartedRef = useRef(false);
   useEffect(() => {
@@ -100,24 +141,43 @@ export default function WrongNotebookPage() {
     [items, filter],
   );
 
+  // 목록에 '다음 복습: 3일 뒤' 를 붙여 보여 준다(오답노트 항목 그대로 + 라벨 하나).
+  const filteredWithDue = useMemo(
+    () => filtered.map((it) => ({ ...it, dueLabel: dueLabel(cards[it.key], now, t) })),
+    [filtered, cards, now, t],
+  );
+
   const current = queue[qi] || null;
   const currentOptions = useMemo(
     () => (current ? optionsFor(current) : []),
     [current],
   );
   const isMcq = currentOptions.length >= 2;
+  // 네 버튼을 누르면 각각 언제 다시 볼지(버튼 옆에 같이 보여 준다)
+  const ratingPreview = useMemo(
+    () => (current ? previewRatings(cards[current.key], now) : null),
+    [current, cards, now],
+  );
 
-  function startQuiz(resumeItems) {
+  function startQuiz(resumeItems, scope = 'all') {
     const source = Array.isArray(resumeItems) ? resumeItems : filtered;
     if (source.length === 0) return;
+    setQuizScope(scope);
     setQueue(shuffle(source));
     setQi(0);
     setSelected(null);
     setAnswered(null);
     setRevealed(false);
+    setLastGrade(null);
     selectedRef.current = null;
     setSessionStats({ correct: 0, wrong: 0, total: 0, wrongItems: [] });
     setMode('quiz');
+  }
+
+  /** 오늘 복습할 때가 된 문제만 복습 시작 */
+  function startDueQuiz() {
+    if (dueTotal === 0) return;
+    startQuiz(dueList, 'due');
   }
 
   function advance(nextStats) {
@@ -130,9 +190,39 @@ export default function WrongNotebookPage() {
       setSelected(null);
       setAnswered(null);
       setRevealed(false);
+      setLastGrade(null);
       selectedRef.current = null;
       setSessionStats(stats);
     }
+  }
+
+  /**
+   * 복습 평가 반영 — FSRS 로 다음 복습일을 계산해 저장한다.
+   *  · 간격이 21일 이상 벌어지면 '외운 문제'로 보고 오답노트에서 졸업시킨다.
+   *  · 그 전까지는 오답노트에 남아 '다음 복습: 3일 뒤' 처럼 예정일을 달고 기다린다.
+   */
+  function gradeCurrent(rating) {
+    if (!current) return null;
+    const key = current.key;
+    const at = Date.now();
+    const result = gradeCard(cards[key], rating, at);
+    let nextCards;
+    if (result.graduated) {
+      nextCards = fsrsStore.removeCard(key);
+    } else {
+      nextCards = fsrsStore.saveCard(key, result.card);
+    }
+    setCards({ ...nextCards });
+    setNow(at);
+    const info = {
+      key,
+      rating: result.rating,
+      graduated: Boolean(result.graduated),
+      label: dueLabel(result.card, at, t),
+    };
+    setLastGrade(info);
+    if (result.graduated) removeWrongAnswer(key); // 졸업 — 목록에서도 사라진다
+    return info;
   }
 
   function chooseOption(opt) {
@@ -141,26 +231,25 @@ export default function WrongNotebookPage() {
     setSelected(opt);
     const ok = opt === current.correct;
     setAnswered(ok ? 'correct' : 'wrong');
+    gradeCurrent(ok ? 'good' : 'again'); // 정답·오답 자동 평가
     const nextStats = ok
       ? { ...sessionStats, correct: sessionStats.correct + 1, total: sessionStats.total + 1,
           wrongItems: sessionStats.wrongItems.map((w) => (w.key === current.key ? { ...w, fixed: true } : w)) }
       : { ...sessionStats, wrong: sessionStats.wrong + 1, total: sessionStats.total + 1,
           wrongItems: [...sessionStats.wrongItems, current] };
     setSessionStats(nextStats);
-    if (ok) {
-      // 맞힌 문항은 누적 오답노트에서 졸업시킨다.
-      removeWrongAnswer(current.key);
-    }
   }
 
-  function gradeFlashcard(ok) {
+  /** 카드형(보기 없는) 문제 — 네 버튼(다시/어려움/좋음/쉬움)으로 직접 평가 */
+  function rateFlashcard(rating) {
     if (!current) return;
+    const info = gradeCurrent(rating);
+    const ok = info ? info.rating !== 'again' : rating !== 'again';
     const nextStats = ok
       ? { ...sessionStats, correct: sessionStats.correct + 1, total: sessionStats.total + 1 }
       : { ...sessionStats, wrong: sessionStats.wrong + 1, total: sessionStats.total + 1,
           wrongItems: [...sessionStats.wrongItems, current] };
     setSessionStats(nextStats);
-    if (ok) removeWrongAnswer(current.key);
     advance(nextStats);
   }
 
@@ -168,6 +257,7 @@ export default function WrongNotebookPage() {
     if (!window.confirm('누적 오답노트를 모두 비울까요? (되돌릴 수 없어요)')) return;
     clearWrongNotebook();
     setItems([]);
+    setCards({});
     setFilter('all');
     setMode('list');
   }
@@ -217,6 +307,30 @@ export default function WrongNotebookPage() {
               </div>
             </div>
 
+            {/* 📅 오늘 복습할 문제 — 망각곡선(FSRS)이 '잊을 때가 된' 문제만 골라 준다 */}
+            <div className="gcomp-card" data-testid="fsrs-due-panel" style={{ marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }} data-testid="fsrs-due-count">
+                  <CalendarClock size={18} aria-hidden="true" />
+                  {dueTotal > 0 ? t('fsrs.title', { n: dueTotal }) : t('fsrs.titleDone')}
+                </h3>
+                <GameStageButton
+                  variant="primary"
+                  size="lg"
+                  onClick={startDueQuiz}
+                  disabled={dueTotal === 0}
+                  data-testid="fsrs-start-review"
+                >
+                  <Play size={18} /> {dueTotal > 0 ? t('fsrs.startN', { n: dueTotal }) : t('fsrs.start')}
+                </GameStageButton>
+              </div>
+              <p className="hint" style={{ marginTop: 8 }} data-testid="fsrs-plan">
+                {dueTotal > 0 ? t('fsrs.quizSub') : t('fsrs.totalCards', { total: items.length, later: schedule.today + schedule.soon + schedule.later })}
+                {' · '}
+                {t('fsrs.plan', { today: schedule.dueNow + schedule.today, soon: schedule.soon, later: schedule.later })}
+              </p>
+            </div>
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>
               <button
                 type="button"
@@ -248,7 +362,7 @@ export default function WrongNotebookPage() {
               </GameStageButton>
             </div>
 
-            <WrongAnswerNotebook items={filtered} showGameType />
+            <WrongAnswerNotebook items={filteredWithDue} showGameType />
           </>
         )}
       </GameStageShell>
@@ -266,9 +380,9 @@ export default function WrongNotebookPage() {
     const totalQ = queue.length;
     return (
       <GameStageShell
-        title={`오답 복습 · ${gameTypeLabel(current.gameType)}`}
+        title={quizScope === 'due' ? `${t('fsrs.quizTitle')} · ${gameTypeLabel(current.gameType)}` : `오답 복습 · ${gameTypeLabel(current.gameType)}`}
         emoji="📝"
-        subtitle="틀린 문제만 다시 풀기"
+        subtitle={quizScope === 'due' ? t('fsrs.quizSub') : '틀린 문제만 다시 풀기'}
         backTo="/wrong-notebook"
         backLabel="오답노트"
         current={qi + 1}
@@ -282,7 +396,7 @@ export default function WrongNotebookPage() {
           <motion.div key={current.key} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}>
             <GameQuestionCard
               chip={`Q${qi + 1} · ${gameTypeLabel(current.gameType)}`}
-              chips={[{ label: isMcq ? '알맞은 답을 고르세요' : '떠올린 뒤 정답을 확인하세요', plain: true }]}
+              chips={[{ label: isMcq ? '알맞은 답을 고르세요' : t('fsrs.rating.hint'), plain: true }]}
             >
               <p className="gq-prompt" data-testid="wrong-review-prompt">{current.prompt}</p>
             </GameQuestionCard>
@@ -315,13 +429,22 @@ export default function WrongNotebookPage() {
                       title={`정답: ${current.correct}`}
                       desc={current.explanation || undefined}
                     />
-                    <div className="gopt-grid" style={{ marginTop: 12 }}>
-                      <GameStageButton variant="success" size="lg" onClick={() => gradeFlashcard(true)} data-testid="wrong-review-got-it">
-                        맞혔어요
-                      </GameStageButton>
-                      <GameStageButton variant="danger" size="lg" onClick={() => gradeFlashcard(false)}>
-                        다시 외울게요
-                      </GameStageButton>
+                    <p className="hint" style={{ margin: '10px 0 6px' }}>{t('fsrs.rating.hint')}</p>
+                    <div className="gopt-grid" style={{ marginTop: 4 }}>
+                      {RATING_BUTTONS.map(({ rating, variant }) => (
+                        <GameStageButton
+                          key={rating}
+                          variant={variant}
+                          size="lg"
+                          onClick={() => rateFlashcard(rating)}
+                          data-testid={`fsrs-rate-${rating}`}
+                        >
+                          <span>{t(`fsrs.rating.${rating}`)}</span>
+                          <span style={{ fontSize: 11, opacity: 0.8, marginLeft: 6 }}>
+                            {ratingPreview?.[rating] ? dueLabelMs(ratingPreview[rating].due, now, t) : ''}
+                          </span>
+                        </GameStageButton>
+                      ))}
                     </div>
                   </>
                 )}
@@ -332,9 +455,16 @@ export default function WrongNotebookPage() {
               <div style={{ marginTop: 16 }}>
                 <GameFeedbackBanner
                   type={answered === 'correct' ? 'success' : 'danger'}
-                  title={answered === 'correct' ? '정답이에요! 오답노트에서 졸업했어요.' : `아쉬워요! 정답은 "${current.correct}"`}
+                  title={answered === 'correct'
+                    ? (lastGrade?.graduated ? t('fsrs.graduated') : `✅ ${t('fsrs.next', { when: lastGrade?.label || '' })}`)
+                    : `아쉬워요! 정답은 "${current.correct}"`}
                   desc={current.explanation || undefined}
                 />
+                {lastGrade && !lastGrade.graduated ? (
+                  <p className="hint" data-testid="fsrs-next-due" style={{ marginTop: 6 }}>
+                    📅 {t('fsrs.next', { when: lastGrade.label })}
+                  </p>
+                ) : null}
                 <GameStageButton variant="primary" size="lg" block onClick={() => advance()} data-testid="wrong-review-next">
                   {qi + 1 >= queue.length ? '결과 보기' : '다음 문제'}
                 </GameStageButton>
@@ -350,6 +480,7 @@ export default function WrongNotebookPage() {
   const again = sessionStats.wrongItems || [];
   const total = sessionStats.total || 1;
   const accuracy = Math.round((sessionStats.correct / total) * 100);
+  const laterCount = schedule.today + schedule.soon + schedule.later;
   return (
     <GameStageShell
       title="오답 복습 완료"
@@ -366,6 +497,20 @@ export default function WrongNotebookPage() {
         <div className="gcomp-tile"><div className="v bad">{sessionStats.wrong}</div><div className="k">다시 외울 문제</div></div>
         <div className="gcomp-tile"><div className="v acc">{accuracy}%</div><div className="k">정답률</div></div>
         <div className="gcomp-tile"><div className="v">{total}</div><div className="k">푼 문제</div></div>
+      </div>
+
+      {/* 망각곡선이 정한 다음 복습 일정 */}
+      <div className="gcomp-card" data-testid="fsrs-done-plan">
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <CalendarClock size={18} aria-hidden="true" /> {t('fsrs.doneTitle')}
+        </h3>
+        <p className="hint">
+          {t('fsrs.doneReview', { n: sessionStats.total })}
+          {' · '}
+          {t('fsrs.doneNext', { n: laterCount })}
+          {' · '}
+          {t('fsrs.plan', { today: schedule.today, soon: schedule.soon, later: schedule.later })}
+        </p>
       </div>
 
       {again.length > 0 && (

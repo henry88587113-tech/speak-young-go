@@ -137,6 +137,7 @@ export default {
   "gc.tabSummary": ["결과 요약", "Summary", "結果まとめ", "结果摘要", "Resumen", "Tóm tắt kết quả"],
   "gc.tabWrong": ["오답 노트", "Mistakes", "間違いノート", "错题本", "Errores", "Sổ lỗi"],
   "gc.grade": ["등급: {g}", "Grade: {g}", "評価：{g}", "等级：{g}", "Nota: {g}", "Hạng: {g}"],
+  "gc.deviceRecord": ["🏅 기기 신기록!", "🏅 New device record!", "🏅 自己ベスト更新！", "🏅 新纪录！", "🏅 ¡Nuevo récord!", "🏅 Kỷ lục mới!"],
   "gc.correct": ["정답", "Correct", "正解", "正确", "Correctas", "Đúng"],
   "gc.wrong": ["오답", "Wrong", "不正解", "错误", "Incorrectas", "Sai"],
   "gc.accuracy": ["정확도", "Accuracy", "正確さ", "准确率", "Precisión", "Độ chính xác"],

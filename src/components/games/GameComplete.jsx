@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { RotateCcw, ArrowRight, BookOpen, Volume2, Lightbulb } from "lucide-react";
 import { motion } from "framer-motion";
-import confetti from "canvas-confetti";
+import { fireWinConfetti, fireComboConfetti } from "@/lib/confetti";
+import { recordDeviceBest } from "@/lib/deviceBest";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { ref, onValue, off, set, get } from "firebase/database";
@@ -67,17 +68,38 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
   });
   const myRank = soloRanked.findIndex(p => p.user_id === myId) + 1;
 
+  /* ── 폭죽 팡파레 ───────────────────────────────────────────────
+   *  · 팀전 승리 · 개인전 1위              → 승리 팡파레
+   *  · 학습(일반) 모드 정답률 90% 이상      → 승리 팡파레
+   *  · 이 기기 최고 점수 갱신(신기록)        → 승리 팡파레 + 결과에 '신기록' 배지
+   *  · 정답률 70~89%                       → 작은 콤보 폭죽(예전과 같은 정도의 축하)
+   *  동작 줄이기(prefers-reduced-motion) 사용자에게는 lib/confetti 가 알아서 뛰지 않는다.
+   */
+  const [deviceRecord, setDeviceRecord] = useState(false);
+  const firedRef = useRef({ win: false });
+  const recordCheckedRef = useRef(false);
   useEffect(() => {
     if (isTeamMode) {
-      if (isWin) confetti({ particleCount: 200, spread: 100, origin: { y: 0.5 } });
+      if (isWin && !firedRef.current.win) { firedRef.current.win = true; fireWinConfetti(); }
       return;
     }
     if (isSoloMode) {
-      if (myRank === 1) confetti({ particleCount: 200, spread: 100, origin: { y: 0.5 } });
+      if (myRank === 1 && !firedRef.current.win) { firedRef.current.win = true; fireWinConfetti(); }
       return;
     }
-    if (accuracy >= 70) confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-  }, [accuracy, isTeamMode, isSoloMode, isWin, myRank]);
+    if (recordCheckedRef.current) return;
+    if (!(Number(total) > 0)) return;
+    recordCheckedRef.current = true;
+    let isNew = false;
+    try {
+      isNew = recordDeviceBest(gameType || "game", { score: Number(score) || 0, accuracy }).isNew;
+    } catch (e) {
+      isNew = false;
+    }
+    setDeviceRecord(isNew);
+    if (isNew || accuracy >= 90) { fireWinConfetti(); return; }
+    if (accuracy >= 70) fireComboConfetti();
+  }, [accuracy, isTeamMode, isSoloMode, isWin, myRank, gameType, score, total]);
 
   // 게임에서 틀린 문항을 누적 오답노트에 자동 기록 (게임 타입별로 한 번만)
   const recordedRef = useRef(false);
@@ -401,6 +423,14 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
               <p>{gameType === "mock-exam" ? "모의고사 결과와 오답노트를 확인하세요" : "결과를 확인하고 틀린 문제만 다시 풀어 보세요"}</p>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              {deviceRecord ? (
+                <span
+                  className="inline-block px-3 py-1 rounded-full bg-amber-400 text-white font-black text-sm"
+                  data-testid="game-device-record"
+                >
+                  {t("gc.deviceRecord")}
+                </span>
+              ) : null}
               <span className={`inline-block px-5 py-2 rounded-full ${gradeColors[grade] || "bg-blue-500"} text-white font-black text-xl`}>
                 {t("gc.grade", { g: grade })}
               </span>

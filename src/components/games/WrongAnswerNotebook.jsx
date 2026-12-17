@@ -40,6 +40,9 @@ export default function WrongAnswerNotebook({ items = [], emptyText, showGameTyp
             {showGameType && it.gameType ? (
               <span className="gq-chip is-plain">{gameTypeLabel(it.gameType)}</span>
             ) : null}
+            {it.dueLabel ? (
+              <span className="gq-chip" data-testid="wrong-note-due">📅 {it.dueLabel}</span>
+            ) : null}
             {it.emoji ? <span aria-hidden="true">{it.emoji}</span> : null}
           </div>
           <p className="wrn-prompt">{it.prompt}</p>

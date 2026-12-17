@@ -25,6 +25,7 @@ import {
 } from '@/lib/escapeRooms';
 import EscapeMazeCanvas from '@/components/escape/EscapeMazeCanvas';
 import UsageGuideButton from '@/components/help/UsageGuide';
+import { fireEscapeConfetti } from '@/lib/confetti';
 import { useI18n } from '@/lib/i18n';
 import { useTypingFocusGate } from '@/lib/typingFocus';
 import { cn } from '@/lib/utils';
@@ -610,6 +611,8 @@ export default function EscapePage() {
     quizRef.current = null;
     setQuiz(null);
     setScreen('result');
+    // 탈출 성공 — 문을 열고 빠져나온 순간의 팡파레 (동작 줄이기 사용자는 자동으로 건너뜀)
+    fireEscapeConfetti();
     const code = roomRef.current?.code;
     if (code) {
       finishEscapePlayer(code, myPid, {
