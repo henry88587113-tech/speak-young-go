@@ -10,7 +10,7 @@
  *      GameFeedbackBanner — 정답/오답 피드백 배너
  *      GameStageButton   — 테마 버튼
  */
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Swords, Trophy, Clock } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -141,8 +141,37 @@ export default function GameStageShell({
   const isUrgent = isExamMode && timer !== undefined && timer <= (timerDangerAt ?? 5);
   const displayTitle = title ? (typeof title === 'string' ? tk(title) : title) : '';
 
+  // ── 문항 전환 시 이전 보기의 초록색 테두리(호버/포커스)가 남지 않게 한다 ──────────
+  //  마우스가 같은 자리에 있으면 다음 문항의 보기가 곧바로 :hover 테두리를 그려서
+  //  "이전 선택지가 아직 선택된 것처럼" 보였다(2026-12-17 수정).
+  //  문항이 바뀌면 ① 포커스를 풀고 ② 잠깐 동안(data-pointer="idle") hover 효과를 끈다.
+  //  실제 마우스·터치가 움직이면 다시 켠다.
+  const [pointerIdle, setPointerIdle] = useState(false);
+  useEffect(() => {
+    setPointerIdle(true);
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      const el = document.activeElement;
+      if (el.closest && el.closest('.game-stage')) el.blur();
+    }
+    // 실제로 마우스·터치가 움직이거나 키를 누를 때만 hover 를 다시 켠다.
+    const wake = () => setPointerIdle(false);
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [current]);
+
   return (
-    <div className="game-stage" data-game-theme={theme} data-testid={testId}>
+    <div
+      className="game-stage"
+      data-game-theme={theme}
+      data-testid={testId}
+      data-pointer={pointerIdle ? 'idle' : 'active'}
+    >
       <div className={`game-stage-frame ${narrow ? 'is-narrow' : ''}`}>
         {showHeader && (
           <header className="gsh-head">

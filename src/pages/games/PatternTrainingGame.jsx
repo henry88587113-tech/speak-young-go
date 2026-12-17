@@ -272,6 +272,10 @@ export default function PatternTrainingGame() {
   };
 
   const handleStage3Answer = (isCorrect, sentence, selectedWord) => {
+    // 채점은 고른 단어가 빈칸에 맞는지로 하되, 기록에는 **빈칸을 채운 문장 전체**를 남긴다.
+    const filledSentence = stage3BlankSentence.includes("___")
+      ? stage3BlankSentence.replace("___", isCorrect ? stage3BlankWord : selectedWord || "")
+      : sentence?.base || "";
     if (isCorrect) {
       setCorrectCount(c => c + 1);
       setScore(s => s + 100);
@@ -283,7 +287,8 @@ export default function PatternTrainingGame() {
     answersRef.current.push({
       question_id: "",
       question_index: 300 + currentSentenceIndex,
-      user_answer: selectedWord || "",
+      user_answer: filledSentence,
+      correct_answer: sentence?.base || "",
       response_time_ms: 0,
       word: "stage3",
     });
@@ -570,6 +575,18 @@ export default function PatternTrainingGame() {
 
   const currentSentence = sentences[currentSentenceIndex];
 
+  // 3단계 빈칸 문제 — 화면에는 "단어 + ___" 가 아니라 **문장 전체에서 그 단어만 ___ 로 가린 문장**을 보여 준다.
+  // (2026-12-17 수정: 예전에는 단어와 밑줄만 크게 나와서 문제 문장이 보이지 않고,
+  //  채점·오답노트에도 그 단어 하나만 남았다.)
+  const stage3BlankSentence = React.useMemo(() => {
+    const base = currentSentence?.base || "";
+    const blank = stage3BlankWord || "";
+    if (!base || !blank) return base;
+    const at = base.indexOf(blank);
+    if (at === -1) return `${base} ___`;
+    return `${base.slice(0, at)}___${base.slice(at + blank.length)}`;
+  }, [currentSentence?.base, stage3BlankWord]);
+
   return (
     <GameStageShell
       title={t("pt.title")} emoji="🧩" subtitle={t("pt.subtitle")}
@@ -765,8 +782,8 @@ export default function PatternTrainingGame() {
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="text-center py-6">
-                  <div className="text-2xl font-bold text-primary mb-2">
-                    {stage3BlankWord}___
+                  <div className="text-2xl font-bold text-primary mb-2 leading-snug" data-testid="pattern-training-stage3-sentence">
+                    {stage3BlankSentence}
                   </div>
                   <div className="text-muted-foreground">{currentSentence?.ko}</div>
                 </div>
