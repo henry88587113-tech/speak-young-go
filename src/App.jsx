@@ -57,6 +57,9 @@ import SynonymHuntGame from './pages/games/SynonymHuntGame';
 import ContextVocabGame from './pages/games/ContextVocabGame';
 import MockExamGame from './pages/games/MockExamGame';
 import TeamBattle from './pages/TeamBattle';
+import BattleLobby from './pages/battle/BattleLobby';
+import BattleStage from './pages/battle/BattleStage';
+import BattleJoin from './pages/battle/BattleJoin';
 import AiTutorPage from './pages/AiTutorPage';
 import EscapePage from './pages/EscapePage';
 import CurriculumPage from './pages/CurriculumPage';
@@ -192,6 +195,7 @@ const AuthenticatedApp = () => {
         <Route path="/game/context-vocab" element={<ContextVocabGame />} />
         <Route path="/game/mock-exam" element={<MockExamGame />} />
         <Route path="/team-battle" element={<TeamBattle />} />
+        <Route path="/battle" element={<BattleLobby />} />
         <Route path="/ai-tutor" element={<AiTutorPage />} />
         <Route path="/escape" element={<EscapePage />} />
         <Route path="/curriculum" element={<CurriculumPage />} />
@@ -209,6 +213,9 @@ const AuthenticatedApp = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
       </Route>
+      {/* 실시간 대결 — 중계화면·학생 화면은 네비게이션 없이 전체 화면(줌 화면 공유·폰 입장) */}
+      <Route path="/battle/s/:code" element={<BattleStage />} />
+      <Route path="/battle/j/:code" element={<BattleJoin />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

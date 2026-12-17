@@ -126,6 +126,14 @@ export default function GameHub() {
               <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("aie.escape.b1")}</span>
             </span>
           </Link>
+          <Link to="/battle" data-testid="hub-battle" style={{ textDecoration: "none", background: "linear-gradient(135deg, #070c1d, #1b2a52)", border: "1px solid rgba(246,222,148,0.45)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(7,12,29,0.35)" }}>
+            <span style={{ fontSize: "26px" }}>⚔️</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#f6de94", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("battle.hub.title")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("battle.hub.desc")}</span>
+            </span>
+          </Link>
           <Link to="/wrong-notebook" data-testid="hub-wrong-notebook" style={{ textDecoration: "none", background: "linear-gradient(135deg, #7c2d12, #c2410c)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(124,45,18,0.2)" }}>
             <span style={{ fontSize: "26px" }}>📝</span>
             <span style={{ minWidth: 0 }}>
