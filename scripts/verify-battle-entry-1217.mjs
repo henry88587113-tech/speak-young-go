@@ -60,6 +60,22 @@ const browser = await pw.chromium.launch({ executablePath: EXE, args: ['--no-san
   await p.waitForTimeout(3500);
   const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
   check('영어 로케일 중계화면 — 영어 안내', /Room not found/i.test(t), t.slice(0, 100));
+  /* 중계화면에서는 우하단 AI 도우미·신고 버튼·데모 독을 숨긴다(줌 화면 공유 가림 방지) */
+  await p.goto(`${BASE}#/battle/s/NOTFND?x=1`, { waitUntil: 'load' });
+  await p.waitForTimeout(2500);
+  const hidden = await p.evaluate(() => {
+    const ids = ['ahw-root', 'bmn-bug-btn', 'yg-demo-dock'];
+    return ids.map((id) => {
+      const el = document.getElementById(id);
+      if (!el) return { id, exists: false, display: null, visible: false };
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { id, exists: true, display: cs.display, visible: cs.display !== 'none' && r.width > 0 };
+    });
+  });
+  check('중계화면에서 AI·신고·데모 버튼 숨김',
+    hidden.every((h) => !h.visible),
+    hidden.map((h) => `${h.id}:${h.exists ? h.display : '없음'}`).join(' '));
   await p.goto(`${BASE}#/battle`, { waitUntil: 'load' });
   await p.waitForSelector('[data-testid="battle-create-button"]', { timeout: 30000 });
   const lb = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
