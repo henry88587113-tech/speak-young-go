@@ -30,6 +30,7 @@ async function newPage(w, h) {
   const { ctx, page } = await newPage(1280, 900);
   await page.goto(`${BASE}/#/study`, { waitUntil: 'domcontentloaded' });
   await sleep(1800);
+  await page.waitForFunction(() => { const v = document.querySelector('video'); return v && v.readyState >= 1 && Number.isFinite(v.duration) && v.duration > 0; }, { timeout: 15000 }).catch(() => {});
   const st = await page.evaluate(() => {
     const body = document.body.innerText;
     const desc = [...document.querySelectorAll('p')].find((p) => /실제 수업이 어떻게 흘러가는지/.test(p.innerText || ''));
@@ -57,6 +58,8 @@ async function newPage(w, h) {
   const { ctx, page } = await newPage(1280, 900);
   await page.goto(`${BASE}/#/escape`, { waitUntil: 'domcontentloaded' });
   await sleep(1500);
+  try { await page.waitForSelector('[data-testid="escape-start"]', { timeout: 12000 }); } catch (e) { await sleep(500); }
+  await sleep(300);
   const setup = await page.evaluate(() => {
     const body = document.body.innerText;
     const tag = [...document.querySelectorAll('p')].find((p) => (p.innerText || '').length < 40 && /방탈출|MAZE/.test(p.innerText || ''));
@@ -231,6 +234,7 @@ for (const [w, h] of [[1280, 900], [375, 780]]) {
   const { ctx, page } = await newPage(1280, 900);
   await page.goto(`${BASE}/#/battle`, { waitUntil: 'domcontentloaded' });
   await sleep(1400);
+  try { await page.waitForSelector('[data-testid="battle-open-code"]', { timeout: 12000 }); } catch (e) { await sleep(1500); }
   const b = await page.evaluate(() => {
     const body = document.body.innerText;
     const badge = [...document.querySelectorAll('p')].find((p) => /챔피언십|CHAMPIONSHIP/.test(p.innerText || ''));
