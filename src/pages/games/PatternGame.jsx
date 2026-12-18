@@ -336,6 +336,7 @@ export default function PatternGame() {
       current={wordIndex + 1} total={pattern.words.length}
       correctCount={correct} incorrectCount={incorrect}
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
+      gameType="pattern"
       testId="pattern-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>문장을 소리 내어 말한 뒤 [다음]을 누르세요</span>}
     >

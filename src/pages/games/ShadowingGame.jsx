@@ -274,6 +274,7 @@ export default function ShadowingGame() {
       subtitle="원어민 발음을 듣고 따라 말해 보세요"
       current={current + 1} total={TOTAL}
       correctCount={correct} incorrectCount={incorrect}
+      gameType="shadowing"
       testId="shadowing-stage"
     >
       <GameQuestionCard chip="따라 말하기" chips={[{ label: `Q${current + 1} / ${TOTAL}`, plain: true }]}>

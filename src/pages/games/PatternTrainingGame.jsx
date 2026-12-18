@@ -592,6 +592,7 @@ export default function PatternTrainingGame() {
       title={t("pt.title")} emoji="🧩" subtitle={t("pt.subtitle")}
       current={currentSentenceIndex + 1} total={Math.max(1, sentences.length)}
       correctCount={correctCount} incorrectCount={incorrectCount}
+      gameType="pattern-training"
       testId="patterntraining-stage"
     >
       {/* Header */}

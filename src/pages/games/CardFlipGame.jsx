@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { gameLevelFromParam } from "../../lib/levelFilter";
 import GameStageShell, { GameFeedbackBanner } from "../../components/games/GameStageShell";
@@ -110,7 +110,7 @@ export default function CardFlipGame() {
       if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
       words = dbContents
         ? dbContents.slice(0, PAIRS).map(c => ({ en: c.answer, ko: c.question }))
-        : shuffleArray(getWordsForLevel(gameLevel)).slice(0, PAIRS);
+        : shuffleArray((category === "school" && getWordsForGrade(grade)) || getWordsForLevel(gameLevel)).slice(0, PAIRS);
     }
     const cardPairs = words.flatMap(w => [
       { id: `en-${w.en}`, content: w.en, type: "en", pairKey: w.en },
@@ -324,6 +324,7 @@ export default function CardFlipGame() {
       correctCount={correct} incorrectCount={incorrect}
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       feedback={feedbackNode}
+      gameType="card-flip"
       testId="cardflip-stage"
       narrow
     >

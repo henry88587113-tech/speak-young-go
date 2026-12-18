@@ -324,6 +324,7 @@ export default function FillBlankGame() {
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       teamMode={isTeamMode}
       feedback={feedbackNode}
+      gameType="fill-blank"
       testId="fillblank-stage"
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>

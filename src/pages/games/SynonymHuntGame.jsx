@@ -6,11 +6,62 @@ import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
 import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TIME_LIMIT = 10;
 
 const SYNONYM_DATA = {
+  // 초등 3~4 / 5~6 · 중1·중2 — GameHub 난이도(초급/중급)에서 온 학생에게 고등 단어가 나오지 않게
+  // 학년·난이도별 세트를 둔다. (2026-12-18: 예전에는 ?level=beginner 여도 늘 high(수능) 단어가 나왔다)
+  elem34: [
+    { word: "happy", ko: "행복한", synonym: "glad", distractors: ["sad", "angry", "tired"] },
+    { word: "big", ko: "큰", synonym: "large", distractors: ["small", "short", "thin"] },
+    { word: "small", ko: "작은", synonym: "little", distractors: ["big", "large", "tall"] },
+    { word: "fast", ko: "빠른", synonym: "quick", distractors: ["slow", "late", "weak"] },
+    { word: "smart", ko: "똑똑한", synonym: "clever", distractors: ["silly", "slow", "lazy"] },
+    { word: "begin", ko: "시작하다", synonym: "start", distractors: ["finish", "stop", "end"] },
+    { word: "talk", ko: "말하다", synonym: "speak", distractors: ["listen", "hear", "walk"] },
+    { word: "look", ko: "보다", synonym: "see", distractors: ["smell", "touch", "taste"] },
+    { word: "like", ko: "좋아하다", synonym: "enjoy", distractors: ["hate", "dislike", "miss"] },
+    { word: "close", ko: "닫다", synonym: "shut", distractors: ["open", "push", "pull"] },
+  ],
+  elem56: [
+    { word: "beautiful", ko: "아름다운", synonym: "pretty", distractors: ["ugly", "dirty", "noisy"] },
+    { word: "difficult", ko: "어려운", synonym: "hard", distractors: ["easy", "simple", "soft"] },
+    { word: "discover", ko: "발견하다", synonym: "find", distractors: ["hide", "lose", "forget"] },
+    { word: "journey", ko: "여행", synonym: "trip", distractors: ["rest", "meal", "game"] },
+    { word: "quiet", ko: "조용한", synonym: "silent", distractors: ["loud", "noisy", "fast"] },
+    { word: "answer", ko: "대답하다", synonym: "reply", distractors: ["ask", "question", "talk"] },
+    { word: "choose", ko: "고르다", synonym: "pick", distractors: ["drop", "throw", "lose"] },
+    { word: "mistake", ko: "실수", synonym: "error", distractors: ["success", "prize", "plan"] },
+    { word: "protect", ko: "보호하다", synonym: "guard", distractors: ["hurt", "break", "waste"] },
+    { word: "begin", ko: "시작하다", synonym: "start", distractors: ["finish", "stop", "end"] },
+  ],
+  mid1: [
+    { word: "achieve", ko: "성취하다", synonym: "accomplish", distractors: ["fail", "forget", "lose"] },
+    { word: "believe", ko: "믿다", synonym: "trust", distractors: ["doubt", "deny", "ignore"] },
+    { word: "challenge", ko: "도전", synonym: "difficulty", distractors: ["ease", "rest", "prize"] },
+    { word: "develop", ko: "발전시키다", synonym: "grow", distractors: ["shrink", "stop", "break"] },
+    { word: "encourage", ko: "격려하다", synonym: "support", distractors: ["discourage", "blame", "stop"] },
+    { word: "fantastic", ko: "환상적인", synonym: "wonderful", distractors: ["terrible", "boring", "awful"] },
+    { word: "grateful", ko: "감사하는", synonym: "thankful", distractors: ["ungrateful", "angry", "sad"] },
+    { word: "honest", ko: "정직한", synonym: "truthful", distractors: ["dishonest", "false", "rude"] },
+    { word: "important", ko: "중요한", synonym: "significant", distractors: ["minor", "useless", "silly"] },
+    { word: "journey", ko: "여정", synonym: "trip", distractors: ["rest", "meal", "game"] },
+  ],
+  mid2: [
+    { word: "accomplish", ko: "성취하다", synonym: "achieve", distractors: ["fail", "lose", "forget"] },
+    { word: "brilliant", ko: "훌륭한", synonym: "excellent", distractors: ["dull", "awful", "weak"] },
+    { word: "consequence", ko: "결과", synonym: "result", distractors: ["choice", "plan", "dream"] },
+    { word: "demonstrate", ko: "증명하다", synonym: "show", distractors: ["hide", "forget", "refuse"] },
+    { word: "enthusiasm", ko: "열정", synonym: "passion", distractors: ["boredom", "sadness", "anger"] },
+    { word: "fascinating", ko: "매혹적인", synonym: "interesting", distractors: ["boring", "awful", "plain"] },
+    { word: "generous", ko: "관대한", synonym: "unselfish", distractors: ["selfish", "mean", "greedy"] },
+    { word: "highlight", ko: "강조하다", synonym: "emphasize", distractors: ["hide", "ignore", "delete"] },
+    { word: "innovative", ko: "혁신적인", synonym: "creative", distractors: ["old", "common", "dull"] },
+    { word: "justify", ko: "정당화하다", synonym: "defend", distractors: ["blame", "ask", "tell"] },
+  ],
   high: [
     { word: "abstract", ko: "추상적인", synonym: "theoretical", distractors: ["concrete", "obvious", "simple"] },
     { word: "arbitrary", ko: "임의적인", synonym: "random", distractors: ["planned", "certain", "fixed"] },
@@ -58,9 +109,14 @@ export default function SynonymHuntGame() {
   const outletContext = useOutletContext() || {};
   const user = outletContext.user || null;
   const [searchParams] = useSearchParams();
-  const curriculumId = searchParams.get("curriculum") || "high";
+  const grade = searchParams.get("grade") || "";
   const mode = searchParams.get("mode") || "study";
   const isStudyMode = mode === "study";
+  // 팀 대결의 curriculum 이 우선, 없으면 학교교재 학년(grade), 그것도 없으면 난이도(?level)로 학년 세트를 고른다.
+  const levelNum = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
+  const curriculumId = searchParams.get("curriculum")
+    || (SYNONYM_DATA[grade] ? grade : "")
+    || (levelNum <= 2 ? "elem34" : levelNum <= 3 ? "elem56" : levelNum <= 4 ? "mid1" : levelNum <= 5 ? "mid2" : levelNum <= 6 ? "mid3" : levelNum <= 8 ? "high" : "toeic");
 
   const [queue, setQueue] = useState([]);
   const [current, setCurrent] = useState(null);
@@ -244,6 +300,7 @@ export default function SynonymHuntGame() {
       correctCount={correctCount} incorrectCount={Math.max(0, round - 1 - correctCount)}
       timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
+      gameType="synonym-hunt"
       testId="synonym-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >

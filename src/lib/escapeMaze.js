@@ -4,7 +4,7 @@
  * · 시드(seed) 하나로 누구나 똑같은 미로가 나온다. (같은 방 참가자 = 같은 미로 = 공정한 레이스)
  * · 재귀 백트래커로 미로를 만들고, 갈림길(순환로)을 일부 뚫어 지름길/우회로를 만든다.
  * · 출발 → 탈출구 최단 경로 위에 잠긴 문(🔒)을 일정 간격으로 세운다.
- *   문에 닿으면 영어 퀴즈가 열리고, 맞히면 문이 열린다. (틀리면 5초 잠금)
+ *   문에 닿으면 영어 퀴즈가 열리고, 맞히면 문이 열린다. (틀리면 1.5초 잠금 — 피드백 창이 닫히자마자 바로 재도전)
  *
  * 좌표계: cells[y * cols + x], 각 칸은 동서남북 벽 여부(n/e/s/w)를 가진다.
  */
@@ -30,19 +30,19 @@ export function mulberry32(seed) {
  */
 export const ESCAPE_COURSES = [
   {
-    id: '초등', label: '초등', cols: 9, rows: 9, doors: 3, fog: false, braid: 0.3, quizSeconds: 30,
+    id: '초등', label: '초등', cols: 9, rows: 9, doors: 3, fog: false, braid: 0.3, quizSeconds: 50,
     tagline: '밝은 미로 · 잠긴 문 3개', desc: '기초 단어·문법 문제로 문을 열어요',
   },
   {
-    id: '중등', label: '중등', cols: 11, rows: 11, doors: 5, fog: false, braid: 0.5, quizSeconds: 35,
+    id: '중등', label: '중등', cols: 11, rows: 11, doors: 5, fog: false, braid: 0.5, quizSeconds: 60,
     tagline: '갈림길 미로 · 잠긴 문 5개', desc: '갈림길과 지름길 속에서 문 5개를 열어요',
   },
   {
-    id: '고등', label: '고등', cols: 13, rows: 13, doors: 7, fog: true, braid: 0.55, quizSeconds: 40,
+    id: '고등', label: '고등', cols: 13, rows: 13, doors: 7, fog: true, braid: 0.55, quizSeconds: 70,
     tagline: '손전등 시야 · 잠긴 문 7개', desc: '내 주변만 보이는 손전등 미로 · 고등 문제',
   },
   {
-    id: '수능', label: '수능', cols: 15, rows: 15, doors: 9, fog: true, braid: 0.6, quizSeconds: 45,
+    id: '수능', label: '수능', cols: 15, rows: 15, doors: 9, fog: true, braid: 0.6, quizSeconds: 80,
     tagline: '손전등 · 잠긴 문 9개 · 수능 문제', desc: '수능 문제은행으로 문 9개를 뚫는 최고 난도',
   },
 ];
@@ -166,8 +166,10 @@ export function buildEscapeLevel(courseId, seed) {
    *  · 문끼리 최소 3칸(고등·수능은 4칸) 이상 벌어지도록 '가장 먼 칸'을 순서대로 고른다.
    *  · 시작·출구 바로 옆 칸(1칸)은 문으로 쓰지 않는다 — 들어가자마자 문제가 나오거나 나가기 직전에 몰리지 않게.
    *  · 후보는 모두 출발→탈출 최단 경로 위의 칸이라 어느 문이든 반드시 닿을 수 있다(도달성 유지).
+   *  · 안전장치(2026-12-18): 출발점에서 경로상 3칸 이상 떨어진 칸에만 문을 세운다.
+   *    (예전에는 d1 이 (0,1)·(1,0) 처럼 출발 바로 옆 칸에 놓여 시작하자마자 1칸 만에 막히는 판이 있었다 — path[1]·path[2] 제외)
    */
-  const candidates = path.slice(1, -1);
+  const candidates = path.slice(3, -1);
   const want = Math.min(meta.doors, candidates.length);
   const picked = [];
   if (want > 0) {
@@ -210,6 +212,56 @@ export function buildEscapeLevel(courseId, seed) {
       candidates.forEach((cell, i) => {
         if (picked.length < want && !picked.includes(i)) picked.push(i);
       });
+    }
+
+    // 문 분산 안전장치(2026-12-18) — 출발 3칸 안쪽 칸을 후보에서 빼면, 문이 적은 판(초등 3문)은
+    // farthest-point 만으로 좌우/상하 폭이 35%에 못 미치는 판이 나온다(qa-gate 차단).
+    // 게이트 기준(문끼리 2칸 이상 · 좌우/상하 35% 이상)을 넘길 때까지 문 하나를 다른 후보로 바꿔 본다.
+    if (picked.length > 1) {
+      const needX = 0.35 * Math.max(1, cols - 1);
+      const needY = 0.35 * Math.max(1, rows - 1);
+      const spreadOf = (idxs) => {
+        let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+        for (const i of idxs) {
+          const c = candidates[i];
+          if (c.x < minX) minX = c.x;
+          if (c.x > maxX) maxX = c.x;
+          if (c.y < minY) minY = c.y;
+          if (c.y > maxY) maxY = c.y;
+        }
+        let minGap = Infinity;
+        for (let a = 0; a < idxs.length; a += 1) {
+          for (let b = a + 1; b < idxs.length; b += 1) {
+            minGap = Math.min(minGap, manhattan(candidates[idxs[a]], candidates[idxs[b]]));
+          }
+        }
+        return { spanX: maxX - minX, spanY: maxY - minY, minGap: Number.isFinite(minGap) ? minGap : 0 };
+      };
+      const spreadOk = (idxs) => {
+        const sp = spreadOf(idxs);
+        return sp.minGap >= 2 && sp.spanX >= needX && sp.spanY >= needY;
+      };
+      const spreadScore = (idxs) => {
+        const sp = spreadOf(idxs);
+        return Math.min(1, sp.spanX / needX) * 1000
+          + Math.min(1, sp.spanY / needY) * 1000
+          + Math.min(1, sp.minGap / 2) * 500;
+      };
+      for (let guard = 0; guard < 60 && !spreadOk(picked); guard += 1) {
+        let bestSwap = null;
+        let bestScore = spreadScore(picked);
+        for (let pi = 0; pi < picked.length; pi += 1) {
+          for (let ci = 0; ci < candidates.length; ci += 1) {
+            if (picked.includes(ci)) continue;
+            const trial = picked.slice();
+            trial[pi] = ci;
+            const sc = spreadScore(trial);
+            if (sc > bestScore + 1e-9) { bestScore = sc; bestSwap = [pi, ci]; }
+          }
+        }
+        if (!bestSwap) break;
+        picked[bestSwap[0]] = bestSwap[1];
+      }
     }
   }
   const doors = [...picked]

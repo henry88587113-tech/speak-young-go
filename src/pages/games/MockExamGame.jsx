@@ -166,6 +166,7 @@ export default function MockExamGame() {
       correctCount={0} incorrectCount={0}
       hideStats
       timer={timeLeft} timerText={`${mm}:${ss}`} timerDangerAt={60} isExamMode={true}
+      gameType="mock-exam"
       testId="mockexam-stage"
       footer={
         <>

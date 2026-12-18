@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
@@ -57,7 +57,9 @@ async function loadQuestions(userId, userLevel, category, grade) {
     console.warn("DB 로드 실패, 기존 데이터 사용:", e);
   }
   if (isPdfOnlyMode()) return null;
-  const words = getWordsForLevel(userLevel || 1).map(w => ({
+  // 학교교재 모드에서는 학년 단어장(초등3~4·초등5~6 등)을 먼저 쓴다.
+  const gradeWords = category === "school" ? getWordsForGrade(grade) : null;
+  const words = (gradeWords || getWordsForLevel(userLevel || 1)).map(w => ({
     ...w, emoji: w.emoji || getEmoji(w.en), fromDB: false,
   }));
   return { words, fromDB: false };
@@ -380,6 +382,7 @@ export default function ImageClickGame() {
       correctCount={correct} incorrectCount={incorrect}
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       feedback={feedbackNode}
+      gameType="image-click"
       testId="imageclick-stage"
       narrow
     >

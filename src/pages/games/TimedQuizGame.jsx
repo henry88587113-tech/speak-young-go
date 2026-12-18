@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
@@ -135,7 +135,7 @@ export default function TimedQuizGame() {
     } else if (dbContents) {
       words = dbContents.slice(0, TOTAL).map(c => ({ en: c.answer, ko: c.question, tense: c.tense || '', emoji: getEmoji(c.answer) }));
       } else {
-        words = getWordsForLevel(gameLevel);
+        words = (category === "school" && getWordsForGrade(grade)) || getWordsForLevel(gameLevel);
       }
     }
     const qs = [];
@@ -344,6 +344,7 @@ export default function TimedQuizGame() {
       correctCount={correct} incorrectCount={incorrect}
       timer={timeLeft} isExamMode={true}
       feedback={feedbackNode}
+      gameType="timed-quiz"
       testId="timedquiz-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초 · 빠를수록 점수가 높아요</span>}
     >

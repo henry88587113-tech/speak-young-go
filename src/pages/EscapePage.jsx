@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 
 const SCORE_CORRECT = 100;
 const SCORE_WRONG = -25;
-const WRONG_LOCK_MS = 5000; // 오답 시 문 잠금 5초 (성헌님 확정)
+const WRONG_LOCK_MS = 1500; // 오답 시 문 잠금 1.5초 — 오답 피드백 창이 닫히는 시간과 같게 맞춰 바로 다시 도전할 수 있다
 /* 친구들과의 팀 대결(2:2 · 3:3)·방 만들기·중계는 배틀링고 방탈출 대회에서 한다.
    영고 안에서는 혼자 테스트(솔로 연습)만 기본 흐름으로 두고, 대결은 이 링크로 넘긴다. */
 const BATTLELINGO_ESCAPE_URL = 'https://henry88587113-tech.github.io/battlelingo-app/escape';
@@ -658,7 +658,7 @@ export default function EscapePage() {
       slot = picked ? { ...picked, type: MISSION_CHOICE } : null;
     }
     if (!slot) return;
-    const base = roomLevelRef.current?.meta?.quizSeconds || 35;
+    const base = roomLevelRef.current?.meta?.quizSeconds || 60;
     if (slot.type === MISSION_BOSS && Array.isArray(slot.items) && slot.items.length) {
       const first = slot.items[0];
       const seconds = missionSeconds(first.type, base);
@@ -706,7 +706,7 @@ export default function EscapePage() {
         const nextStep = curStep + 1;
         const nextQ = st.mission[nextStep];
         if (nextQ) {
-          const base = roomLevelRef.current?.meta?.quizSeconds || 35;
+          const base = roomLevelRef.current?.meta?.quizSeconds || 60;
           const seconds = missionSeconds(nextQ.type, base);
           // 정답 순간에 다음 문제를 바로 끼워 넣으면 이전 문제의 '정답 표시·해설'(result/choice)이
           // 다음 문제 위에 그대로 겹쳐 답을 미리 알 수 있다(뮤즈 검수) →
@@ -745,15 +745,21 @@ export default function EscapePage() {
     } else {
       wrongRef.current += 1;
       setWrong(wrongRef.current);
-      cooldownRef.current[st.doorId] = Date.now() + WRONG_LOCK_MS;
+      const lockUntil = Date.now() + WRONG_LOCK_MS;
+      cooldownRef.current[st.doorId] = lockUntil;
       setCooldowns({ ...cooldownRef.current });
       setWrongFlash(Date.now());
       buzz();
       pushSnapshot(true);
       setTimeout(() => {
+        // 오답 피드백 창이 닫히는 순간 문 잠금도 같이 풀린다 — 창이 닫히자마자 바로 다시 도전할 수 있다.
+        if (cooldownRef.current[st.doorId] === lockUntil) {
+          cooldownRef.current[st.doorId] = 0;
+          setCooldowns({ ...cooldownRef.current });
+        }
         quizRef.current = null;
         setQuiz(null);
-      }, 2400);
+      }, WRONG_LOCK_MS);
     }
   }, [endRun, pushSnapshot]);
 

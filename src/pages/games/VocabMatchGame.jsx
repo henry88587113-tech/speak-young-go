@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { CURRICULUM } from "../../lib/gameData";
+import { CURRICULUM, getWordsForGrade } from "../../lib/gameData";
 import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
 import { ref, set, remove, onValue, off } from "firebase/database";
@@ -35,6 +35,7 @@ export default function VocabMatchGame() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const curriculumId = searchParams.get("curriculum") || "";
+  const grade = searchParams.get("grade") || "";
   const mode = searchParams.get("mode") || "study";
   const isTeamMode = mode === "team";
   const isSoloMode = mode === "solo";
@@ -42,11 +43,13 @@ export default function VocabMatchGame() {
   const roomId = searchParams.get("room") || "";
   const myId   = user?.id || "";
   const levelNum = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
-  const curr = curriculumId ? CURRICULUM[curriculumId] : null;
+  // 학교교재 탭에서 온 경우(?category=school&grade=elem34|elem56…)는 그 학년 단어장을 그대로 쓴다.
+  // (예전에는 grade 를 무시해 초등 5~6 탭에서도 초등 3~4 단어만 나왔다 — 2026-12-18 수정)
+  const curr = curriculumId ? CURRICULUM[curriculumId] : (getWordsForGrade(grade) ? CURRICULUM[grade] : null);
   const words = useMemo(
     () => (curr?.words?.length ? curr.words : wordsForGameLevel(levelNum)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [curriculumId, levelNum],
+    [curriculumId, grade, levelNum],
   );
 
   const [queue, setQueue] = useState([]);
@@ -69,7 +72,7 @@ export default function VocabMatchGame() {
 
   const gameStartTimeRef = useRef(Date.now());
   // 학습(study) 모드 — 새로고침(F5) 이어하기
-  const studyKey = isStudyMode ? studyKeyOf(["vocab-match", user?.id || "guest", curriculumId || levelNum]) : "";
+  const studyKey = isStudyMode ? studyKeyOf(["vocab-match", user?.id || "guest", curriculumId || grade || levelNum]) : "";
   const resumeRef = useRef(undefined);
   if (resumeRef.current === undefined) resumeRef.current = studyKey ? readStudyResume(studyKey) : null;
   useClearStudyOnLeave(studyKey, isStudyMode);
@@ -266,6 +269,7 @@ export default function VocabMatchGame() {
       correctCount={correct} incorrectCount={Math.max(0, round - 1 - correct)}
       timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
+      gameType="vocab-match"
       testId="vocabmatch-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >

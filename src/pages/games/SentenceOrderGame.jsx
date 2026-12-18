@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { SENTENCES, shuffleArray } from "../../lib/gameData";
+import { SENTENCES, getSentencesForGrade, shuffleArray } from "../../lib/gameData";
 import { loadGameContent, dbLevelToGameLevel } from "../../lib/gameContentLoader";
 import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
@@ -115,7 +115,11 @@ export default function SentenceOrderGame() {
         ko: c.question || "",
       }));
     } else {
-      const pool = filterLocalContent(SENTENCES, level);
+      // 학교교재 탭이면 그 학년의 학습 문장(CURRICULUM.sentences)을 먼저 쓴다 — 학년과 다른 문장을 내지 않게.
+      const gradeSentences = category === "school" ? getSentencesForGrade(grade) : null;
+      const pool = gradeSentences
+        ? gradeSentences.map((s, i) => ({ question_id: `school_${grade}_${i}`, level: 1, words: [...s.words], ko: s.ko }))
+        : filterLocalContent(SENTENCES, level);
       questions = shuffleArray(pool).slice(0, TOTAL);
     }
 
@@ -394,6 +398,7 @@ export default function SentenceOrderGame() {
       correctCount={gameState.correct} incorrectCount={gameState.incorrect}
       timer={isExamMode ? gameState.timer : undefined} isExamMode={isExamMode}
       feedback={feedbackNode}
+      gameType="sentence-order"
       testId="sentenceorder-stage"
     >
       <div key={`q-${gameState.current}`}>

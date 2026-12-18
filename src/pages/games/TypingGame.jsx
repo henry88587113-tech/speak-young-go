@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
-import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
@@ -86,6 +86,7 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
     }));
   }
   try {
+    const fallbackWords = (category === "school" && getWordsForGrade(grade)) || getWordsForLevel(userLevel || 1);
     const levelMap = {
       1: "beginner", 2: "beginner", 3: "beginner",
       4: "intermediate", 5: "intermediate", 6: "intermediate",
@@ -114,7 +115,7 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
       // 업로드 교재가 10문항에 모자라면 기본 단어로 채워 게임을 끝까지 진행한다.
       if (dbQuestions.length < TOTAL) {
         const used = new Set(dbQuestions.map(q => (q.en || "").toLowerCase()));
-        const fillers = shuffleArray(getWordsForLevel(userLevel || 1))
+        const fillers = shuffleArray(fallbackWords)
           .filter(w => !used.has((w.en || "").toLowerCase()))
           .slice(0, TOTAL - dbQuestions.length);
         return [...dbQuestions, ...fillers];
@@ -125,7 +126,7 @@ async function loadQuestions(userId, userLevel, category, grade, testDataMode, t
     console.warn("DB 문제 로드 실패, 기존 데이터 사용:", e);
   }
   if (isPdfOnlyMode()) return null;
-  return shuffleArray(getWordsForLevel(userLevel || 1)).slice(0, TOTAL);
+  return shuffleArray((category === "school" && getWordsForGrade(grade)) || getWordsForLevel(userLevel || 1)).slice(0, TOTAL);
 }
 
 export default function TypingGame() {
@@ -411,6 +412,7 @@ export default function TypingGame() {
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       teamMode={isTeamMode}
       feedback={feedbackNode}
+      gameType="typing"
       testId="typing-stage"
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>

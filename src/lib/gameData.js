@@ -351,6 +351,21 @@ export function getWordsForLevel(level) {
   return WORD_POOLS.advanced;
 }
 
+// 학교교재 학년(grade) 단어 — SchoolGames 탭에서 고른 학년의 단어장(CURRICULUM)을 돌려준다.
+// 업로드된 학년 교재가 없을 때 게임이 학년과 다른 단어(초등 5~6 탭에 초등 3~4·일반 초급 단어 등)를
+// 내지 않도록, 학교교재 모드에서는 학년 단어를 먼저 쓴다. (2026-12-18)
+export function getWordsForGrade(grade) {
+  const words = CURRICULUM[grade]?.words;
+  return Array.isArray(words) && words.length ? words : null;
+}
+
+// 학교교재 학년(grade) 문장 — 문장 나열 게임의 학교교재 fallback
+// (CURRICULUM.sentences: [{ words: [...], ko: "..." }, ...])
+export function getSentencesForGrade(grade) {
+  const sentences = CURRICULUM[grade]?.sentences;
+  return Array.isArray(sentences) && sentences.length ? sentences : null;
+}
+
 export function shuffleArray(arr) {
   const shuffled = [...arr];
   for (let i = shuffled.length - 1; i > 0; i--) {

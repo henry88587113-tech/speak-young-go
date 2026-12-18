@@ -8,6 +8,7 @@ import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
+import { gameLevelFromParam } from "@/lib/levelFilter";
 import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
 const TIME_LIMIT = 15;
@@ -107,7 +108,13 @@ export default function ContextVocabGame() {
   const user = outletContext.user || null;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const curriculumId = searchParams.get("curriculum") || "mid1";
+  const grade = searchParams.get("grade") || "";
+  const levelNum = gameLevelFromParam(searchParams.get("level"), user?.level || 1);
+  // 팀 대결의 curriculum 이 우선, 없으면 학교교재 학년(grade), 그것도 없으면 난이도(?level)로 학년 세트를 고른다.
+  // (2026-12-18: 예전에는 ?level=beginner 여도 늘 mid1 문장이 나와, 초등부·초급에 중1 단어가 나왔다)
+  const curriculumId = searchParams.get("curriculum")
+    || (CONTEXT_DATA[grade] ? grade : "")
+    || (levelNum <= 2 ? "elem34" : levelNum <= 3 ? "elem56" : levelNum <= 4 ? "mid1" : levelNum <= 5 ? "mid2" : levelNum <= 6 ? "mid3" : levelNum <= 8 ? "high" : "toeic");
   const mode = searchParams.get("mode") || "study";
   const isTeamMode = mode === "team";
   const isSoloMode = mode === "solo";
@@ -323,6 +330,7 @@ export default function ContextVocabGame() {
       correctCount={correctCount} incorrectCount={Math.max(0, round - 1 - correctCount)}
       timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
+      gameType="context-vocab"
       testId="contextvocab-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >

@@ -21,12 +21,21 @@ function readVisibleQuestionText() {
     '.gq-prompt',
     '.gq-card p',
     'main p.text-lg',
+    '[data-testid="image-click-picture"]',
   ];
   for (const sel of selectors) {
     const el = document.querySelector(sel);
     const text = el?.textContent?.replace(/\s+/g, ' ').trim();
     if (text) return text.slice(0, 300);
   }
+  // 카드 뒤집기처럼 문제 문장이 없는 게임 — 뒤집혀 보이는 카드 글자를 적고, 없으면 게임 제목을 적는다.
+  // (예전에는 어느 게임에서든 "(화면에서 읽지 못함)" 으로만 접수됐다 — 2026-12-18)
+  const cards = [...document.querySelectorAll('.game-stage .gopt-grid button')]
+    .map((b) => b.textContent.replace(/\s+/g, ' ').trim())
+    .filter((text) => text && text !== '?' && text !== '✓' && text !== '✕');
+  if (cards.length) return `카드: ${cards.slice(0, 4).join(', ')}`.slice(0, 300);
+  const title = document.querySelector('.game-stage .gsh-title')?.textContent?.trim();
+  if (title) return title.slice(0, 300);
   return '';
 }
 

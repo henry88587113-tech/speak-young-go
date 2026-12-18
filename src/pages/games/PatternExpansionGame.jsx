@@ -289,6 +289,7 @@ export default function PatternExpansionGame() {
       current={completedSteps + 1} total={totalSteps}
       correctCount={correctCount} incorrectCount={wrongCount}
       feedback={feedbackNode}
+      gameType="pattern-expansion"
       testId="patternexpansion-stage"
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>한국어 뜻과 이전 단계 문장을 참고해 영어 문장을 완성하세요</span>}
     >

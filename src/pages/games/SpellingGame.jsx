@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
-import { getWordsForLevel, shuffleArray } from "../../lib/gameData";
+import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
@@ -175,7 +175,7 @@ export default function SpellingGame() {
       if (!dbContents && isPdfOnlyMode()) { setNoContent(true); return; }
       words = dbContents
         ? dbContents.slice(0, TOTAL).map(c => ({ en: c.answer, ko: c.question, emoji: getEmoji(c.answer), korean_pronunciation: c.korean_pronunciation || "" }))
-        : shuffleArray(getWordsForLevel(gameLevel)).slice(0, TOTAL);
+        : shuffleArray((category === "school" && getWordsForGrade(grade)) || getWordsForLevel(gameLevel)).slice(0, TOTAL);
     }
     questionsRef.current  = words;
     currentRef.current    = 0;
@@ -371,6 +371,7 @@ export default function SpellingGame() {
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       teamMode={isTeamMode}
       feedback={feedbackNode}
+      gameType="spelling"
       testId="spelling-stage"
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
