@@ -22,12 +22,12 @@ export default {
 
   "study.videoTitle": ["단계별 수업 소개 영상", "How a lesson works", "段階別レッスン紹介映像", "分阶段课程介绍视频", "Cómo funciona una clase", "Video giới thiệu từng bước"],
   "study.videoDesc": [
-    "게임 예습 → LIVE 수업 → 말하기 실전 → 반복·기록. 실제 수업이 어떻게 흘러가는지 3분으로 확인하세요.",
-    "Game warm-up → live class → real speaking → review. See how a real lesson flows in 3 minutes.",
-    "ゲーム予習→ライブ授業→スピーキング実践→反復・記録。実際の流れを3分で確認できます。",
-    "游戏预习→直播课→口语实战→反复·记录。3分钟了解真实上课流程。",
-    "Calentamiento con juegos → clase en vivo → práctica oral → repaso. El flujo real en 3 minutos.",
-    "Khởi động bằng game → lớp trực tiếp → thực hành nói → ôn tập. Xem quy trình thật trong 3 phút.",
+    "게임 예습 → LIVE 수업 → 말하기 실전 → 반복·기록. 실제 수업이 어떻게 흘러가는지 1분 영상으로 확인하세요.",
+    "Game warm-up → live class → real speaking → review. See how a real lesson flows in a 1-minute video.",
+    "ゲーム予習→ライブ授業→スピーキング実践→反復・記録。実際の流れを約1分の映像で確認できます。",
+    "游戏预习→直播课→口语实战→反复·记录。用约1分钟的视频了解真实上课流程。",
+    "Calentamiento con juegos → clase en vivo → práctica oral → repaso. El flujo real en un video de 1 minuto.",
+    "Khởi động bằng game → lớp trực tiếp → thực hành nói → ôn tập. Xem quy trình thật trong video khoảng 1 phút.",
   ],
   "study.videoMissing": [
     "소개 영상은 곧 올라갑니다. 단계별 카드로 먼저 확인해 보세요.",

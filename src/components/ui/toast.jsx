@@ -4,18 +4,14 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ToastProvider = React.forwardRef(({ ...props }, ref) => (
-  <div
-    ref={ref}
-    className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex max-h-screen flex-col-reverse p-3 sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-auto sm:w-full sm:flex-col sm:p-4 md:max-w-[420px]"
-    {...props}
-  />
+  <div ref={ref} {...props} />
 ));
 ToastProvider.displayName = "ToastProvider";
 
 const ToastViewport = React.forwardRef(({ ...props }, ref) => (
   <div
     ref={ref}
-    className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex max-h-screen flex-col-reverse p-3 sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-auto sm:w-full sm:flex-col sm:p-4 md:max-w-[420px]"
+    className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex max-h-screen flex-col-reverse p-3 sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col sm:w-[min(420px,calc(100vw-2rem))] sm:p-4"
     {...props}
   />
 ));

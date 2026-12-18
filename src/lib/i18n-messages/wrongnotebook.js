@@ -17,6 +17,7 @@ export default {
   "wn.clearConfirm": ["누적 오답노트를 모두 비울까요? (되돌릴 수 없어요)", "Clear every saved mistake? (cannot be undone)", "間違いノートを全部消しますか？（元に戻せません）", "要清空全部错题吗？（无法恢复）", "¿Vaciar todas las guardadas? (no se puede deshacer)", "Xóa toàn bộ câu sai? (không hoàn tác được)"],
   "wn.empty": ["아직 기록된 오답이 없어요", "No mistakes saved yet", "まだ誤答はありません", "还没有错题", "Aún no hay errores", "Chưa có câu sai nào"],
   "wn.emptyHint": ["게임에서 틀리면 이곳에 자동으로 모여요.", "Miss a question in a game and it lands here.", "ゲームで間違えるとここに自動で集まります。", "游戏中答错会自动收集到这里。", "Si fallas en un juego, se guarda aquí.", "Sai trong game sẽ tự động lưu vào đây."],
+  "wn.guestNotice": ["게임을 끝까지 마치면 틀린 문제가 이 기기 오답노트에 자동으로 저장돼요. 로그인하면 학습 기록을 계속 이어 볼 수 있어요.", "Finish a game and your missed questions are saved to this device automatically. Sign in to keep your learning record.", "ゲームを最後まで終えると、間違えた問題がこの端末のノートに自動保存されます。ログインすると学習記録を引き継げます。", "把游戏玩到最后，答错的题会自动保存到本机错题本。登录后可以继续保存学习记录。", "Al terminar un juego, tus errores se guardan en este dispositivo. Inicia sesión para conservar tu historial.", "Hoàn thành trò chơi là câu sai được lưu tự động trên thiết bị này. Đăng nhập để lưu hồ sơ học tập."],
   "wn.goGames": ["게임 하러 가기", "Go to games", "ゲームへ", "去玩游戏", "Ir a los juegos", "Đi chơi game"],
   "wn.pickAnswer": ["알맞은 답을 고르세요", "Choose the right answer", "正しい答えを選んでください", "请选择正确答案", "Elige la respuesta correcta", "Chọn đáp án đúng"],
   "wn.tagCorrect": ["정답", "Answer", "正解", "正确答案", "Correcta", "Đáp án"],

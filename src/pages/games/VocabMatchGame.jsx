@@ -62,6 +62,7 @@ export default function VocabMatchGame() {
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
   const [correct, setCorrect] = useState(0);
+  const [incorrect, setIncorrect] = useState(0);
   const [combo, setCombo] = useState(0);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
   const [round, setRound] = useState(0);
@@ -131,6 +132,7 @@ export default function VocabMatchGame() {
       setTotal(Number(saved.total) || 10);
       setScore(Number(saved.score) || 0); scoreRef.current = Number(saved.score) || 0;
       setCorrect(Number(saved.correct) || 0); correctRef.current = Number(saved.correct) || 0;
+      setIncorrect(Number(saved.incorrect) || 0);
       setCombo(Number(saved.combo) || 0);
       setWrongWords(Array.isArray(saved.wrongWords) ? saved.wrongWords : []);
       setSelected(null);
@@ -151,8 +153,8 @@ export default function VocabMatchGame() {
     if (!studyKey || !isStudyMode) return;
     if (!current) return;
     if (finished) { clearStudyResume(studyKey); return; }
-    writeStudyResume(studyKey, { current, options, queue, round, total, score, correct, combo, wrongWords });
-  }, [studyKey, isStudyMode, current, options, queue, round, total, score, correct, combo, wrongWords, finished]);
+    writeStudyResume(studyKey, { current, options, queue, round, total, score, correct, incorrect, combo, wrongWords });
+  }, [studyKey, isStudyMode, current, options, queue, round, total, score, correct, incorrect, combo, wrongWords, finished]);
 
   useEffect(() => {
     if (!current || selected !== null || finished) return;
@@ -160,6 +162,7 @@ export default function VocabMatchGame() {
     if (timeLeft <= 0) {
       setSelected("__timeout__");
       setCombo(0);
+      setIncorrect((n) => n + 1);
       answersRef.current.push({
         question_index: round - 1,
         user_answer: "",
@@ -189,6 +192,7 @@ export default function VocabMatchGame() {
       setCorrect(c => c + 1);
     } else {
       setCombo(0);
+      setIncorrect((n) => n + 1);
       setWrongWords(p => [...p, { emoji: current.emoji, correct: current.en, userAnswer: opt.en, prompt: current.ko, choices: options.map(o => o.en), item: current, explanation: `${current.ko} = ${current.en}` }]);
     }
     answersRef.current.push({
@@ -232,7 +236,7 @@ export default function VocabMatchGame() {
     if (studyKey) clearStudyResume(studyKey);
     setTotal(retry.length);
     setRound(1);
-    setScore(0); scoreRef.current = 0; setCorrect(0); correctRef.current = 0; setCombo(0);
+    setScore(0); scoreRef.current = 0; setCorrect(0); correctRef.current = 0; setIncorrect(0); setCombo(0);
     setWrongWords([]); setSelected(null); setTimeLeft(TIME_LIMIT);
     setCurrent(retry[0]);
     setOptions(retry[0].fixedOptions || makeOptions(retry[0], words));
@@ -266,7 +270,7 @@ export default function VocabMatchGame() {
       title="단어 매치" emoji="🎯" score={score} combo={combo}
       subtitle="뜻에 맞는 영어 단어를 고르세요"
       current={round} total={total}
-      correctCount={correct} incorrectCount={Math.max(0, round - 1 - correct)}
+      correctCount={correct} incorrectCount={incorrect}
       timer={isStudyMode ? undefined : timeLeft} isExamMode={!isStudyMode}
       feedback={feedbackNode}
       gameType="vocab-match"

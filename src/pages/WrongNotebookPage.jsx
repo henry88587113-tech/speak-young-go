@@ -278,8 +278,8 @@ export default function WrongNotebookPage() {
         subtitle={t('wn.subtitle', { n: items.length })}
         backTo="/games"
         backLabel={t('wn.backGames')}
-        current={Math.max(1, items.length)}
-        total={Math.max(1, items.length)}
+        current={items.length > 0 ? Math.max(1, items.length) : 0}
+        total={items.length}
         score={undefined}
         correctCount={notebookStats.correct}
         incorrectCount={notebookStats.wrong}
@@ -293,6 +293,11 @@ export default function WrongNotebookPage() {
             <div className="big">🌟</div>
             <div className="t">{t('wn.empty')}</div>
             <div className="s">{t('wn.emptyHint')}</div>
+            {!user && (
+              <p className="mt-2 text-[12px] font-semibold text-muted-foreground" data-testid="wrong-empty-guest-notice" style={{ wordBreak: 'keep-all' }}>
+                {t('wn.guestNotice')}
+              </p>
+            )}
             <div style={{ marginTop: 18 }}>
               <Link to="/games" className="gbtn is-primary" style={{ textDecoration: 'none' }}>{t('wn.goGames')}</Link>
             </div>

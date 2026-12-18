@@ -206,6 +206,14 @@
   display: none !important;
 }
 
+/* AI 화상통화 모달(#/ai-tutor Aa 화상통화)이 열려 있는 동안에는 전역 우하단 도우미·신고·설치 버튼을 숨긴다 —
+   통화 하단 [말 끝 · 보내기]/[통화 종료] 버튼과 겹치지 않게. (VideoCallStage 가 body.vc-modal-open 를 붙인다) */
+.vc-modal-open #ahw-root,
+.vc-modal-open #bmn-bug-btn,
+.vc-modal-open #yg-demo-dock {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .po-ticker-track { animation: none; }
 }

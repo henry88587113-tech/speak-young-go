@@ -494,15 +494,15 @@ const CSS = `
   height:48px;min-width:48px;padding:0 14px 0 12px;border:0;border-radius:999px;display:inline-flex;align-items:center;gap:7px;
   background:linear-gradient(135deg,#0ea5e9,#4f46e5);color:#fff;font:800 13px/1 system-ui,-apple-system,"Malgun Gothic",sans-serif;
   cursor:pointer;box-shadow:0 8px 22px rgba(37,99,235,.38);transition:transform .15s,box-shadow .15s,opacity .15s}
+.ahw-fab::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:0 0 0 0 rgba(79,70,229,.42);animation:ahw-pulse 2.6s ease-out infinite}
 .ahw-fab:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(37,99,235,.5)}
 .ahw-fab:active{transform:translateY(0)}
 .ahw-fab .ahw-fab-ico{font-size:18px;line-height:1}
 .ahw-fab .ahw-fab-txt{letter-spacing:-.01em}
 .ahw-fab.is-open{background:#0f172a;box-shadow:0 8px 20px rgba(15,23,42,.34)}
-.ahw-ring{position:fixed;right:10px;bottom:calc(var(--ahw-bottom, 58px) + env(safe-area-inset-bottom));z-index:2147482899;
-  width:48px;height:48px;border-radius:999px;pointer-events:none;box-shadow:0 0 0 0 rgba(79,70,229,.45);animation:ahw-pulse 2.6s ease-out infinite}
 @keyframes ahw-pulse{0%{box-shadow:0 0 0 0 rgba(79,70,229,.42)}70%{box-shadow:0 0 0 14px rgba(79,70,229,0)}100%{box-shadow:0 0 0 0 rgba(79,70,229,0)}}
-@media (prefers-reduced-motion: reduce){.ahw-ring{animation:none;display:none}.ahw-fab{transition:none}}
+@media (prefers-reduced-motion: reduce){.ahw-fab::after{animation:none;display:none}.ahw-fab{transition:none}}
 .ahw-panel{position:fixed;right:10px;bottom:calc(var(--ahw-bottom, 58px) + 56px + env(safe-area-inset-bottom));z-index:2147483100;
   width:372px;max-width:calc(100vw - 20px);height:min(540px,calc(100vh - var(--ahw-bottom, 58px) - 120px));
   display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;
@@ -556,13 +556,12 @@ const CSS = `
 .ahw-note{font-size:10px;color:#94a3b8;text-align:center;line-height:1.3}
 @media (max-width:520px){
   /* 폰에서는 두 버튼을 맨 아래 한 줄로 나란히 둔다 — 화면 가운데 카드/버튼을 가리지 않게 */
-  .ahw-fab{right:52px;bottom:calc(8px + env(safe-area-inset-bottom));width:44px;height:44px}
-  .ahw-ring{right:52px;bottom:calc(8px + env(safe-area-inset-bottom));width:44px;height:44px}
+  .ahw-fab{position:fixed;right:52px;bottom:calc(8px + env(safe-area-inset-bottom));width:44px;height:44px}
   .ahw-panel{left:8px;right:8px;width:auto;bottom:calc(60px + env(safe-area-inset-bottom));height:min(62vh,calc(100vh - 80px))}
   .ahw-fab .ahw-fab-txt{display:none}
   .ahw-fab{padding:0;justify-content:center}
 }
-@media print{.ahw-fab,.ahw-panel,.ahw-ring{display:none !important}}
+@media print{.ahw-fab,.ahw-panel{display:none !important}}
 `;
 
 function injectCss(doc) {
@@ -621,10 +620,6 @@ export function installAiHelp(siteConfig, options = {}) {
   fab.setAttribute('aria-controls', 'ahw-panel');
   fab.innerHTML = '<span class="ahw-fab-ico" aria-hidden="true">💬</span><span class="ahw-fab-txt">AI</span>';
 
-  const ring = document.createElement('div');
-  ring.className = 'ahw-ring';
-  ring.setAttribute('aria-hidden', 'true');
-
   const panel = document.createElement('section');
   panel.id = 'ahw-panel';
   panel.className = 'ahw-panel';
@@ -649,7 +644,6 @@ export function installAiHelp(siteConfig, options = {}) {
       <div class="ahw-note" data-ahw="note"></div>
     </div>`;
 
-  root.appendChild(ring);
   root.appendChild(fab);
   root.appendChild(panel);
 

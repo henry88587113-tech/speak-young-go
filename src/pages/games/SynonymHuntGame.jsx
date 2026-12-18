@@ -316,7 +316,7 @@ export default function SynonymHuntGame() {
             chips={[{ label: `Q${round} / ${total}`, plain: true }]}
           >
             <div style={{ textAlign: "center" }}>
-              <p className="gq-big" data-testid="synonym-prompt">{current.word}</p>
+              <p className="gq-big" data-testid="synonym-prompt"><u className="underline underline-offset-4 decoration-2">{current.word}</u></p>
               <p className="gq-sub">{current.ko}</p>
             </div>
           </GameQuestionCard>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useOutletContext, useNavigate, Link } from "react-router-dom";
 import { GAME_LIST } from "../lib/gameData";
 import TextbookSection from "../components/games/TextbookSection";
@@ -27,15 +27,13 @@ const GAME_CATEGORIES = {
   speak: ["timed_quiz", "shadowing"],
 };
 
-/** 같은 라우트 안에서 화면(목록→모드→난이도)이 바뀔 때도 맨 위로 — 공통 처리 */
+/** 같은 라우트 안에서 목록으로 돌아갈 때 화면 맨 위로 — 가능하면 부드럽게 */
 function resetViewScroll() {
   try {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
   } catch (e) {
     window.scrollTo(0, 0);
   }
-  const el = document.scrollingElement || document.documentElement;
-  if (el) el.scrollTop = 0;
 }
 
 export default function GameHub() {
@@ -47,6 +45,35 @@ export default function GameHub() {
   const [selectedMode, setSelectedMode] = useState(null);
   const [stats, setStats] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
+  // 게임 카드/모드 선택 뒤에는 상세(모드 선택·난이도) 영역이 화면 위로 오도록 부드럽게 스크롤한다.
+  //  · 상세 화면은 AnimatePresence(mode="wait") 로 목록이 사라진 뒤에야 붙는다 → state 변경 직후에는
+  //    detail 노드가 아직 없으므로, 노드가 붙을 때까지 rAF 로 잠깐 기다렸다가 스크롤한다.
+  const detailRef = useRef(null);
+
+  const scrollDetailIntoView = useCallback((el) => {
+    if (!el) return;
+    try {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedGame) return undefined;
+    let raf = 0;
+    const startedAt = Date.now();
+    const tryScroll = () => {
+      const el = detailRef.current;
+      if (el) {
+        scrollDetailIntoView(el);
+        return;
+      }
+      if (Date.now() - startedAt < 1500) raf = requestAnimationFrame(tryScroll);
+    };
+    raf = requestAnimationFrame(tryScroll);
+    return () => cancelAnimationFrame(raf);
+  }, [selectedGame, selectedMode, scrollDetailIntoView]);
 
   const userLevel = user?.level || 1;
 
@@ -62,14 +89,10 @@ export default function GameHub() {
   const handleGameClick = (game) => {
     setSelectedGame(game);
     setSelectedMode(null);
-    // 같은 페이지 안에서 화면이 바뀌는 경우에도 맨 위부터 보여 준다.
-    // (예전에는 목록 맨 아래에서 카드를 누르면 모드 화면 대신 푸터가 먼저 보였다)
-    resetViewScroll();
   };
 
   const handleModeSelect = (mode) => {
     setSelectedMode(mode);
-    resetViewScroll();
   };
 
   const handleDifficultySelect = (difficultyId) => {
@@ -92,8 +115,8 @@ export default function GameHub() {
   }, [activeCategory]);
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafc" }}>
-      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "32px 16px" }}>
+    <div style={{ minHeight: "100vh", background: "#f8fafc", wordBreak: "keep-all" }}>
+      <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "32px 16px 104px" }}>
 
         {/* 헤더 */}
         <div style={{ marginBottom: "32px" }}>
@@ -328,9 +351,12 @@ export default function GameHub() {
           ) : (
             <motion.div
               key="detail"
+              ref={detailRef}
+              data-testid="hub-detail"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
+              style={{ scrollMarginTop: 84 }}
             >
               {/* 모드 선택 */}
               {!selectedMode ? (

@@ -158,7 +158,8 @@ export default function GameStageShell({
       ? Math.max(0, Math.min(100, Math.round((correctCount / (correctCount + incorrectCount)) * 100)))
       : 0;
   const safeTotal = Math.max(1, total || 1);
-  const progress = Math.max(0, Math.min(100, (Math.min(current, safeTotal) / safeTotal) * 100));
+  const hasTotal = Number(total) > 0;
+  const progress = hasTotal ? Math.max(0, Math.min(100, (Math.min(current, safeTotal) / safeTotal) * 100)) : 0;
   const isUrgent = isExamMode && timer !== undefined && timer <= (timerDangerAt ?? 5);
   const displayTitle = title ? (typeof title === 'string' ? tk(title) : title) : '';
 
@@ -257,7 +258,7 @@ export default function GameStageShell({
                 <div className="gsh-progress-fill" style={{ width: `${progress}%` }} />
               </div>
               <span className="gsh-progress-label">
-                <b>{Math.min(current, safeTotal)}</b> / {safeTotal}
+                <b>{hasTotal ? Math.min(current, safeTotal) : 0}</b> / {hasTotal ? safeTotal : 0}
               </span>
             </div>
           </header>

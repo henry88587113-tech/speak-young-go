@@ -143,6 +143,9 @@ export default function EscapePage() {
   const previewLevel = useMemo(() => buildEscapeLevel(level, 1), [level]);
 
   useEffect(() => { screenRef.current = screen; }, [screen]);
+  // 키보드 핸들러가 최신 화면 상태를 동기적으로 읽는 ref (effect 재등록 전 공백 제거)
+  const liveStateRef = useRef({ screen, quiz });
+  liveStateRef.current = { screen, quiz };
   useEffect(() => { saveEscapeName(nickname); }, [nickname]);
   useEffect(() => { roomRef.current = room; }, [room]);
   useEffect(() => { deckRef.current = deck; }, [deck]);
@@ -852,14 +855,30 @@ export default function EscapePage() {
       if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || el?.isContentEditable) return;
       const dir = dirFromKey(e.key);
       if (!dir) return;
-      if (screen !== 'play') return;
-      if (quiz) return;
+      // 화면 상태는 ref 로 읽는다 — screen 이 play 로 바뀐 직후 effect 가 다시 붙기 전에
+      // 키를 눌러도(시작하자마자 ArrowRight/WASD) 바로 반응해야 하기 때문이다.
+      const cur = liveStateRef.current;
+      if (cur.screen !== 'play') return;
+      if (cur.quiz) return;
       e.preventDefault();// 화살표·스페이스로 화면이 스크롤되지 않게
       queueMove(dir);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, quiz, queueMove]);
+  }, [queueMove]);
+
+  /* 미로에 포커스를 둔다 — 시작 직후·퀴즈를 닫은 뒤 키보드가 어디에 있든 바로 이동할 수 있게.
+     (닉네임 입력창 등에 포커스가 남은 채 시작하면 키 입력이 입력창으로 가로채진다) */
+  useEffect(() => {
+    if (screen !== 'play' || quiz) return;
+    const el = canvasWrapRef.current;
+    if (!el) return;
+    try {
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      if (active && active !== document.body && active !== el && typeof active.blur === 'function') active.blur();
+      el.focus({ preventScroll: true });
+    } catch (e) { /* 포커스가 안 돼도 window keydown 이 받는다 */ }
+  }, [screen, quiz]);
 
   /* 조이스틱 */
   const joyRef = useRef({ active: false, timer: null, dir: null });
@@ -1136,7 +1155,7 @@ export default function EscapePage() {
               <span>{allDoorsOpen ? t('esc.exitGuideOpen', { n: exitDist }) : t('esc.exitGuide', { n: exitDist })}</span>
             </div>
 
-            <div ref={canvasWrapRef} className="relative flex justify-center">
+            <div ref={canvasWrapRef} tabIndex={-1} className="relative flex justify-center outline-none">
               <EscapeMazeCanvas
                 level={roomLevel || previewLevel}
                 pos={pos}
@@ -1546,7 +1565,7 @@ export default function EscapePage() {
 /* ─────────────────────────── 작은 부품 ─────────────────────────── */
 
 function Shell({ children }) {
-  return <div className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10">{children}</div>;
+  return <div className="mx-auto w-full max-w-5xl px-3 py-6 sm:px-6 sm:py-10" style={{ wordBreak: 'keep-all' }}>{children}</div>;
 }
 
 function DpadButton({ dir, onMove, label, children }) {
@@ -1604,6 +1623,11 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
   const streak = quiz.streak || 0;
   // 진행 라벨은 '지금 몇 번째 문제인지'(step+1)를 보여 준다 — 완료 개수(streak)를 쓰면 1 작게 보인다.
   const progressLabel = bossProgress(Math.max(1, Math.min(need, (quiz.step || 0) + 1)), need);
+
+  /* 보기 순서가 셔플된 뒤의 배열에서 정답 위치를 다시 찾는다 — 원본 인덱스와 섞이지 않게
+     셔플된 보기 목록과 정확히 같은 배열 기준으로 비교한다. */
+  const optionList = Array.isArray(q.options) ? q.options : [];
+  const answerIndex = optionList.findIndex((opt) => String(opt).trim() === String(q.answer).trim());
 
   /* 타이핑 입력값 · 나열 칩 상태 — 문제가 바뀌면(=보스 다음 문제) 비운다 */
   const [typed, setTyped] = useState('');
@@ -1792,18 +1816,20 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, t }) {
 
           {/* 4지선다 */}
           {type !== MISSION_TYPING && type !== MISSION_ORDER ? (
-            <div className="mt-3 grid gap-2">
-              {(q.options || []).map((opt) => {
+            <div className="mt-3 grid gap-2" data-answer-index={answerIndex}>
+              {optionList.map((opt, optIdx) => {
                 const chosen = quiz.choice === opt;
-                const isAnswer = String(opt) === String(q.answer);
+                const isAnswer = optIdx === answerIndex;
                 const show = !!quiz.result;
                 return (
                   <button
-                    key={opt}
+                    key={`${optIdx}-${opt}`}
                     type="button"
                     disabled={!!quiz.result}
                     onClick={() => onAnswer(opt)}
                     data-testid="escape-quiz-option"
+                    data-option-index={optIdx}
+                    data-is-answer={isAnswer ? 'true' : 'false'}
                     className={cn(
                       'rounded-xl border px-3 py-2.5 text-left text-[13px] font-semibold transition',
                       !show && 'border-border bg-white text-primary hover:border-secondary/60 hover:bg-secondary/5',

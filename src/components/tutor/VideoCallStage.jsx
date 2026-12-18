@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
@@ -51,6 +51,15 @@ export default function VideoCallStage({
   energyRef = null,
   labels = {},
 }) {
+  /* 화상통화 모달이 열려 있는 동안에는 전역 우하단 플로팅 버튼(💬 AI 도우미·버그 신고·설치)을 숨긴다 —
+     통화 하단 [말 끝 · 보내기]/[통화 종료] 버튼과 겹치지 않도록 body 에 표시를 남긴다. */
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    if (open) document.body.classList.add('vc-modal-open');
+    else document.body.classList.remove('vc-modal-open');
+    return () => document.body.classList.remove('vc-modal-open');
+  }, [open]);
+
   if (!open) return null;
 
   const limited = Number(limitSeconds) > 0;
@@ -84,13 +93,13 @@ export default function VideoCallStage({
           className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-1 text-[11px] font-black tracking-wider shadow-sm"
           data-testid="video-call-live"
         >
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           LIVE
         </span>
         <span
           className={cn(
             'rounded-md bg-black/45 px-2 py-1 text-[12px] font-black tabular-nums ring-1 ring-inset ring-white/15',
-            urgent && 'animate-pulse bg-rose-600 text-white ring-rose-300'
+            urgent && 'bg-rose-600 text-white ring-rose-300'
           )}
           data-testid="video-call-clock"
         >
@@ -128,37 +137,41 @@ export default function VideoCallStage({
         <div className="relative h-full w-full max-w-[560px] overflow-hidden rounded-3xl bg-slate-900 ring-1 ring-inset ring-white/10">
           {avatar}
 
-          {/* 상태 띠 */}
+          {/* 상태 띠 — 백드롭 블러를 빼고(아이폰 사파리 깜박임 방지) 불투명 배경색으로만 표시.
+              파형↔점 전환도 언마운트 없이 opacity 로만 크로스페이드한다. */}
           <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-2">
             <span
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md',
-                speaking && 'bg-emerald-500/85 text-white',
-                listening && 'bg-sky-500/85 text-white',
-                thinking && 'bg-amber-400/90 text-amber-950',
-                !speaking && !listening && !thinking && 'bg-black/45 text-white/80'
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors duration-200',
+                speaking && 'bg-emerald-600/90 text-white',
+                listening && 'bg-sky-600/90 text-white',
+                thinking && 'bg-amber-400/95 text-amber-950',
+                !speaking && !listening && !thinking && 'bg-black/60 text-white/85'
               )}
               data-testid="video-call-status"
             >
-              {speaking ? (
-                <VoiceWaveBars
-                  speaking
-                  energyRef={energyRef}
-                  height={12}
-                  barWidth={2.5}
-                  gap={2}
-                  className="text-current"
-                  testId="video-call-wave"
-                />
-              ) : (
+              <span className="relative inline-flex h-3 w-[22px] items-center justify-center">
                 <span
-                  className={cn(
-                    'h-1.5 w-1.5 rounded-full bg-current',
-                    listening && 'animate-pulse',
-                    thinking && 'animate-ping'
-                  )}
+                  className="absolute inset-0 inline-flex items-center justify-center"
+                  style={{ opacity: speaking ? 1 : 0, transition: 'opacity 180ms ease' }}
+                  aria-hidden={!speaking}
+                >
+                  <VoiceWaveBars
+                    speaking={speaking}
+                    energyRef={energyRef}
+                    height={12}
+                    barWidth={2.5}
+                    gap={2}
+                    className="text-current"
+                    testId="video-call-wave"
+                  />
+                </span>
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-current"
+                  style={{ opacity: speaking ? 0 : 1, transition: 'opacity 180ms ease' }}
+                  aria-hidden={speaking}
                 />
-              )}
+              </span>
               {statusText}
             </span>
           </div>
@@ -209,8 +222,8 @@ export default function VideoCallStage({
                       <span
                         key={i}
                         className={cn(
-                          'w-[2px] rounded-full',
-                          listening && micOn ? 'animate-pulse bg-sky-300' : 'bg-white/25'
+                          'w-[2px] rounded-full transition-colors duration-200',
+                          listening && micOn ? 'bg-sky-300' : 'bg-white/25'
                         )}
                         style={{ animationDelay: `${i * 0.13}s`, height: `${4 + (i % 3) * 3}px` }}
                       />
@@ -227,7 +240,7 @@ export default function VideoCallStage({
       </div>
 
       {/* ── 아래: 컨트롤 ── */}
-      <div className="relative z-10 px-3 pb-4 pt-2 sm:px-5">
+      <div className="relative z-10 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-4">
         <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5 text-[10.5px]">
           <span
             className={cn(
@@ -280,17 +293,17 @@ export default function VideoCallStage({
           </div>
         ) : null}
 
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
           {onSendHeard && listening ? (
             <button
               type="button"
               onClick={onSendHeard}
               disabled={!heard}
-              className="flex h-11 items-center gap-1.5 rounded-full bg-emerald-500 px-4 text-[13px] font-black text-white shadow-lg transition hover:bg-emerald-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/60"
+              className="flex h-10 items-center gap-1.5 rounded-full bg-emerald-500 px-3 text-[12.5px] font-black text-white shadow-lg transition hover:bg-emerald-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/60 sm:h-11 sm:px-4 sm:text-[13px]"
               aria-label={labels.sendHeard || '말 끝 · 보내기'}
               data-testid="video-call-send-heard"
             >
-              <Check className="h-4 w-4" />
+              <Check className="h-4 w-4 shrink-0" />
               {labels.sendHeard || '말 끝 · 보내기'}
             </button>
           ) : null}
@@ -298,7 +311,7 @@ export default function VideoCallStage({
             <button
               type="button"
               onClick={onToggleSound}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/20"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/20 sm:h-11 sm:w-11"
               aria-label={soundOn ? (labels.soundOff || '소리 끄기') : (labels.soundOn || '소리 켜기')}
               data-testid="video-call-sound"
             >
@@ -308,10 +321,10 @@ export default function VideoCallStage({
           <button
             type="button"
             onClick={onEnd}
-            className="flex h-14 items-center gap-2 rounded-full bg-rose-600 px-6 text-[14px] font-black text-white shadow-lg transition hover:bg-rose-700 active:scale-95"
+            className="flex h-12 items-center gap-2 rounded-full bg-rose-600 px-4 text-[13.5px] font-black text-white shadow-lg transition hover:bg-rose-700 active:scale-95 sm:h-14 sm:px-6 sm:text-[14px]"
             data-testid="video-call-end"
           >
-            <PhoneOff className="h-5 w-5" />
+            <PhoneOff className="h-5 w-5 shrink-0" />
             {labels.end || '통화 종료'}
           </button>
         </div>

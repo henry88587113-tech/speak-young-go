@@ -378,7 +378,7 @@ export default function BattleStage() {
 
           <div className="min-w-0">
             <p className="truncate text-[clamp(9px,0.78vw,14px)] font-black uppercase leading-none tracking-[0.32em] po-gold-text">
-              YOUNGGO CHAMPIONSHIP
+              {t('battle.badge')}
             </p>
             <p className="mt-[0.35vw] truncate text-[clamp(13px,1.42vw,26px)] font-black leading-none text-white">
               {t('battle.stage.brand')}

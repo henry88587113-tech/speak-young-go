@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Trophy, School, Calendar, Gamepad2, Users, Lock, ChevronLeft, ChevronRight, DoorOpen } from "lucide-react";
-import { maskName, getSchoolLabel, SAMPLE_DATA, ADULT_TYPES, GAME_LABELS, MEDAL } from "@/lib/rankingUtils";
+import { maskName, maskSchool, getSchoolLabel, SAMPLE_DATA, ADULT_TYPES, GAME_LABELS, MEDAL } from "@/lib/rankingUtils";
 import { normalizeGameId } from "@/lib/homeworkStatus";
 import { ESCAPE_COURSES, formatEscapeClock } from "@/lib/escapeMaze";
 import { getRouteQuery } from "@/lib/routeQuery";
@@ -120,8 +120,9 @@ export default function Ranking() {
   );
   const publicIds = new Set(publicLearners.map(p => p.user_id));
 
-  // 전체 랭킹 (모든 사용자)
+  // 전체 랭킹 (모든 사용자 · 점수가 0인 계정은 제외)
   const totalRank = [...publicLearners]
+    .filter(p => (p.total_score || 0) > 0)
     .sort((a, b) => (b.total_score || 0) - (a.total_score || 0))
     .slice(0, 100)
     .map(p => ({
@@ -132,16 +133,16 @@ export default function Ranking() {
       profile: p,
     }));
 
-  // 학교별
+  // 학교별 — 다른 탭처럼 학교명을 마스킹해 보여 준다(영고중학교 → 영○중학교). 0점 계정은 제외.
   const schoolMap = {};
-  publicLearners.filter(p => p.school_name).forEach(p => {
+  publicLearners.filter(p => p.school_name && (p.total_score || 0) > 0).forEach(p => {
     const key = p.school_name;
     if (!schoolMap[key]) schoolMap[key] = { total: 0, count: 0 };
     schoolMap[key].total += p.total_score || 0;
     schoolMap[key].count += 1;
   });
   const schoolRank = Object.entries(schoolMap)
-    .map(([school, d]) => ({ name: school, school: null, value: t("rankb.schoolAvg", { avg: Math.round(d.total / d.count).toLocaleString(), n: d.count }) }))
+    .map(([school, d]) => ({ name: maskSchool(school), school: null, value: t("rankb.schoolAvg", { avg: Math.round(d.total / d.count).toLocaleString(), n: d.count }) }))
     .sort((a, b) => {
       const aAvg = parseInt(a.value.replace(/[^0-9]/g, "")) || 0;
       const bAvg = parseInt(b.value.replace(/[^0-9]/g, "")) || 0;
@@ -179,6 +180,7 @@ export default function Ranking() {
     if (!gameTopMap[r.user_id] || r.score > gameTopMap[r.user_id]) gameTopMap[r.user_id] = r.score || 0;
   });
   const gameRank = Object.entries(gameTopMap)
+    .filter(([, score]) => score > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 100)
     .map(([uid, score]) => {
@@ -188,7 +190,7 @@ export default function Ranking() {
 
   // 일반인
   const adultRank = [...publicLearners]
-    .filter(p => ADULT_TYPES.includes(p.school_type))
+    .filter(p => ADULT_TYPES.includes(p.school_type) && (p.total_score || 0) > 0)
     .sort((a, b) => (b.total_score || 0) - (a.total_score || 0))
     .slice(0, 100)
     .map(p => ({ name: getDisplayName(p, t), school: p.school_type, value: t("rankb.points", { n: (p.total_score || 0).toLocaleString() }), uid: p.user_id, profile: p }));
@@ -230,13 +232,16 @@ export default function Ranking() {
     ? realRank.findIndex(r => r.uid === myProfile.user_id)
     : -1;
   const myRankNum = myRankIdx >= 0 ? myRankIdx + 1 : null;
+  // 방탈랭킹처럼 라벨 자체에 이모지(🔑)가 있는 탭은 트로피 아이콘을 따로 그리지 않는다(🏆 🔑 중복 방지).
+  const activeTabDef = TABS.find(x => x.id === activeTab) || TABS[0];
+  const ActiveTabIcon = activeTabDef.icon || null;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
       {/* 헤더 */}
       <div className="text-center mb-8">
         <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 text-amber-700 text-sm font-bold mb-3">
-          <Trophy className="w-4 h-4" /> {t(TABS.find(x => x.id === activeTab)?.labelKey || "rankb.total")}
+          {ActiveTabIcon ? <ActiveTabIcon className="w-4 h-4" /> : null} {t(activeTabDef.labelKey || "rankb.total")}
         </span>
         <h1 className="text-3xl font-black text-primary">{t("rankb.title")}</h1>
         <p className="text-muted-foreground mt-1 text-sm">{isEscapeTab ? t("rankb.escapeSubtitle") : t("rankb.subtitle")}</p>

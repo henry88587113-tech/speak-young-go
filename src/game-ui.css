@@ -392,6 +392,9 @@ html[data-game-theme="A"] .gsh-pill.is-danger,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
+/* 카드 뒤집기 12장 — 데스크톱 4×3, 모바일 3×4 로 균형 있게 */
+.cardflip-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .cardflip-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .gopt {
   position: relative;
   display: flex; align-items: center; gap: 14px;
@@ -548,7 +551,7 @@ html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-acc
   font-family: inherit; font-size: 18px; font-weight: 800;
   cursor: pointer; transition: transform 0.1s ease, border-color 0.15s ease;
 }
-.gchip:hover:not(:disabled) { border-color: var(--g-accent); transform: translateY(-1px); }
+.gchip:hover:not(:disabled):not(.is-used):not(.is-correct):not(.is-wrong) { border-color: var(--g-accent); transform: translateY(-1px); }
 .gchip:disabled { opacity: 0.4; cursor: not-allowed; }
 .gchip.is-used { background: var(--g-accent); border-color: var(--g-accent); color: #fff; }
 .gchip.is-correct { background: var(--g-success); border-color: var(--g-success); color: #fff; }

@@ -37,7 +37,7 @@ const EMOJI_MAP = {
   snow:"❄️", house:"🏠", book:"📚", pencil:"✏️", phone:"📱", car:"🚗",
   bus:"🚌", train:"🚆", bike:"🚲", school:"🏫", music:"🎵", love:"❤️",
   happy:"😊", sad:"😢", family:"👨‍👩‍👧‍👦", mother:"👩", father:"👨",
-  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🍽️",
+  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🪑",
   door:"🚪", window:"🪟", bag:"👜", eat:"🍴",
   drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴", read:"📖", write:"✍️",
   time:"⏰", morning:"🌅", night:"🌃", today:"📅", money:"💰",

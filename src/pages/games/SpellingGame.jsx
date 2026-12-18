@@ -26,7 +26,7 @@ const EMOJI_MAP = {
   snow:"❄️", house:"🏠", book:"📚", pencil:"✏️", phone:"📱", car:"🚗",
   bus:"🚌", train:"🚆", bike:"🚲", school:"🏫", music:"🎵", love:"❤️",
   happy:"😊", sad:"😢", family:"👨‍👩‍👧‍👦", mother:"👩", father:"👨",
-  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🍽️", door:"🚪",
+  friend:"🤝", teacher:"👩‍🏫", student:"🧑‍🎓", chair:"🪑", table:"🪑", door:"🚪",
   bag:"👜", eat:"🍴", drink:"🥤", run:"🏃", walk:"🚶", sleep:"😴",
   read:"📖", write:"✍️", time:"⏰", morning:"🌅", night:"🌃",
 };
@@ -410,17 +410,15 @@ export default function SpellingGame() {
           data-testid="spelling-assembled"
         >
           {assembled.map(item => (
-            <motion.button
+            <button
               key={item.id}
               type="button"
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
               onClick={() => removeLetter(item)}
               className={`gchip ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : "is-used"}`}
               style={{ minWidth: 48, padding: "0 12px", fontSize: 22 }}
             >
               {item.letter}
-            </motion.button>
+            </button>
           ))}
           {assembled.length === 0 && (
             <span style={{ fontSize: 15, fontWeight: 700, color: "var(--g-sub)" }}>{t("gc2.buildFromLetters")}</span>

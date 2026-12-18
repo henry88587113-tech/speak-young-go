@@ -411,7 +411,7 @@ export default function StudyPage() {
   const posterLabel = useMemo(() => (videoMissing ? t("study.videoMissing") : ""), [videoMissing, t]);
 
   return (
-    <div className="bg-background">
+    <div className="bg-background" style={{ wordBreak: "keep-all" }}>
       {/* ─────────── HERO ─────────── */}
       <section className="relative overflow-hidden bg-gradient-to-br from-primary via-[#163356] to-[#0d2240] text-white">
         <div className="absolute inset-0 opacity-10">

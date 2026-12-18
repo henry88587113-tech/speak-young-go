@@ -328,7 +328,7 @@ export default function CardFlipGame() {
       testId="cardflip-stage"
       narrow
     >
-      <div className="gopt-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
+      <div className="gopt-grid cardflip-grid">
         {cards.map((card, idx) => {
           const isFlipped = flipped.includes(idx);
           const isMatched = matched.has(card.pairKey);
@@ -346,7 +346,7 @@ export default function CardFlipGame() {
                 textAlign: "center", padding: 8,
                 fontFamily: "inherit",
                 fontWeight: 800,
-                fontSize: card.type === "en" ? 19 : 17,
+                fontSize: card.type === "en" ? "clamp(13px, 4vw, 19px)" : "clamp(12px, 3.6vw, 17px)",
                 cursor: isMatched ? "default" : "pointer",
                 border: "2px solid " + (
                   isMatched ? "var(--g-success-border)"

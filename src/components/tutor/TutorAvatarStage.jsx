@@ -104,6 +104,7 @@ export default function TutorAvatarStage({
   const glowRef = useRef(null);
   const haloRef = useRef(null); // 카드 테두리 빛 링 (음량에 맞춰 맥동)
   const rippleRef = useRef(null); // 한 박자 늦게 따라오는 안쪽 링 — 파형이 번지는 느낌
+  const listenGlowRef = useRef(null); // '듣는 중' 테두리 빛 — 언마운트하지 않고 opacity 로만 전환(깜박임 방지)
   const barRefs = useRef([]); // 하단 음성 파형 막대
   const lidRefs = useRef([null, null]);
   const localEnergyRef = useRef(0);
@@ -134,7 +135,9 @@ export default function TutorAvatarStage({
       // 세로로 긴 화면에서 입이 이름표에 가리지 않도록 사진을 위로 당긴다.
       const idealTop = ch * 0.54 - FACE_FOCUS.y * h;
       const top = Math.max(ch - h, Math.min(0, idealTop));
-      setBox({ w, h, left: (cw - w) / 2, top });
+      // 같은 크기면 그대로 둔다 — iOS Safari 주소창/키보드 변화로 ResizeObserver 가 반복돼도 재렌더·재페인트하지 않게
+      setBox((prev) => (prev.w === w && prev.h === h && prev.left === (cw - w) / 2 && prev.top === top
+        ? prev : { w, h, left: (cw - w) / 2, top }));
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -156,6 +159,7 @@ export default function TutorAvatarStage({
     let blinkStart = 0;
     let last = performance.now();
     let quietMs = 0; // 실제 음성이 0으로만 들어오는 환경(무음 기기·미리듣기 차단) 감지용
+    let listenLevel = 0; // '듣는 중' 테두리 빛 세기(부드럽게 켜고 끔)
 
     const tick = (now) => {
       raf = requestAnimationFrame(tick);
@@ -188,6 +192,12 @@ export default function TutorAvatarStage({
       }
       if (rippleRef.current) {
         rippleRef.current.style.opacity = String(0.05 + lag * 0.5);
+      }
+      /* '듣는 중' 테두리 — 상태가 바뀌어도 DOM 을 붙였다 떼지 않고 opacity 로만 부드럽게 전환 */
+      if (listenGlowRef.current) {
+        listenLevel += ((listeningRef.current ? 1 : 0) - listenLevel) * 0.1;
+        const lp = listenLevel * (0.72 + 0.28 * Math.sin(t * 2.6));
+        listenGlowRef.current.style.opacity = lp.toFixed(3);
       }
       /* 하단 파형 막대 — 실제 음량(open)에 막대별 무게·위상을 곱해 출렁인다 */
       barRefs.current.forEach((el, i) => {
@@ -257,60 +267,63 @@ export default function TutorAvatarStage({
         {imgFailed ? (
           <SvgTutorFace speaking={speaking} energyRef={energyRef} />
         ) : (
-          box.w > 0 && (
-            <div className="absolute" style={{ width: box.w, height: box.h, left: box.left, top: box.top }}>
-              <div ref={faceRef} className="h-full w-full will-change-transform" style={{ transformOrigin: '50% 60%' }}>
-                <img
-                  src={`${import.meta.env.BASE_URL}tutor-ava-human.jpg`}
-                  alt="AI 영어 선생님 Ava"
-                  className="h-full w-full select-none object-cover"
-                  draggable="false"
-                  onError={() => setImgFailed(true)}
-                />
+          /* 아바타 그림은 상태(말하기↔듣기)가 바뀌어도 언마운트하지 않고 계속 고정— 첫 프레임부터 보이게 */
+          <div
+            className="absolute"
+            style={box.w > 0 ? { width: box.w, height: box.h, left: box.left, top: box.top } : { inset: 0 }}
+          >
+            <div ref={faceRef} className="h-full w-full will-change-transform" style={{ transformOrigin: '50% 60%' }}>
+              <img
+                src={`${import.meta.env.BASE_URL}tutor-ava-human.jpg`}
+                alt="AI 영어 선생님 Ava"
+                className="h-full w-full select-none object-cover"
+                style={{ opacity: 1 }}
+                draggable="false"
+                decoding="async"
+                onError={() => setImgFailed(true)}
+              />
 
-                {/* 말할 때 얼굴 뒤 따뜻한 빛 */}
-                <div
-                  ref={glowRef}
-                  className="pointer-events-none absolute rounded-full"
+              {/* 말할 때 얼굴 뒤 따뜻한 빛 — mix-blend-mode 는 iOS Safari 에서 깜박임을 만들어 빼고 일반 합성 */}
+              <div
+                ref={glowRef}
+                className="pointer-events-none absolute rounded-full"
+                style={{
+                  left: '50%',
+                  top: '34%',
+                  width: '62%',
+                  aspectRatio: '1 / 1',
+                  transform: 'translate(-50%, -50%)',
+                  opacity: 0.16,
+                  background: `radial-gradient(circle, ${primaryColor}66 0%, ${primaryColor}22 45%, transparent 70%)`,
+                }}
+              />
+
+              {/* 눈꺼풀 — 깜박임 */}
+              {EYES.map((eye, i) => (
+                <span
+                  key={i}
+                  ref={(el) => { lidRefs.current[i] = el; }}
+                  className="pointer-events-none absolute"
                   style={{
-                    left: '50%',
-                    top: '34%',
-                    width: '62%',
-                    aspectRatio: '1 / 1',
-                    transform: 'translate(-50%, -50%)',
-                    opacity: 0.16,
-                    background: `radial-gradient(circle, ${primaryColor}66 0%, ${primaryColor}22 45%, transparent 70%)`,
-                    mixBlendMode: 'screen',
+                    left: `${eye.x * 100}%`,
+                    top: `${eye.y * 100}%`,
+                    width: '4.4%',
+                    height: '2.2%',
+                    borderRadius: '999px',
+                    background: 'linear-gradient(to bottom, rgba(38,26,22,0.85) 0%, rgba(60,42,34,0.35) 100%)',
+                    filter: 'blur(0.7px)',
+                    transform: 'translate(-50%, -50%) scaleY(0.15)',
+                    opacity: 0,
+                    willChange: 'transform, opacity',
                   }}
+                  aria-hidden="true"
                 />
+              ))}
 
-                {/* 눈꺼풀 — 깜박임 */}
-                {EYES.map((eye, i) => (
-                  <span
-                    key={i}
-                    ref={(el) => { lidRefs.current[i] = el; }}
-                    className="pointer-events-none absolute"
-                    style={{
-                      left: `${eye.x * 100}%`,
-                      top: `${eye.y * 100}%`,
-                      width: '4.4%',
-                      height: '2.2%',
-                      borderRadius: '999px',
-                      background: 'linear-gradient(to bottom, rgba(38,26,22,0.85) 0%, rgba(60,42,34,0.35) 100%)',
-                      filter: 'blur(0.7px)',
-                      transform: 'translate(-50%, -50%) scaleY(0.15)',
-                      opacity: 0,
-                      willChange: 'transform, opacity',
-                    }}
-                    aria-hidden="true"
-                  />
-                ))}
-
-              </div>
-
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
             </div>
-          )
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-transparent" />
+          </div>
         )}
       </div>
 
@@ -337,12 +350,17 @@ export default function TutorAvatarStage({
         aria-hidden="true"
       />
 
-      {listening && (
-        <div
-          className="pointer-events-none absolute inset-0 animate-pulse rounded-3xl"
-          style={{ boxShadow: `inset 0 0 0 2px ${primaryColor}, inset 0 0 26px ${primaryColor}55` }}
-        />
-      )}
+      {/* '듣는 중' 테두리 — 예전처럼 조건부 마운트 + animate-pulse 를 쓰지 않고, 항상 두고 opacity 로만 전환한다 */}
+      <div
+        ref={listenGlowRef}
+        className="pointer-events-none absolute inset-0 rounded-3xl"
+        style={{
+          boxShadow: `inset 0 0 0 2px ${primaryColor}, inset 0 0 26px ${primaryColor}55`,
+          opacity: 0,
+        }}
+        data-testid="tutor-avatar-listening-glow"
+        aria-hidden="true"
+      />
 
       {!minimal && (
       <>
@@ -360,9 +378,9 @@ export default function TutorAvatarStage({
           <span
             className={cn(
               'h-1.5 w-1.5 rounded-full',
-              state === 'speaking' && 'animate-pulse bg-emerald-300',
-              state === 'listening' && 'animate-pulse bg-sky-300',
-              state === 'thinking' && 'animate-ping bg-amber-300',
+              state === 'speaking' && 'bg-emerald-300',
+              state === 'listening' && 'bg-sky-300',
+              state === 'thinking' && 'bg-amber-300',
               state === 'ready' && 'bg-emerald-300/80'
             )}
           />

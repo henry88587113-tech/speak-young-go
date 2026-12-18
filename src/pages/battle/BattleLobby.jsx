@@ -164,7 +164,7 @@ function RoomPanel({ code, onClosed, t }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="inline-flex items-center gap-1.5 text-[10.5px] font-black uppercase tracking-[0.28em] po-gold-text">
-            <Swords className="h-3.5 w-3.5" /> YOUNGGO CHAMPIONSHIP
+            <Swords className="h-3.5 w-3.5" /> {t('battle.badge')}
           </p>
           <h2 className="mt-1 text-[20px] font-black text-white">{t('battle.lobby.roomTitle')}</h2>
         </div>
@@ -351,7 +351,7 @@ export default function BattleLobby() {
   }
 
   return (
-    <div className="po-navy relative min-h-screen overflow-hidden text-slate-100">
+    <div className="po-navy relative min-h-screen overflow-hidden text-slate-100" style={{ wordBreak: 'keep-all' }}>
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_50%_-10%,rgba(246,222,148,0.16),transparent_66%)]" />
       <div className="pointer-events-none absolute inset-0 po-grid opacity-40" />
 
@@ -362,7 +362,7 @@ export default function BattleLobby() {
 
         <header className="mt-3">
           <p className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.32em] po-gold-text">
-            <Swords className="h-3.5 w-3.5" /> YOUNGGO CHAMPIONSHIP
+            <Swords className="h-3.5 w-3.5" /> {t('battle.badge')}
           </p>
           <h1 className="mt-1.5 text-[26px] font-black leading-tight text-white sm:text-[32px]">{t('battle.lobby.title')}</h1>
           <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-slate-400">{t('battle.lobby.sub')}</p>
@@ -477,7 +477,7 @@ export default function BattleLobby() {
               maxLength={BATTLE_CODE_LENGTH}
               aria-label={t('battle.lobby.code')}
               data-testid="battle-open-code"
-              className="h-12 flex-1 rounded-xl border border-amber-200/30 bg-black/40 px-3 font-mono text-lg font-black uppercase tracking-[0.3em] text-amber-100 outline-none placeholder:tracking-normal placeholder:text-slate-500 focus:border-amber-300/60"
+              className={`h-12 flex-1 rounded-xl border border-amber-200/30 bg-black/40 px-3 font-mono text-lg font-black uppercase text-amber-100 outline-none placeholder:text-slate-500 focus:border-amber-300/60 ${openCode ? 'tracking-[0.3em]' : 'tracking-normal'}`}
             />
             <button
               type="button"

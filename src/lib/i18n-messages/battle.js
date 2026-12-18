@@ -5,10 +5,11 @@
  */
 export default {
   "nav.battle": ["실시간 대결·중계", "Live battle", "リアルタイム対決・中継", "实时对决·转播", "Duelo en vivo", "Đấu trực tiếp"],
-  "battle.hub.title": ["⚔️ 실시간 대결·중계", "⚔️ Live battle & broadcast", "⚔️ リアルタイム対決・中継", "⚔️ 实时对决·转播", "⚔️ Duelo y emisión en vivo", "⚔️ Đấu & phát trực tiếp"],
+  "battle.hub.title": ["실시간 대결·중계", "Live battle & broadcast", "リアルタイム対決・中継", "实时对决·转播", "Duelo y emisión en vivo", "Đấu & phát trực tiếp"],
   "battle.hub.desc": ["여럿이 함께 16:9 중계화면으로", "Play together on one 16:9 stage", "みんなで16:9中継画面で", "多人同玩16:9转播画面", "Juega en grupo en pantalla 16:9", "Chơi cùng nhau trên màn hình 16:9"],
 
   "battle.lobby.title": ["실시간 대결방 · 16:9 중계화면", "Live battle room · 16:9 stage", "リアルタイム対決部屋・16:9中継画面", "实时对决房·16:9转播画面", "Sala de duelo · pantalla 16:9", "Phòng đấu · màn hình 16:9"],
+  "battle.badge": ["영고 챔피언십", "YOUNGGO CHAMPIONSHIP", "ヤングゴ チャンピオンシップ", "永高冠军赛", "CAMPEONATO YOUNGGO", "GIẢI VÔ ĐỊCH YOUNGGO"],
   "battle.lobby.sub": [
     "방을 열고 학생에게 링크(또는 QR)만 보내면 끝. 학생은 이름만 넣고 들어와 문제를 풀고, 중계화면에 순위·미니 핸드폰 4대가 실시간으로 흐릅니다.",
     "Open a room and share the link or QR. Students join with just a name, and the stage shows live ranks and four mini phones.",

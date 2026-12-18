@@ -36,7 +36,7 @@ export default {
     'Tu avatar recorre el laberinto y abre puertas con preguntas de inglés. 180 preguntas se mezclan en cada partida.',
     'Avatar đi trong mê cung và mở cửa bằng câu hỏi tiếng Anh. 180 câu được xáo mới mỗi ván.',
   ],
-  'aie.escape.b1': ['340문항 · Fisher-Yates 랜덤 출제 (반복 없음)', '340 questions · Fisher-Yates shuffle (no repeats)', '180問・Fisher-Yatesシャッフル（重複なし）', '180题 · Fisher-Yates随机（不重复）', '180 preguntas · mezcla Fisher-Yates (sin repetir)', '180 câu · xáo Fisher-Yates (không lặp)'],
+  'aie.escape.b1': ['340문항 · 랜덤 출제 (중복 없음)', '340 questions · random order (no repeats)', '340問・ランダム出題（重複なし）', '340题 · 随机出题（不重复）', '340 preguntas · orden aleatorio (sin repetir)', '340 câu · ra ngẫu nhiên (không lặp)'],
   'aie.escape.b2': ['혼자 · 1:1 · 다인원 실시간 방', 'Solo · 1:1 · live group rooms', 'ひとり・1対1・多人数の部屋', '单人 · 1对1 · 多人房间', 'Solo · 1:1 · salas grupales', 'Một mình · 1:1 · phòng nhiều người'],
   'aie.escape.b3': ['모바일 조이스틱 · HUD는 화면 밖 분리', 'Mobile joystick · HUD outside the maze', 'モバイルジョイスティック・HUDは外に分離', '手机摇杆 · HUD在画布外', 'Joystick móvil · HUD fuera del laberinto', 'Cần điều khiển di động · HUD ngoài mê cung'],
   'aie.escape.cta': ['미로 탈출 시작하기', 'Start the maze escape', '迷路脱出を始める', '开始迷宫逃脱', 'Empezar el escape', 'Bắt đầu thoát mê cung'],
@@ -140,7 +140,7 @@ export default {
   'tutor.correction.title': ['이렇게 고치면 자연스러워요', 'Here is the natural way', 'こう直すと自然です', '这样改更自然', 'Así suena natural', 'Sửa như thế này sẽ tự nhiên'],
 
   // ── 미로 방탈출 ──────────────────────────────────────────
-  'esc.tag': ['MAZE ESCAPE · 영어 퀴즈 방탈출', 'MAZE ESCAPE · English quiz escape', 'MAZE ESCAPE・英語クイズ脱出', 'MAZE ESCAPE · 英语问答逃脱', 'MAZE ESCAPE · escape con preguntas', 'MAZE ESCAPE · thoát mê cung bằng câu hỏi'],
+  'esc.tag': ['영어 미로 방탈출', 'MAZE ESCAPE · English quiz escape', 'MAZE ESCAPE・英語クイズ脱出', 'MAZE ESCAPE · 英语问答逃脱', 'MAZE ESCAPE · escape con preguntas', 'MAZE ESCAPE · thoát mê cung bằng câu hỏi'],
   'esc.headline': ['미로를 걸어 잠긴 문을 열고 탈출하세요', 'Walk the maze, open the locked doors, escape', '迷路を歩いて鍵を開け、脱出しよう', '走过迷宫，打开锁门逃出去', 'Recorre el laberinto, abre las puertas y escapa', 'Đi trong mê cung, mở cửa khóa và thoát ra'],
   'esc.desc': [
     '문에 닿으면 영어 문제가 열립니다. 맞히면 문이 열리고, 틀리면 1.5초 뒤 바로 다시 도전할 수 있습니다. 문제는 매 판 새로 섞여 나옵니다.',
@@ -151,7 +151,7 @@ export default {
     'Chạm vào cửa sẽ mở câu hỏi tiếng Anh. Đúng thì mở, sai chỉ khóa 1,5 giây.',
   ],
   'esc.bankInfo': ['문제은행 {n}문항', '{n}-question bank', '問題バンク{n}問', '题库{n}题', '{n} preguntas', 'Ngân hàng {n} câu'],
-  'esc.randomInfo': ['Fisher-Yates 랜덤 · 반복 없음', 'Fisher-Yates shuffle · no repeats', 'Fisher-Yatesシャッフル・重複なし', 'Fisher-Yates随机 · 不重复', 'Mezcla Fisher-Yates · sin repetir', 'Xáo Fisher-Yates · không lặp'],
+  'esc.randomInfo': ['랜덤 출제 · 중복 없음', 'Random order · no repeats', 'ランダム出題・重複なし', '随机出题 · 不重复', 'Orden aleatorio · sin repetir', 'Ra ngẫu nhiên · không lặp'],
   'esc.missionInfo': ['⌨️ 타이핑·🧩 문장 나열 {n}문항 · 👑 마지막 문은 보스 미션(연속 3~5문제)', '⌨️ Typing · 🧩 Word order ({n} items) · 👑 last door is a boss mission (3–5 in a row)', '⌨️ タイピング・🧩 語順ならべ{n}問・👑 最後の扉はボスミッション（3〜5問連続）', '⌨️ 打字 · 🧩 句子排序 {n}题 · 👑 最后一扇门是首领任务（连续3~5题）', '⌨️ Escribir · 🧩 Ordenar ({n}) · 👑 la última puerta es misión jefe (3–5 seguidas)', '⌨️ Gõ · 🧩 Xếp câu ({n} câu) · 👑 cửa cuối là nhiệm vụ trùm (3–5 câu liên tiếp)'],
   'esc.mode': ['모드', 'Mode', 'モード', '模式', 'Modo', 'Chế độ'],
   'esc.playHow': ['어떻게 즐길까요?', 'How do you want to play?', 'どう遊びますか？', '想怎么玩？', '¿Cómo quieres jugar?', 'Bạn muốn chơi thế nào?'],

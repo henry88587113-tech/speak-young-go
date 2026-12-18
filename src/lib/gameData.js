@@ -38,7 +38,7 @@ export const WORD_POOLS = {
     { en: "juice", ko: "주스", emoji: "🧃" },
     { en: "cup", ko: "컵", emoji: "🥤" },
     { en: "spoon", ko: "숟가락", emoji: "🥄" },
-    { en: "table", ko: "탁자", emoji: "🍽️" },
+    { en: "table", ko: "탁자", emoji: "🪑" },
     { en: "chair", ko: "의자", emoji: "🪑" },
     { en: "door", ko: "문", emoji: "🚪" },
     { en: "window", ko: "창문", emoji: "🪟" },

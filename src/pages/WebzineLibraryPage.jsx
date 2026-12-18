@@ -109,7 +109,7 @@ export default function WebzineLibraryPage() {
     "px-3 py-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground cursor-pointer hover:bg-muted/50 transition-colors";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" style={{ wordBreak: "keep-all" }}>
       {/* 헤더 */}
       <section className="bg-gradient-to-br from-primary via-[#162d50] to-[#0d2240] text-white py-12 px-4">
         <div className="max-w-6xl mx-auto text-center">
