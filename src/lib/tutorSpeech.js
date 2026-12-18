@@ -60,6 +60,20 @@ export function recognitionSupported() {
 }
 
 /**
+ * iPhone / iPad (iOS Safari · 홈화면 앱) 인지.
+ *  · iOS 의 webkitSpeechRecognition 은 continuous 를 무시하고 짧은 침묵·발화 종료 때마다
+ *    세션을 끊는다. 세션 전환도 느려서 재시작 직후 앞말을 놓치기 쉽다 → 재시작 여유를 조금 더 준다.
+ *  · iPadOS 13+ 는 Mac 처럼 userAgent 를 보내지만 터치가 있으면 iPad 로 본다.
+ */
+export function isIOS() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = String(navigator.userAgent || '');
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  if (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1) return true;
+  return false;
+}
+
+/**
  * 모바일 브라우저에서 첫 사용자 제스처 안에서 호출해 두면 이후 자동 재생이 막히지 않는다.
  * (AudioContext·공용 Audio 엘리먼트 잠금 해제 + 브라우저 내장 음성 워밍업)
  */
@@ -328,14 +342,40 @@ export function stopTutorSpeech() {
  * @param {boolean} [opts.fullSession=false] true 면 onResult 3번째 인자로 '이 세션에서 들린 문장 전체'를 준다.
  *   (조각만 이어 붙이면 중간결과→최종결과로 바뀔 때 같은 말이 두 번 들어가므로, 통화 모드는 전체 문장을 쓴다)
  */
-export function createRecognizer({ onResult, onEnd, onError, continuous = false, isBlocked, fullSession = false }) {
+export function createRecognizer({
+  onResult, onEnd, onError, continuous = false, isBlocked, fullSession = false,
+  lang = 'en-US', maxAlternatives = 3,
+}) {
   if (!recognitionSupported()) return null;
   const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   const rec = new Ctor();
-  rec.lang = 'en-US';
+  rec.lang = lang;
   rec.interimResults = true;
   rec.continuous = continuous;
-  rec.maxAlternatives = 1;
+  // 후보 3개 — 발음이 조금 달라도 신뢰도(confidence)가 가장 높은 후보를 고를 수 있게(iOS 발음 차이 보강)
+  rec.maxAlternatives = Math.max(1, Number(maxAlternatives) || 3);
+
+  /* 결과 하나(event.results[i])에서 가장 쓸 만한 후보 문장을 고른다.
+     · 화면에 보이는 첫 후보([0])가 기본 — confidence 가 낮고 다른 후보가 더 높으면 그쪽을 쓴다.
+     · confidence 가 0/없음인 기기(일부 iOS)는 그냥 [0] 을 쓴다. */
+  const pickBest = (res) => {
+    if (!res) return '';
+    const first = String(res[0]?.transcript || '').trim();
+    if (!first) return '';
+    const firstConf = Number(res[0]?.confidence || 0);
+    if (!Number.isFinite(firstConf) || firstConf >= 0.85) return first;
+    let best = first;
+    let bestConf = firstConf;
+    for (let k = 1; k < res.length; k += 1) {
+      const cand = String(res[k]?.transcript || '').trim();
+      const conf = Number(res[k]?.confidence || 0);
+      if (cand && Number.isFinite(conf) && conf > bestConf + 0.08) {
+        best = cand;
+        bestConf = conf;
+      }
+    }
+    return best;
+  };
 
   rec.onresult = (event) => {
     // AI 가 말하는 중이면 어떤 결과도 처리하지 않는다 — 스피커 소리를 자기 말로 듣지 않게
@@ -345,7 +385,7 @@ export function createRecognizer({ onResult, onEnd, onError, continuous = false,
     let whole = '';
     let isFinal = false;
     for (let i = 0; i < event.results.length; i += 1) {
-      const part = String(event.results[i]?.[0]?.transcript || '').trim();
+      const part = pickBest(event.results[i]);
       if (!part) continue;
       // 조각을 붙일 때는 반드시 띄어 쓴다 — 그냥 이어 붙이면 "aboutmy weekend" 처럼 낱말이 붙어 버린다
       whole = whole ? `${whole} ${part}` : part;

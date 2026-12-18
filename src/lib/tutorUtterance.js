@@ -29,7 +29,7 @@
  *   listener.flush();      // [말 끝 · 보내기] — 모인 문장을 즉시 넘긴다
  *   listener.stop();       // 통화 종료·화면 이탈
  */
-import { createRecognizer } from './tutorSpeech.js';
+import { createRecognizer, isIOS } from './tutorSpeech.js';
 
 /** 마지막으로 들린 말 뒤 이만큼 조용하면 '말이 끝났다'로 본다 — 숨 고르기(0.8~1.5초)보다 길게 */
 export const DEFAULT_SETTLE_MS = 1700;
@@ -41,6 +41,10 @@ export const CONTINUE_SETTLE_MS = 2100;
 const RESTART_DELAY_MS = 150;
 /** 아직 아무 말도 못 들었을 때 다시 켜기까지 */
 const SILENCE_RESTART_MS = 320;
+/** iOS Safari — 세션 재시작(오디오 세션 전환)이 느리고 onend 가 잦아 여유를 조금 더 준다 */
+const IOS_RESTART_DELAY_MS = 240;
+/** iOS — 세션이 끊긴 뒤 새 세션이 첫 소리를 받아올 때까지 침묵 시계를 조금 더 늦춘다(2.1~2.5초) */
+const IOS_END_GRACE_MS = 420;
 /** 결과가 이 시간 동안 하나도 없으면 인식기를 갈아 끼운다(멈춘 인식기 복구) */
 const STALL_MS = 12000;
 /** 한 문장으로 모으는 최대 길이 — 넘으면 그대로 보낸다(무한정 길어지지 않게) */
@@ -97,6 +101,22 @@ export function mergeHeardText(prev, next) {
   return joinText(a, b);
 }
 
+/** 앞선 인식 세션(base)과 새 세션(session)을 이어 붙인다 — 새 세션이 앞말을 다시 들려 준 경우 중복을 제거한다. */
+function mergeAcrossSessions(base, session) {
+  const a = String(base || '').trim();
+  const b = String(session || '').trim();
+  if (!a) return b;
+  if (!b) return a;
+  if (b.startsWith(a)) return b; // 새 세션이 앞말부터 다시 인식한 경우 → 새 세션 것이 더 길다
+  if (a.includes(b)) return a;
+  if (a.startsWith(b)) return a;
+  const aWords = a.split(/\s+/).filter(Boolean);
+  const bWords = b.split(/\s+/).filter(Boolean);
+  const over = suffixPrefixOverlap(aWords, bWords);
+  if (over > 0) return joinText(a, bWords.slice(over).join(' '));
+  return joinText(a, b);
+}
+
 /**
  * 들린 말에 맞춰 '말 끝'까지 기다릴 시간을 고른다 — 어떤 경우에도 1.6초보다 짧게 자르지 않는다.
  *  · 연결어로 끝났거나 아직 한 낱말뿐이면 이어 말하는 중 → 2.1초
@@ -127,7 +147,9 @@ export function settleDelayFor(text, isFinal, base = DEFAULT_SETTLE_MS) {
  */
 export function createUtteranceCollector(opts = {}) {
   const settleMs = Number.isFinite(opts.settleMs) ? opts.settleMs : DEFAULT_SETTLE_MS;
+  const lang = opts.lang || 'en-US';
   const { onHeard, onUtterance, isBlocked, isEcho, onError } = opts;
+  const ios = isIOS();
 
   let active = false;
   let rec = null;
@@ -147,7 +169,10 @@ export function createUtteranceCollector(opts = {}) {
   }
 
   function heardText() {
-    return joinText(base, session);
+    // 앞선 세션(base)과 지금 세션(session)을 합칠 때도 앞말 중복을 막는다 —
+    // iOS 는 세션이 다시 열리면 앞말부터 통째로 다시 들려 주는 일이 잦아
+    // 그냥 join 하면 "I am thirteen I am thirteen years old" 처럼 겹쳐 들어간다.
+    return mergeAcrossSessions(base, session);
   }
 
   function armStall() {
@@ -193,16 +218,21 @@ export function createUtteranceCollector(opts = {}) {
       // (지원이 불안정한 기기는 아래 onEnd 재시작이 그대로 받쳐 준다)
       continuous: true,
       fullSession: true,
+      lang,
       isBlocked,
       onResult: (delta, isFinal, fullText) => {
         if (!active) return;
         deferredFlush = false;
         // 같은 세션에서 결과 배열이 비워져도 앞말을 지킨다(덮어쓰지 않고 병합)
         const full = String(fullText ?? delta ?? '').trim();
-        if (full) session = mergeHeardText(session, full);
+        if (!full) return;
+        const candidate = mergeHeardText(session, full);
+        // 스피커 잔향은 **버퍼에 넣기 전에** 버린다 — 넣은 뒤 버리면 그 시점의
+        // heard(누적 문장)가 영원히 에코 문자열을 포함해 정상 발화까지 막힌다.
+        if (typeof isEcho === 'function' && isEcho(candidate)) return;
+        session = candidate;
         const heard = heardText();
         if (!heard) return;
-        if (typeof isEcho === 'function' && isEcho(heard)) return; // 스피커 잔향은 문장에 넣지 않는다
         quietSessions = 0;
         onHeard?.(heard);
         if (heard.length >= MAX_UTTERANCE_CHARS) { flush('length'); return; }
@@ -213,13 +243,14 @@ export function createUtteranceCollector(opts = {}) {
         rec = null;
         if (!active) return;
         // 세션이 끝나도 들린 문장은 버리지 않는다
-        base = mergeHeardText(base, session);
+        base = mergeAcrossSessions(base, session);
         session = '';
         if (base) {
           quietSessions = 0;
-          armSettle(settleDelayFor(base, false, settleMs)); // 말이 이어지는 중 — 침묵 시계는 계속 돈다
+          // 말이 이어지는 중 — 침묵 시계는 계속 돈다. iOS 는 새 세션 시작이 느려 여유를 더 준다.
+          armSettle(settleDelayFor(base, false, settleMs) + (ios ? IOS_END_GRACE_MS : 0));
         }
-        scheduleRestart(base ? RESTART_DELAY_MS : SILENCE_RESTART_MS);
+        scheduleRestart(base ? (ios ? IOS_RESTART_DELAY_MS : RESTART_DELAY_MS) : (ios ? SILENCE_RESTART_MS + 60 : SILENCE_RESTART_MS));
       },
       onError: (message, code) => {
         if (code === 'not-allowed' || code === 'service-not-allowed') {
@@ -241,7 +272,7 @@ export function createUtteranceCollector(opts = {}) {
       armStall();
     } catch (e) {
       rec = null;
-      scheduleRestart(SILENCE_RESTART_MS);
+      scheduleRestart(ios ? SILENCE_RESTART_MS + 80 : SILENCE_RESTART_MS);
     }
   }
 

@@ -35,6 +35,7 @@ export default {
   "gc2.loading": ["문제를 불러오는 중...", "Loading questions...", "問題を読み込み中...", "正在加载题目...", "Cargando preguntas...", "Đang tải câu hỏi..."],
   "gc2.preparing": ["문제를 준비 중입니다...", "Preparing questions...", "問題を準備中です...", "题目准备中...", "Preparando preguntas...", "Đang chuẩn bị câu hỏi..."],
   "gc2.loadingShort": ["로딩중...", "Loading...", "読み込み中...", "加载中...", "Cargando...", "Đang tải..."],
+  "gc2.retry": ["다시 시도", "Retry", "再試行", "重试", "Reintentar", "Thử lại"],
   "gc2.score": ["{n}점", "{n} pts", "{n}点", "{n} 分", "{n} pts", "{n} điểm"],
   "gc2.seconds": ["{n}초", "{n}s", "{n}秒", "{n}秒", "{n}s", "{n} giây"],
   "gc2.comboStreak": ["🔥 {n}연속 콤보!", "🔥 {n} combo streak!", "🔥 {n}連続コンボ！", "🔥 {n} 连击！", "🔥 ¡{n} combo seguido!", "🔥 Chuỗi {n} combo!"],

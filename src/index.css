@@ -214,6 +214,18 @@
   display: none !important;
 }
 
+/* AI 아바타 눈 깜박임 — 작은 점 두 개의 opacity·scaleY 만 CSS 로(사진 레이어는 건드리지 않는다) */
+@keyframes ava-blink {
+  0%, 95%, 100% { opacity: 0; transform: translate(-50%, -50%) scaleY(0.15); }
+  97.5% { opacity: 0.85; transform: translate(-50%, -50%) scaleY(1); }
+}
+.ava-blink {
+  transform: translate(-50%, -50%) scaleY(0.15);
+  opacity: 0;
+  animation: ava-blink 5.6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .po-ticker-track { animation: none; }
+  .ava-blink { animation: none; }
 }

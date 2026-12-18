@@ -10,6 +10,10 @@ import { syntheticLipSyncLevel } from '@/lib/lipSync';
  *  · 말할 때 실제 파형이 계속 0 이면(무음 장치·자동재생 잠금) 말소리 모양의 대체 파형으로 계속 움직인다.
  *  · 말하지 않을 때는 낮게 가라앉아 있어 자리만 지킨다.
  *
+ *  2026-12-18 — 매 프레임 height(레이아웃) 를 바꾸면 상태 띠·주변 텍스트가 매 프레임 다시 배치된다.
+ *  → 막대 높이는 고정하고 **transform: scaleY()** (합성 레이어, 레이아웃 0) 만 바꾼다.
+ *    iOS Safari 에서도 레이아웃·페인트 없이 GPU 합성만으로 출렁인다.
+ *
  *  비용 0원 — 브라우저 안에서만 계산한다.
  */
 const WEIGHTS = [0.5, 0.82, 1, 0.82, 0.5];
@@ -55,12 +59,12 @@ export default function VoiceWaveBars({
       // 열 때 빠르게, 닫을 때 부드럽게 — 소리와 함께 숨 쉬는 느낌
       current += (target - current) * (target > current ? 0.5 : 0.22);
 
-      const maxH = heightRef.current;
       barRefs.current.forEach((el, i) => {
         if (!el) return;
         const weight = WEIGHTS[i % WEIGHTS.length];
         const wobble = 0.62 + 0.38 * Math.sin(t * 8.6 + i * 1.9);
-        el.style.height = `${(2 + current * weight * (maxH - 2) * (0.55 + 0.45 * wobble)).toFixed(2)}px`;
+        const level = Math.max(0.08, Math.min(1, current * weight * (0.55 + 0.45 * wobble) * 1.35));
+        el.style.transform = `scaleY(${level.toFixed(3)})`;
         el.style.opacity = String(current > 0.03 ? 0.6 + Math.min(0.4, current) : 0.35);
       });
     };
@@ -68,6 +72,8 @@ export default function VoiceWaveBars({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [energyRef]);
+
+  const fullH = Math.max(4, height - 2);
 
   return (
     <span
@@ -82,11 +88,13 @@ export default function VoiceWaveBars({
           ref={(el) => { barRefs.current[i] = el; }}
           style={{
             width: barWidth,
-            height: 2 + (WEIGHTS[i % WEIGHTS.length] || 0.6) * (height - 4),
+            height: fullH,
             borderRadius: 999,
             background: 'currentColor',
             opacity: 0.35,
-            willChange: 'height, opacity',
+            transformOrigin: '50% 100%',
+            transform: 'scaleY(0.1)',
+            willChange: 'transform, opacity',
           }}
         />
       ))}

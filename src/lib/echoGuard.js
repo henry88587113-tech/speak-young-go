@@ -151,19 +151,32 @@ export function compareWithAiSpeech(text, aiText) {
  * 인식된 문장이 '방금 AI 가 한 말의 메아리'인지 판단한다.
  * @param {string} text SpeechRecognition 이 넘겨 준 문장
  * @param {string[]} recentAiTexts 직전 1~2턴 AI 발화(최신이 앞)
- * @param {{threshold?:number}} [opts]
+ * @param {{threshold?:number, minCoverage?:number}} [opts]
+ *   · threshold   — AI 발화와의 겹침 비율 최소값(기본 0.65)
+ *   · minCoverage — AI 발화 전체 중 순서대로 일치한 비율 최소값(기본 0 = 적용 안 함).
+ *     예를 들어 학생이 AI 질문의 단어를 일부 다시 써서 대답하는 정상 발화를 보호하려면
+ *     0.8 이상으로 둔다 — 'AI 문장을 거의 통째로(80% 이상) 그대로 되받아친 경우'만 에코로 본다.
  */
 export function isLikelyEcho(text, recentAiTexts, opts = {}) {
   const list = Array.isArray(recentAiTexts) ? recentAiTexts : [recentAiTexts];
   const normalized = normalizeSpeechText(text);
   if (!normalized) return false;
   const threshold = Number.isFinite(opts.threshold) ? opts.threshold : ECHO_RUN_THRESHOLD;
+  const minCoverage = Number.isFinite(opts.minCoverage) ? opts.minCoverage : 0;
+  const heardWords = minCoverage > 0 ? wordsOf(normalized) : null;
 
   for (let i = 0; i < list.length; i += 1) {
     const spoken = list[i];
     if (!spoken) continue;
     const result = compareWithAiSpeech(normalized, spoken);
-    if (result.echo && result.ratio >= threshold) return true;
+    if (!result.echo || result.ratio < threshold) continue;
+    if (minCoverage > 0) {
+      const aiWords = wordsOf(spoken);
+      if (!aiWords.length) continue;
+      const coverage = longestCommonRun(heardWords, aiWords) / aiWords.length;
+      if (coverage < minCoverage) continue;
+    }
+    return true;
   }
   return false;
 }

@@ -25,7 +25,7 @@ import {
 } from '@/lib/callAssignment';
 import {
   speakTutor, speakKorean, stopTutorSpeech, primeSpeech, recognitionSupported,
-  createRecognizer, ttsSupported,
+  createRecognizer, ttsSupported, isIOS,
 } from '@/lib/tutorSpeech';
 import { createUtteranceCollector, DEFAULT_SETTLE_MS as HEARD_SETTLE_MS } from '@/lib/tutorUtterance';
 import {
@@ -111,6 +111,8 @@ export default function AiTutorPage() {
   const [callStageOpen, setCallStageOpen] = useState(false);
   const [callElapsed, setCallElapsed] = useState(0);
   const [speakLine, setSpeakLine] = useState({ en: '', ko: '' });
+  /* 음성 인식 언어 — 기본 영어, 필요하면 통화 중에 한국어로 바꿔 말할 수 있다 */
+  const [recLang, setRecLang] = useState('en-US');
 
   const energyRef = useRef(0);
   const speechRef = useRef(null);
@@ -122,6 +124,9 @@ export default function AiTutorPage() {
   const isAiSpeakingRef = useRef(false);
   /** 발화가 '끝난 순간'부터 잠시(ms) — 폰 스피커 잔향이 마이크로 들어오는 구간을 한 번 더 막는다 */
   const aiSpeechEndAtRef = useRef(0);
+  /** 발화 종료 직후 '짧은 잔향 구간'에만 문장 에코 가드를 건다(학생이 AI 단어를 따라 말해도 버리지 않게) */
+  const echoGuardUntilRef = useRef(0);
+  const recLangRef = useRef('en-US');
   /** [누르고 말하기] 를 누르고 있는 중인지 */
   const holdToTalkRef = useRef(false);
   const busyRef = useRef(false);
@@ -164,6 +169,7 @@ export default function AiTutorPage() {
   const callMinutes = assignment?.minutes || DEFAULT_CALL_MINUTES;
 
   useEffect(() => { soundRef.current = soundOn; writeBool(SOUND_KEY, soundOn); }, [soundOn]);
+  useEffect(() => { recLangRef.current = recLang; }, [recLang]);
   useEffect(() => { callTipRef.current = callTip; writeBool(CALL_TIP_KEY, callTip); }, [callTip]);
   useEffect(() => { scenarioRef.current = scenarioId; }, [scenarioId]);
   useEffect(() => { geminiRef.current = gemini; }, [gemini]);
@@ -310,7 +316,9 @@ export default function AiTutorPage() {
       onEnd: () => {
         energyRef.current = 0;
         setAiSpeaking(false);
-        aiSpeechEndAtRef.current = Date.now() + 280; // 잔향이 사라질 때까지 인식 결과를 버린다
+        // 잔향이 사라질 때까지 인식 결과를 버린다 — iOS 는 오디오 세션 전환이 느려 조금 더 길게
+        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 450 : 280);
+        echoGuardUntilRef.current = aiSpeechEndAtRef.current + 700;
         setPlayingId(null);
         if (onDone) onDone();
       },
@@ -330,7 +338,8 @@ export default function AiTutorPage() {
       onEnd: () => {
         energyRef.current = 0;
         setAiSpeaking(false);
-        aiSpeechEndAtRef.current = Date.now() + 280; // 잔향이 사라질 때까지 인식 결과를 버린다
+        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 450 : 280); // 잔향이 사라질 때까지 인식 결과를 버린다
+        echoGuardUntilRef.current = aiSpeechEndAtRef.current + 700;
         if (onDone) onDone();
       },
     });
@@ -552,9 +561,14 @@ export default function AiTutorPage() {
     const listenedByHold = holdToTalkRef.current;
     const listener = createUtteranceCollector({
       settleMs: HEARD_SETTLE_MS,
+      lang: recLangRef.current,
       isBlocked: () => isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current,
-      // 스피커로 나간 Ava 목소리가 그대로 돌아온 잔향은 문장에 넣지 않는다
-      isEcho: (text) => isLikelyEcho(text, aiSpeechRef.current),
+      // 스피커로 나간 Ava 목소리가 그대로 돌아온 잔향은 문장에 넣지 않는다.
+      // · 발화 종료 직후 짧은 잔향 구간에만,
+      // · AI 문장을 거의 통째로(80% 이상) 그대로 되받아친 경우만 에코로 본다.
+      //   (학생이 질문 단어를 다시 써서 대답하거나 ‘따라 말하기’를 하는 정상 발화는 버리지 않는다)
+      isEcho: (text) => Date.now() < echoGuardUntilRef.current
+        && isLikelyEcho(text, aiSpeechRef.current, { minCoverage: 0.9 }),
       onHeard: (text) => {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
@@ -609,8 +623,8 @@ export default function AiTutorPage() {
     c.rec.holdEnd?.();
   }, []);
 
-  /* AI 발화가 끝난 뒤 650ms 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
-  const resumeListeningSoon = useCallback((delay = 400) => {
+  /* AI 발화가 끝난 뒤 잠시 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
+  const resumeListeningSoon = useCallback((delay = (isIOS() ? 540 : 400)) => {
     const call = callRef.current;
     if (!call.active) return;
     const token = call.token;
@@ -628,6 +642,35 @@ export default function AiTutorPage() {
     const c = callRef.current;
     if (!c.active) return;
     c.rec?.flush?.();
+  }, []);
+
+  /* 화면에서 고쳐 쓴 문장을 바로 보낸다 — 인식이 어긋났을 때 통화 중에 고쳐 보내는 길 */
+  const sendHeardText = useCallback((text) => {
+    const c = callRef.current;
+    if (!c.active) return;
+    const value = String(text || '').trim();
+    if (!value) return;
+    try { c.rec?.stop?.(); } catch (e) { /* noop */ }
+    c.rec = null;
+    holdToTalkRef.current = false;
+    c.silentTurns = 0;
+    setCallHeard(value);
+    setCallPhase('thinking');
+    sendRef.current?.(value, { fromCall: true });
+  }, [setCallPhase]);
+
+  /* 음성 인식 언어 전환(영어 ↔ 한국어) — 통화 중이면 듣던 것을 새 언어로 다시 연다 */
+  const toggleRecLang = useCallback(() => {
+    const next = recLangRef.current === 'ko-KR' ? 'en-US' : 'ko-KR';
+    recLangRef.current = next;
+    setRecLang(next);
+    const c = callRef.current;
+    if (!c.active) return;
+    if (callStateRef.current === 'listening' || c.rec) {
+      try { c.rec?.stop?.(); } catch (e) { /* noop */ }
+      c.rec = null;
+      beginListeningRef.current?.();
+    }
   }, []);
 
   const startCall = useCallback((opts = {}) => {
@@ -980,14 +1023,15 @@ export default function AiTutorPage() {
     primeSpeech();
     const rec = createRecognizer({
       continuous: false,
+      lang: recLangRef.current,
       isBlocked: () => isAiSpeakingRef.current,
       onResult: (text, isFinal) => {
         // AI 가 말하는 중이면 처리하지 않는다(스피커 목소리를 자기 말로 인식 방지)
         if (isAiSpeakingRef.current) return;
         const heard = String(text || '').trim();
         if (!heard) return;
-        // 방금 AI 가 한 말이 그대로 돌아온 스피커 잔향은 버린다
-        if (isLikelyEcho(heard, aiSpeechRef.current)) {
+        // 방금 AI 가 한 말이 거의 그대로 돌아온 스피커 잔향만 버린다(따라 말하기는 살린다)
+        if (isLikelyEcho(heard, aiSpeechRef.current, { minCoverage: 0.9 })) {
           if (typeof console !== 'undefined') console.info('[tutor][echo] 스피커 잔향 무시(마이크):', heard.slice(0, 60));
           return;
         }
@@ -1055,13 +1099,27 @@ export default function AiTutorPage() {
   const trialRemaining = paidAccess ? GUEST_TRIAL_LIMIT : Math.max(0, GUEST_TRIAL_LIMIT - trialUsed);
   const trialOver = !paidAccess && trialRemaining <= 0;
 
-  const avatarLabels = {
+  /* 라벨 객체는 useMemo 로 고정 — 부모가 다시 그려져도 memo 된 TutorAvatarStage 가 다시 그리지 않게 */
+  const avatarLabels = useMemo(() => ({
     speaking: t('tutor.status.speaking'),
     listening: t('tutor.status.listening'),
     thinking: t('tutor.status.thinking'),
     ready: t('tutor.status.ready'),
     nativeBadge: t('tutor.avatar.native'),
-  };
+  }), [t]);
+  const callLabels = useMemo(() => ({
+    speaking: t('tutor.call.speaking'),
+    listening: t('tutor.call.listening'),
+    thinking: t('tutor.call.thinking'),
+    heard: t('tutor.call.heard'),
+    sendHeard: '말 끝 · 보내기',
+    hold: '누르고 말하기',
+    end: t('tutor.call.end'),
+    me: t('tutor.call.me'),
+    minimize: t('tutor.call.minimize'),
+    tikitaka: t('tutor.call.tikitaka'),
+    ready: t('tutor.call.inCall'),
+  }), [t]);
 
   const avatarListening = listening || (callActive && callState === 'listening');
   /* 화상통화 자막의 한국어 줄 — 지금 읽고 있는 메시지의 번역 */
@@ -1589,23 +1647,14 @@ export default function AiTutorPage() {
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((v) => !v)}
         onSendHeard={sendHeardNow}
+        onSendHeardText={sendHeardText}
         onHoldStart={startHoldToTalk}
         onHoldEnd={endHoldToTalk}
         holdLabel="누르고 말하기"
+        recLang={recLang}
+        onToggleRecLang={toggleRecLang}
         turns={stats.turns}
-        labels={{
-          speaking: t('tutor.call.speaking'),
-          listening: t('tutor.call.listening'),
-          thinking: t('tutor.call.thinking'),
-          heard: t('tutor.call.heard'),
-          sendHeard: '말 끝 · 보내기',
-          hold: '누르고 말하기',
-          end: t('tutor.call.end'),
-          me: t('tutor.call.me'),
-          minimize: t('tutor.call.minimize'),
-          tikitaka: t('tutor.call.tikitaka'),
-          ready: t('tutor.call.inCall'),
-        }}
+        labels={callLabels}
       />
 
       {/* 통화 대본 다시 보기/듣기 — 방금 통화(이 기기) */}

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
@@ -43,9 +43,12 @@ export default function VideoCallStage({
   soundOn = true,
   onToggleSound,
   onSendHeard = null,
+  onSendHeardText = null,
   onHoldStart = null,
   onHoldEnd = null,
   holdLabel = '누르고 말하기',
+  recLang = 'en-US',
+  onToggleRecLang = null,
   turns = 0,
   primaryColor = '#00c78a',
   energyRef = null,
@@ -55,12 +58,41 @@ export default function VideoCallStage({
      통화 하단 [말 끝 · 보내기]/[통화 종료] 버튼과 겹치지 않도록 body 에 표시를 남긴다. */
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
-    if (open) document.body.classList.add('vc-modal-open');
-    else document.body.classList.remove('vc-modal-open');
-    return () => document.body.classList.remove('vc-modal-open');
+    if (!open) return undefined;
+    document.body.classList.add('vc-modal-open');
+    // 통화 중에는 뒤 페이지를 스크롤하지 못하게 잠근다 — iOS Safari 주소창이 접히고 펴지며
+    // 무대 높이가 바뀌면 사진이 다시 그려져 깜박이는 원인이 된다.
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      document.body.classList.remove('vc-modal-open');
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
   }, [open]);
 
+  /* 내 말(heard) 편집 — 인식이 어긋나면 통화 중에도 화면에서 바로 고쳐 보낼 수 있게 */
+  const [edited, setEdited] = useState(false);
+  const [draft, setDraft] = useState('');
+  useEffect(() => {
+    if (!listening) { setEdited(false); setDraft(''); }
+  }, [listening]);
+  useEffect(() => {
+    if (!edited) setDraft(heard || '');
+  }, [heard, edited]);
+
   if (!open) return null;
+
+  const heardValue = edited ? draft : (heard || '');
+  const sendNow = () => {
+    const value = String(heardValue || '').trim();
+    if (!value) return;
+    if (edited && typeof onSendHeardText === 'function') onSendHeardText(value);
+    else onSendHeard?.();
+    setEdited(false);
+  };
 
   const limited = Number(limitSeconds) > 0;
   const shown = limited ? Math.max(0, limitSeconds - seconds) : seconds;
@@ -182,15 +214,41 @@ export default function VideoCallStage({
               <div className="min-w-0 flex-1 space-y-1" data-testid="video-call-caption" aria-live="polite">
                 {speaking && caption ? (
                   <>
-                    <p className="text-[15px] font-bold leading-snug text-white drop-shadow sm:text-[17px]">{caption}</p>
+                    {/* filter: drop-shadow 는 iOS Safari 레이어 깜박임을 만들 수 있어 text-shadow 로 대신한다 */}
+                    <p
+                      className="text-[15px] font-bold leading-snug text-white sm:text-[17px]"
+                      style={{ textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}
+                    >
+                      {caption}
+                    </p>
                     {captionKo ? (
                       <p className="text-[12px] leading-snug text-white/75 sm:text-[13px]">{captionKo}</p>
                     ) : null}
                   </>
-                ) : listening && heard ? (
-                  <p className="text-[14px] font-semibold leading-snug text-sky-100" data-testid="video-call-heard">
-                    <span className="text-white/60">{labels.heard || '내 말'}: </span>“{heard}”
-                  </p>
+                ) : listening ? (
+                  <div className="pointer-events-auto" data-testid="video-call-heard-row">
+                    <p className="mb-1 text-[11px] font-bold text-sky-100/90">
+                      {labels.heard || '내 말'} — 인식이 틀리면 여기서 고쳐 보내세요
+                    </p>
+                    <input
+                      type="text"
+                      inputMode="text"
+                      enterKeyHint="send"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="sentences"
+                      spellCheck={false}
+                      value={heardValue}
+                      onChange={(e) => { setEdited(true); setDraft(e.target.value); }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent?.isComposing) { e.preventDefault(); sendNow(); }
+                      }}
+                      placeholder={labels.speakHint || '편하게 말해 보세요 — 여기에 내 말이 보여요'}
+                      aria-label={labels.heard || '내 말'}
+                      data-testid="video-call-heard-input"
+                      className="h-9 w-full min-w-0 rounded-xl border border-sky-300/50 bg-black/65 px-2.5 text-[14px] font-semibold text-sky-50 outline-none placeholder:text-[12px] placeholder:font-medium placeholder:text-white/45 focus:border-sky-300"
+                    />
+                  </div>
                 ) : (
                   <p className="text-[13px] font-medium leading-snug text-white/70">
                     {thinking
@@ -265,6 +323,18 @@ export default function VideoCallStage({
           <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-1 font-bold text-white/80">
             {name}
           </span>
+          {onToggleRecLang ? (
+            <button
+              type="button"
+              onClick={onToggleRecLang}
+              className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-1 font-bold text-white/80 transition active:scale-95"
+              aria-label="음성 인식 언어 바꾸기"
+              title="음성 인식 언어 바꾸기 (영어 ↔ 한국어)"
+              data-testid="video-call-rec-lang"
+            >
+              🎙 {recLang === 'ko-KR' ? '한국어 인식' : 'English 인식'}
+            </button>
+          ) : null}
         </div>
 
         {onHoldStart ? (
@@ -297,8 +367,8 @@ export default function VideoCallStage({
           {onSendHeard && listening ? (
             <button
               type="button"
-              onClick={onSendHeard}
-              disabled={!heard}
+              onClick={sendNow}
+              disabled={!String(heardValue || '').trim()}
               className="flex h-10 items-center gap-1.5 rounded-full bg-emerald-500 px-3 text-[12.5px] font-black text-white shadow-lg transition hover:bg-emerald-600 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/60 sm:h-11 sm:px-4 sm:text-[13px]"
               aria-label={labels.sendHeard || '말 끝 · 보내기'}
               data-testid="video-call-send-heard"
