@@ -38,6 +38,8 @@ if (!ARG_BASE && process.env.LOCAL === '1') {
   base = `http://127.0.0.1:${server.address().port}/`;
 }
 const BASE = base.endsWith('/') ? base : `${base}/`;
+// GitHub Pages CDN 은 index.html 을 최대 10분 캐시한다 — 새 배포 직후 옛 화면을 받지 않게 쿼리로 캐시를 비운다.
+const HOME = `${BASE}?v=${Date.now()}`;
 console.log('검증 대상:', BASE);
 
 const { chromium } = pw;
@@ -167,7 +169,7 @@ page.on('console', (m) => {
   errors.push(text);
 });
 
-await page.goto(`${BASE}#/escape`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${HOME}#/escape`, { waitUntil: 'domcontentloaded' });
 await page.waitForSelector('[data-testid="escape-page"]', { timeout: 60000 });
 await page.click('[data-testid="escape-course-초등"]').catch(() => {});
 await page.waitForTimeout(200);
@@ -281,7 +283,7 @@ check('방탈출 오답 복습 퀴즈 진입', (await page.locator('[data-testid
 await page.screenshot({ path: path.join(SHOTS, 'syg-wrong-review-quiz.png') });
 
 // 마이페이지(/my-report)
-await page.goto(`${BASE}#/my-report`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${HOME}#/my-report`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1200);
 const card = (await page.locator('[data-testid="mypage-wrong-notebook-card"]').count()) === 1;
 const escCountText = (await page.locator('[data-testid="mypage-escape-wrong-count"]').textContent().catch(() => '')).trim();
@@ -313,7 +315,7 @@ try {
       roomErrors.push(text);
     });
   }
-  await host.goto(`${BASE}#/escape`, { waitUntil: 'domcontentloaded' });
+  await host.goto(`${HOME}#/escape`, { waitUntil: 'domcontentloaded' });
   await host.waitForSelector('[data-testid="escape-page"]', { timeout: 60000 });
   await host.click('[data-testid="escape-course-초등"]').catch(() => {});
   await host.locator('details').first().evaluate((el) => { el.open = true; });
@@ -323,7 +325,7 @@ try {
   const code = (await host.locator('[data-testid="escape-room-code"]').textContent()).trim();
   check('대결방 생성(방 코드 발급)', code.length === 6, code);
 
-  await guest.goto(`${BASE}#/escape?room=${code}`, { waitUntil: 'domcontentloaded' });
+  await guest.goto(`${HOME}#/escape?room=${code}`, { waitUntil: 'domcontentloaded' });
   await guest.waitForSelector('[data-testid="escape-lobby"]', { timeout: 20000 });
   await host.waitForTimeout(1600);
   await host.click('[data-testid="escape-lobby-start"]');
