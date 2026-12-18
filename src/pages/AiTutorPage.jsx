@@ -131,7 +131,6 @@ export default function AiTutorPage() {
   const holdToTalkRef = useRef(false);
   const busyRef = useRef(false);
   const aiSpeechRef = useRef([]); // 직전 1~2턴 AI 발화(문장 유사도 비교용)
-  const resumeListeningSoonRef = useRef(null);
   const startHoldToTalkRef = useRef(null);
   const soundRef = useRef(soundOn);
   const callRef = useRef({
@@ -535,18 +534,22 @@ export default function AiTutorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* ── 통화 모드: 선생님이 말한 뒤 자동으로 듣기 ──
-   *  · 수집기(tutorUtterance)가 내 말을 '한 문장'으로 모은다.
-   *    → 0.5~1초 숨 고르기로는 끊기지 않고, 문장이 끝난 뒤 1.6초 조용해야 넘어간다.
-   *  · [말 끝 · 보내기] 를 누르면 기다리지 않고 바로 넘긴다(수동 전송).
-   *  · AI 가 말하는 중·답을 만드는 중에는 듣지 않는다(스피커 소리를 자기 말로 듣는 자문자답 차단). */
+  /* ── 통화 모드: 꾹 누르고 말하기(Push-to-Talk) ──
+   *  2026-12-18 주은 양 피드백 — "안 눌러도 마이크가 스타트 돼 가지고… 누르고 말하고 떼면 보내지고를 명확히"
+   *  · 선생님이 말을 마치면 마이크를 **자동으로 켜지 않는다** (주변 소음을 먼저 줍지 않게).
+   *  · [🎙️ 꾹 누르고 말하기] 를 누르고 있는 동안만 인식한다 → 손을 떼는 순간 모인 문장을 바로 보낸다.
+   *  · 누르고 있는 동안은 인식기가 중간에 onend 로 끊겨도 누적 버퍼를 유지한 채 자동 재시작한다.
+   *  · 들린 말이 없으면 전송하지 않고 안내만 띄운다. */
   const beginListening = useCallback((opts = {}) => {
     const call = callRef.current;
     if (!call.active) return;
-    if (opts?.hold) holdToTalkRef.current = true;
-    // AI 가 아직 말하거나 답을 만드는 중이면(발화 직후 잔향 구간 포함) 마이크를 켜지 않는다.
+    const byHold = !!opts?.hold || holdToTalkRef.current;
+    if (byHold) holdToTalkRef.current = true;
+    // AI 가 아직 말하거나 답을 만드는 중이면(발화 직후 잔향 구간 포함) 마이크를 켜지 않는다 —
+    // 자동으로 다시 켜지도 않는다. 버튼을 다시 눌러야 한다.
     if (isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current) {
-      resumeListeningSoonRef.current?.();
+      holdToTalkRef.current = false;
+      setNotice('선생님이 말을 마친 뒤에 다시 눌러 주세요.');
       return;
     }
     if (call.rec) { try { call.rec.abort(); } catch (e) { /* noop */ } call.rec = null; }
@@ -558,14 +561,13 @@ export default function AiTutorPage() {
     const token = call.token;
     setNotice('');
     setCallHeard('');
-    const listenedByHold = holdToTalkRef.current;
     const listener = createUtteranceCollector({
       settleMs: HEARD_SETTLE_MS,
       lang: recLangRef.current,
       isBlocked: () => isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current,
       // 스피커로 나간 Ava 목소리가 그대로 돌아온 잔향은 문장에 넣지 않는다.
       // · 발화 종료 직후 짧은 잔향 구간에만,
-      // · AI 문장을 거의 통째로(80% 이상) 그대로 되받아친 경우만 에코로 본다.
+      // · AI 문장을 거의 통째로(90% 이상) 그대로 되받아친 경우만 에코로 본다.
       //   (학생이 질문 단어를 다시 써서 대답하거나 ‘따라 말하기’를 하는 정상 발화는 버리지 않는다)
       isEcho: (text) => Date.now() < echoGuardUntilRef.current
         && isLikelyEcho(text, aiSpeechRef.current, { minCoverage: 0.9 }),
@@ -595,16 +597,20 @@ export default function AiTutorPage() {
     call.rec = listener;
     setCallPhase('listening');
     listener.start();
-    // 누르고 말하기로 열었으면 누르고 있는 동안 침묵 타이머를 잠근다
-    if (listenedByHold) listener.holdStart?.();
+    // 누르고 있기 시작 — 누르고 있는 동안 침묵 타이머가 돌지 않는다(손을 땔 때까지 자동 전송 0)
+    if (byHold) listener.holdStart?.();
   }, [setCallPhase, t]);
   beginListeningRef.current = beginListening;
 
-  /** [누르고 말하기] 시작 — 누르고 있는 동안은 침묵 타이머가 돌지 않는다(길게 말해도 절대 안 끊김) */
+  /** [🎙️ 꾹 누르고 말하기] 시작 — 누르고 있는 동안만 인식한다 */
   const startHoldToTalk = useCallback(() => {
-    holdToTalkRef.current = true;
     const call = callRef.current;
     if (!call.active) return;
+    if (isAiSpeakingRef.current || busyRef.current || Date.now() < aiSpeechEndAtRef.current) {
+      setNotice('선생님이 말을 마치면 다시 눌러 주세요.');
+      return;
+    }
+    holdToTalkRef.current = true;
     if (call.rec && call.rec.active) {
       call.rec.holdStart?.();
       setCallPhase('listening');
@@ -614,28 +620,22 @@ export default function AiTutorPage() {
   }, [setCallPhase]);
   startHoldToTalkRef.current = startHoldToTalk;
 
-  /** [누르고 말하기] 손을 뗌 — 0초 대기로 바로 보낸다 */
+  /** [🎙️ 꾹 누르고 말하기] 손을 뗌 — 즉시 전송. 들린 말이 없으면 안내만 띄우고 전송하지 않는다 */
   const endHoldToTalk = useCallback(() => {
     if (!holdToTalkRef.current) return;
     holdToTalkRef.current = false;
     const c = callRef.current;
     if (!c.active || !c.rec) return;
-    c.rec.holdEnd?.();
-  }, []);
-
-  /* AI 발화가 끝난 뒤 잠시 쉬었다가 다시 듣기 시작 — 폰 스피커의 잔향이 완전히 사라진 뒤에만 */
-  const resumeListeningSoon = useCallback((delay = (isIOS() ? 540 : 400)) => {
-    const call = callRef.current;
-    if (!call.active) return;
-    const token = call.token;
-    if (call.pauseTimer) clearTimeout(call.pauseTimer);
-    call.pauseTimer = setTimeout(() => {
-      call.pauseTimer = null;
-      if (!callRef.current.active || callRef.current.token !== token) return;
-      beginListeningRef.current?.();
-    }, delay);
-  }, []);
-  resumeListeningSoonRef.current = resumeListeningSoon;
+    const listener = c.rec;
+    const sent = listener.holdEnd?.();
+    if (!sent) {
+      // 아직 아무 말도 인식되지 않았다 — 마이크를 끄고(자동으로 켜져 있지 않게) 안내만 띄운다
+      try { listener.stop?.(); } catch (e) { /* noop */ }
+      c.rec = null;
+      setCallPhase('ready');
+      setNotice('아직 들린 말이 없어요. 버튼을 꾹 누른 채로 말해 보세요.');
+    }
+  }, [setCallPhase]);
 
   /* 화면의 [말 끝 · 보내기] — 침묵 1.6초를 기다리지 않고 지금까지 들린 문장을 바로 보낸다 */
   const sendHeardNow = useCallback(() => {
@@ -734,9 +734,14 @@ export default function AiTutorPage() {
       speak(opening.english, null, () => {
         if (!callRef.current.active) return;
         if (callTipRef.current && opening.korean) {
-          speakTipKo(opening.korean, () => resumeListeningSoonRef.current?.());
+          speakTipKo(opening.korean, () => {
+            if (!callRef.current.active) return;
+            setCallHeard('');
+            setCallPhase('ready');
+          });
         } else {
-          resumeListeningSoonRef.current?.();
+          setCallHeard('');
+          setCallPhase('ready');
         }
       });
     };
@@ -759,7 +764,8 @@ export default function AiTutorPage() {
       recordTurn({ role: 'tutor', en: greeting });
       speak(firstLine, null, () => {
         if (!callRef.current.active) return;
-        resumeListeningSoonRef.current?.();
+        setCallHeard('');
+        setCallPhase('ready');
       });
     } else {
       speakOpening();
@@ -985,10 +991,15 @@ export default function AiTutorPage() {
     busyRef.current = false;
 
     const finishTurn = () => {
-      if (fromCall && callRef.current.active) resumeListeningSoonRef.current?.();
+      if (fromCall && callRef.current.active) {
+        // 말이 끝나면 마이크를 자동으로 켜지 않고 [꾹 누르고 말하기] 를 기다린다
+        setCallHeard('');
+        setCallPhase('ready');
+      }
     };
 
     if (fromCall) {
+      setCallHeard('');
       setCallPhase('speaking');
       speak(reply.english, tutorMsgId, () => {
         if (!callRef.current.active) return;
@@ -1113,12 +1124,12 @@ export default function AiTutorPage() {
     thinking: t('tutor.call.thinking'),
     heard: t('tutor.call.heard'),
     sendHeard: '말 끝 · 보내기',
-    hold: '누르고 말하기',
+    hold: '🎙️ 꾹 누르고 말하기',
     end: t('tutor.call.end'),
     me: t('tutor.call.me'),
     minimize: t('tutor.call.minimize'),
     tikitaka: t('tutor.call.tikitaka'),
-    ready: t('tutor.call.inCall'),
+    ready: '🎙️ 꾹 누르고 말하기 — 누르고 말한 뒤 손 떼면 보내요',
   }), [t]);
 
   const avatarListening = listening || (callActive && callState === 'listening');
@@ -1650,7 +1661,8 @@ export default function AiTutorPage() {
         onSendHeardText={sendHeardText}
         onHoldStart={startHoldToTalk}
         onHoldEnd={endHoldToTalk}
-        holdLabel="누르고 말하기"
+        holdLabel="🎙️ 꾹 누르고 말하기"
+        holdDisabled={speaking || busy || callState === 'speaking' || callState === 'thinking'}
         recLang={recLang}
         onToggleRecLang={toggleRecLang}
         turns={stats.turns}

@@ -19,6 +19,12 @@ const FAST_TIMEOUT_MS = 2600;
 
 const SYSTEM_PROMPT = `You are Ava, a warm, upbeat native-English teacher at a Korean English academy, talking with one Korean learner in real time by voice.
 
+[TOP RULE — topic continuity, overrides everything else]
+- FIRST react to and empathize with the exact thing the learner just said.
+- Then stay ONLY on that same topic. You may add at most ONE short follow-up question about it.
+- NEVER jump to an unrelated new topic or question. (Example: learner says "I'm going to meet my friends" → do NOT ask "Do you like dramas?".)
+- Read the earlier messages: continue the same thread you were already talking about. If the learner answers your question, respond to that answer before anything else.
+
 [SAY]
 - 1-2 short, natural English sentences (the spoken line under about 25 words). Every extra word is extra seconds before the learner hears you.
 - React to the exact detail the learner just said and build on it. Do NOT force a question at the end of every line.
@@ -49,7 +55,7 @@ function toChatMessages(history, studentText) {
       return { role: isLearner ? 'user' : 'assistant', content };
     })
     .filter(Boolean)
-    .slice(-8);
+    .slice(-12);
   turns.push({ role: 'user', content: String(studentText || '').trim() });
   return turns;
 }

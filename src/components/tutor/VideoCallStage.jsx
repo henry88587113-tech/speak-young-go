@@ -46,7 +46,8 @@ export default function VideoCallStage({
   onSendHeardText = null,
   onHoldStart = null,
   onHoldEnd = null,
-  holdLabel = '누르고 말하기',
+  holdLabel = '🎙️ 꾹 누르고 말하기',
+  holdDisabled = false,
   recLang = 'en-US',
   onToggleRecLang = null,
   turns = 0,
@@ -83,6 +84,30 @@ export default function VideoCallStage({
     if (!edited) setDraft(heard || '');
   }, [heard, edited]);
 
+  /* 키보드 Space 를 누르고 있는 동안도 [꾹 누르고 말하기] (입력칸·버튼에 포커스가 있을 때는 제외) */
+  useEffect(() => {
+    if (!open || !onHoldStart) return undefined;
+    const typing = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || el.tagName === 'BUTTON');
+    const down = (e) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      if (typing(e.target)) return;
+      if (holdDisabled) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      onHoldStart();
+    };
+    const up = (e) => {
+      if (e.code !== 'Space' && e.key !== ' ') return;
+      onHoldEnd?.();
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, [open, onHoldStart, onHoldEnd, holdDisabled]);
+
   if (!open) return null;
 
   const heardValue = edited ? draft : (heard || '');
@@ -90,6 +115,7 @@ export default function VideoCallStage({
     const value = String(heardValue || '').trim();
     if (!value) return;
     if (edited && typeof onSendHeardText === 'function') onSendHeardText(value);
+    else if (typeof onSendHeardText === 'function' && !listening) onSendHeardText(value);
     else onSendHeard?.();
     setEdited(false);
   };
@@ -225,10 +251,12 @@ export default function VideoCallStage({
                       <p className="text-[12px] leading-snug text-white/75 sm:text-[13px]">{captionKo}</p>
                     ) : null}
                   </>
-                ) : listening ? (
+                ) : !thinking ? (
                   <div className="pointer-events-auto" data-testid="video-call-heard-row">
                     <p className="mb-1 text-[11px] font-bold text-sky-100/90">
-                      {labels.heard || '내 말'} — 인식이 틀리면 여기서 고쳐 보내세요
+                      {listening
+                        ? `${labels.heard || '내 말'} — 인식이 틀리면 여기서 고쳐 보내세요`
+                        : '직접 입력해서 보내도 돼요 (또는 꾹 누르고 말하기)'}
                     </p>
                     <input
                       type="text"
@@ -243,7 +271,9 @@ export default function VideoCallStage({
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.nativeEvent?.isComposing) { e.preventDefault(); sendNow(); }
                       }}
-                      placeholder={labels.speakHint || '편하게 말해 보세요 — 여기에 내 말이 보여요'}
+                      placeholder={listening
+                        ? (labels.speakHint || '편하게 말해 보세요 — 여기에 내 말이 보여요')
+                        : '여기에 입력하고 Enter — 또는 꾹 누르고 말하기'}
                       aria-label={labels.heard || '내 말'}
                       data-testid="video-call-heard-input"
                       className="h-9 w-full min-w-0 rounded-xl border border-sky-300/50 bg-black/65 px-2.5 text-[14px] font-semibold text-sky-50 outline-none placeholder:text-[12px] placeholder:font-medium placeholder:text-white/45 focus:border-sky-300"
@@ -341,30 +371,39 @@ export default function VideoCallStage({
           <div className="mb-2">
             <button
               type="button"
+              disabled={holdDisabled}
               onPointerDown={(e) => {
                 e.preventDefault();
+                if (holdDisabled) return;
                 try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
                 onHoldStart();
               }}
-              onPointerUp={(e) => { e.preventDefault(); onHoldEnd?.(); }}
+              onPointerUp={(e) => { e.preventDefault(); if (!holdDisabled) onHoldEnd?.(); }}
               onPointerCancel={() => onHoldEnd?.()}
               onLostPointerCapture={() => onHoldEnd?.()}
               onContextMenu={(e) => e.preventDefault()}
-              className="flex h-14 w-full touch-none select-none items-center justify-center gap-2 rounded-2xl bg-sky-600 text-[14px] font-black text-white shadow-lg transition active:scale-[0.99] active:bg-sky-700"
+              aria-pressed={listening}
+              className={cn(
+                'flex h-14 w-full touch-none select-none items-center justify-center gap-2 rounded-2xl text-[14px] font-black text-white shadow-lg transition active:scale-[0.99]',
+                listening ? 'bg-sky-700 ring-2 ring-sky-300' : 'bg-sky-600 active:bg-sky-700',
+                holdDisabled && 'cursor-not-allowed opacity-45'
+              )}
               data-testid="video-call-hold"
             >
               <Mic className="h-5 w-5" />
-              {holdLabel}
-              <span className="text-[11px] font-bold text-sky-100">· 손 떼면 바로 보내기</span>
+              {listening ? '듣는 중… 손을 떼면 바로 보내요' : holdLabel}
+              {!listening ? <span className="text-[11px] font-bold text-sky-100">· 손 떼면 바로 보내기</span> : null}
             </button>
-            <p className="mt-1 text-center text-[10px] leading-snug text-white/45">
-              누르고 있는 동안은 숨 고르기로 끊기지 않아요. 길게 말할 때 쓰세요.
+            <p className="mt-1 text-center text-[10px] leading-snug text-white/50">
+              {holdDisabled
+                ? '선생님이 말을 마치면 버튼을 누르고 말할 수 있어요.'
+                : '꾹 누르고 있는 동안 말한 내용이 모여요. 다 말하면 손을 떼세요 — 바로 보내요.'}
             </p>
           </div>
         ) : null}
 
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
-          {onSendHeard && listening ? (
+          {onSendHeard && !speaking && !thinking ? (
             <button
               type="button"
               onClick={sendNow}
