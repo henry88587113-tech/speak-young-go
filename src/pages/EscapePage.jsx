@@ -1870,7 +1870,8 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, onConfirmWrong, study = t
           </div>
         </div>
 
-        <div className="px-4 py-3">
+        {/* 모바일에서는 [확인] 버튼 아래에 우하단 발전(💬) 버튼 자리를 비워 둔다 — 버튼이 겹치지 않게 */}
+        <div className={cn('px-4 py-3', quiz.result === 'wrong' && study && 'pb-16 sm:pb-3')}>
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-muted">
             <div
               className={cn('h-full rounded-full transition-[width] duration-200', left <= 5 ? 'bg-rose-500' : 'bg-secondary')}
