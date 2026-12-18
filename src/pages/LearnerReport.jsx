@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
+import React, { useEffect, useState, useMemo } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import ListenRepeatTab from "@/components/mypage/ListenRepeatTab";
 import WebzineListeningTab from "@/components/mypage/WebzineListeningTab";
 import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 import { normalizeGameId, gameLabel, gameEmoji } from "@/lib/homeworkStatus";
+import { loadWrongNotebook } from "@/lib/wrongAnswerNotebook";
 
 // ─── 상수 ────────────────────────────────────────────────────────────────────
 // 게임 이름·이모지는 homeworkStatus 의 gameLabel/gameEmoji(영고 게임 15종)가 단일 원본.
@@ -87,6 +88,62 @@ function generateAIDiagnosis({ totalGames, avgScore, weeklyAvg, streak, wrongCou
 }
 
 // ─── 메인 컴포넌트 ──────────────────────────────────────────────────────────
+/* ── 마이페이지 오답노트 진입 카드 ─────────────────────────────────────
+ * 게임·방탈출에서 틀린 문제는 기기 오답노트(망각곡선 FSRS)에 자동 저장된다.
+ * 방탈출 오답을 마이페이지에서 바로 다시 보고 공부할 수 있게 방탈출 필터 링크를 둔다. */
+function MyWrongNotebookCard() {
+  const [items, setItems] = useState(() => loadWrongNotebook());
+  useEffect(() => {
+    const reload = () => setItems(loadWrongNotebook());
+    window.addEventListener('yg-wrong-notebook-changed', reload);
+    window.addEventListener('storage', reload);
+    window.addEventListener('focus', reload);
+    return () => {
+      window.removeEventListener('yg-wrong-notebook-changed', reload);
+      window.removeEventListener('storage', reload);
+      window.removeEventListener('focus', reload);
+    };
+  }, []);
+  const escapeCount = items.filter((it) => String(it.gameType || '').startsWith('escape')).length;
+  return (
+    <Card data-testid="mypage-wrong-notebook-card" className="rounded-2xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+            <BookOpen className="w-5 h-5 text-amber-600" />
+          </div>
+          <div>
+            <p className="text-sm font-black text-primary">
+              오답노트
+              <span data-testid="mypage-wrong-notebook-count" className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">전체 {items.length}문항</span>
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              게임·방탈출에서 틀린 문제가 자동으로 쌓여요 ·{' '}
+              <b data-testid="mypage-escape-wrong-count" className="text-amber-700">방탈출 {escapeCount}문항</b>
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/wrong-notebook?game=escape"
+            data-testid="mypage-escape-review-link"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-[12px] font-bold text-white hover:bg-amber-600"
+          >
+            방탈출 오답 다시 공부하기 →
+          </Link>
+          <Link
+            to="/wrong-notebook"
+            data-testid="mypage-all-review-link"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-white px-3 py-2 text-[12px] font-bold text-primary hover:border-amber-400"
+          >
+            전체 오답노트
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export default function LearnerReport({ targetUserId = null, viewMode = "student" }) {
   const { user } = useOutletContext();
   const userId = targetUserId || user?.id;
@@ -249,6 +306,9 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
           ))}
         </div>
       </div>
+
+      {/* ── 오답노트(마이페이지) — 방탈출 오답도 여기서 다시 공부 ── */}
+      {!isParent && !isInstructor && <MyWrongNotebookCard />}
 
       {/* ── 데이터 없음 ── */}
       {!stats && (

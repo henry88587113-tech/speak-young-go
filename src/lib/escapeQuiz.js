@@ -162,3 +162,85 @@ export function deckSizeFor(level) {
   const n = ESCAPE_QUESTION_BANK.filter((q) => q.level === level).length;
   return n || ESCAPE_QUESTION_BANK.length;
 }
+
+/**
+ * 덱(또는 슬롯 하나)에 든 문제 id 를 모은다 — 대회 재도전 때 '이미 나온 문제'를 피하는 데 쓴다.
+ * (보스 슬롯은 items 안의 문제 id 들)
+ */
+export function deckQuestionIds(deckOrSlot) {
+  const list = Array.isArray(deckOrSlot) ? deckOrSlot : [deckOrSlot];
+  const ids = [];
+  for (const slot of list) {
+    if (!slot) continue;
+    if (slot.type === MISSION_BOSS && Array.isArray(slot.items)) {
+      slot.items.forEach((it) => { if (it?.id) ids.push(it.id); });
+    } else if (slot.id) {
+      ids.push(slot.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * 대회(실시간 대결방·팀전) 재도전용 — 같은 종류의 '다른 새 문제'를 뽑는다.
+ *
+ * 2026-12-18 주은 양 피드백 · 성헌님 확정(#40086):
+ *  "대결방에서 오답을 골랐을 때는 정답을 알려 주지 않고, 다시 문을 열면 같은 문제가 아니라
+ *   다른 새 문제가 나오게" — 정답을 외워 다시 누르거나 찍는 것을 막는다.
+ *
+ * · oldSlot 과 같은 종류(객관식/타이핑/나열/보스)로 만든다.
+ * · usedIds(이번 판에서 이미 나온 문제)와 oldSlot 의 문제 id 는 새 문제에서 뺀다.
+ * @param {string} level 초등 | 중등 | 고등 | 수능
+ * @param {object} oldSlot 방금까지 덱에 있던 슬롯 (틀린 문제가 들어 있음)
+ * @param {Set<string>} usedIds 이미 나온 문제 id 집합 (새 문제 id 를 여기에 추가한다)
+ */
+export function drawEscapeReplacement(level, oldSlot, usedIds = new Set(), rand = Math.random) {
+  const used = usedIds instanceof Set ? usedIds : new Set(usedIds || []);
+  const oldIds = new Set(deckQuestionIds(oldSlot));
+  oldIds.forEach((id) => used.add(id));
+
+  const pick = (pool) => {
+    const inLevel = pool.filter((q) => q.level === level);
+    const base = inLevel.length ? inLevel : pool;
+    const fresh = base.filter((q) => !used.has(q.id) && !oldIds.has(q.id));
+    const list = fresh.length ? fresh : base.filter((q) => !oldIds.has(q.id));
+    const source = list.length ? list : base;
+    const q = source[Math.floor(rand() * source.length)];
+    if (q) used.add(q.id);
+    return q;
+  };
+  const pickChoice = () => {
+    const q = pick(ESCAPE_QUESTION_BANK);
+    return q ? shuffleOptions({ ...q, type: MISSION_CHOICE }, rand) : null;
+  };
+  const pickTyping = () => {
+    const q = pick(ESCAPE_TYPING_BANK);
+    return q ? { ...q, type: MISSION_TYPING } : null;
+  };
+  const pickOrder = () => {
+    const q = pick(ESCAPE_ORDER_BANK);
+    return q ? { ...q, type: MISSION_ORDER, tokens: shuffleTokens(q.tokens, rand) } : null;
+  };
+  const pickByType = (type) => {
+    if (type === MISSION_TYPING) return pickTyping();
+    if (type === MISSION_ORDER) return pickOrder();
+    return pickChoice();
+  };
+
+  if (oldSlot?.type === MISSION_BOSS) {
+    const size = Math.max(1, Number(oldSlot.missionSize) || (oldSlot.items || []).length || 3);
+    const items = bossMissionTypes(size).map(pickByType).filter(Boolean);
+    if (!items.length) return null;
+    return {
+      ...oldSlot,
+      id: oldSlot.id || 'boss-retry',
+      type: MISSION_BOSS,
+      level,
+      missionSize: items.length,
+      items,
+      prompt: `보스 미션 · ${items.length}개 연속으로 맞히면 문이 열립니다.`,
+    };
+  }
+  const type = oldSlot?.type || MISSION_CHOICE;
+  return pickByType(type);
+}

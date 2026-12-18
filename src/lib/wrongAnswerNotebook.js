@@ -4,8 +4,8 @@
  * 게임에서 틀린 문항을 { 문제 · 내가 고른 답 · 정답 · 해설 } 형태로 모아 둔다.
  * 게임 종료 화면(GameComplete)과 #/wrong-notebook 에서 복습할 수 있다.
  */
-import { safeStorage } from '@/lib/safeStorage';
-import { registerWrong, store as fsrsStore } from '@/lib/fsrsReview';
+import { safeStorage } from './safeStorage.js';
+import { registerWrong, store as fsrsStore } from './fsrsReview.js';
 
 export const WRONG_NOTEBOOK_KEY = 'yg_wrong_notebook_v1';
 const MAX_ITEMS = 200;
@@ -27,6 +27,10 @@ export const GAME_TYPE_LABELS = {
   'context-vocab': '문맥 어휘',
   'mock-exam': '모의고사',
   'wrong-review': '오답 복습',
+  // 🔑 방탈출 — 혼자 공부·대결방에서 틀린 모든 문제가 오답노트로 자동 저장된다(2026-12-18 #40086)
+  escape: '방탈출',
+  'escape-room': '방탈출',
+  escape_room: '방탈출',
   // 게임이 밑줄 표기(gameType)로 넘기는 경우 별칭
   fill_blank: '빈칸 채우기',
   timed_quiz: '시간제한 퀴즈',

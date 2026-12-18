@@ -19,6 +19,7 @@ export default {
   "gt.context_vocab": ["문맥에 맞는 단어", "Word in context", "文脈に合う単語", "根据语境选词", "Palabra en contexto", "Từ theo ngữ cảnh"],
   "gt.mock_exam": ["모의고사", "Mock exam", "模擬試験", "模拟考试", "Examen simulado", "Thi thử"],
   "gt.pattern_training": ["문장 패턴 훈련", "Pattern training", "文型トレーニング", "句型训练", "Entrenamiento de patrones", "Luyện mẫu câu"],
+  "gt.escape": ["방탈출", "Maze escape", "脱出ゲーム", "迷宫逃脱", "Escape del laberinto", "Thoát mê cung"],
 
   // ── 공통 동작·안내 ─────────────────────────────────────
   "gc2.confirmLeave": [
