@@ -26,6 +26,7 @@ export const ENTITY_NAMES = [
   'BuddyStudentLink',
   'BugReport',
   'Diary',
+  'EscapeRecord',
   'GameAnswer',
   'GameContent',
   'GameReview',

@@ -25,6 +25,7 @@ import {
 } from '@/lib/escapeRooms';
 import EscapeMazeCanvas from '@/components/escape/EscapeMazeCanvas';
 import UsageGuideButton from '@/components/help/UsageGuide';
+import { recordEscapeClear } from '@/lib/escapeRanking';
 import { fireEscapeConfetti } from '@/lib/confetti';
 import { useI18n } from '@/lib/i18n';
 import { useTypingFocusGate } from '@/lib/typingFocus';
@@ -126,6 +127,7 @@ export default function EscapePage() {
   const startRef = useRef(0);
   const [finished, setFinished] = useState(null);
   const finishedRef = useRef(null);
+  const [rankSaved, setRankSaved] = useState(false); // 로그인 사용자의 완주가 🔑 방탈랭킹에 저장됨
   const [showRank, setShowRank] = useState(false);
   const [canvasSize, setCanvasSize] = useState(320);
   const canvasWrapRef = useRef(null);
@@ -242,6 +244,7 @@ export default function EscapePage() {
     setCooldowns({});
     finishedRef.current = null;
     setFinished(null);
+    setRankSaved(false);
     quizRef.current = null;
     setQuiz(null);
     lastSyncRef.current = 0;
@@ -628,6 +631,13 @@ export default function EscapePage() {
     } else if (saveBest(roomLevelRef.current?.course || level, ms)) {
       setBest(loadBest());
     }
+    // 🔑 방탈랭킹 — 로그인 사용자의 완주만 별도 기록(EscapeRecord)으로 남긴다.
+    //    일반 학습 점수(UserProfile.total_score · LearningResult)에는 넣지 않는다.
+    const runCourse = roomLevelRef.current?.course || level;
+    const runScore = Math.max(0, correctRef.current * SCORE_CORRECT + wrongRef.current * SCORE_WRONG);
+    recordEscapeClear({ course: runCourse, ms: Math.round(ms), score: runScore })
+      .then((rec) => { if (rec) setRankSaved(true); })
+      .catch(() => {});
   }, [level, myPid]);
 
   /* 탈출구 도달 안전장치 — 어떤 경로로든 내 칸이 출구 칸과 같아지면 반드시 성공 화면으로 넘어간다.
@@ -1285,6 +1295,17 @@ export default function EscapePage() {
             <p data-testid="escape-result-detail" className="mt-2 rounded-xl bg-white px-3 py-2 text-[11.5px] font-semibold text-primary/70 shadow-sm">
               {t('esc.result.detail', { c: correct, w: wrong })}
             </p>
+            {rankSaved ? (
+              <p data-testid="escape-rank-saved" className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] font-bold text-amber-800">
+                {t('esc.rankSaved')}
+                <Link
+                  to={`/ranking?tab=escape&course=${encodeURIComponent(roomLevel?.course || level)}`}
+                  className="font-black text-primary underline"
+                >
+                  {t('esc.rankSavedLink')} →
+                </Link>
+              </p>
+            ) : null}
             {!room?.code ? (
               <p className="mt-2 text-[11.5px] text-muted-foreground">
                 {t('esc.best.line', { v: formatEscapeKorean(best[roomLevel?.course || level] || ms) })}

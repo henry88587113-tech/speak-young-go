@@ -233,6 +233,8 @@ export default {
   'esc.result.leaveRoom': ['방 나가기', 'Leave room', '部屋を出る', '离开房间', 'Salir de la sala', 'Rời phòng'],
   'esc.result.toSetup': ['처음으로', 'Back to start', '最初に戻る', '返回开始', 'Volver al inicio', 'Về màn đầu'],
   'esc.result.tutor': ['AI 선생님과 대화하기', 'Talk with the AI teacher', 'AIの先生と話す', '与AI老师对话', 'Hablar con la IA', 'Nói với giáo viên AI'],
+  'esc.rankSaved': ['🏆 🔑 방탈랭킹에 기록되었습니다', '🏆 Saved to the escape ranking', '🏆 脱出ランキングに記録されました', '🏆 已记录到逃脱排行榜', '🏆 Guardado en el ranking de escape', '🏆 Đã lưu vào bảng xếp hạng thoát hiểm'],
+  'esc.rankSavedLink': ['방탈랭킹 보기', 'View escape ranking', '脱出ランキングを見る', '查看逃脱排行榜', 'Ver ranking de escape', 'Xem bảng xếp hạng thoát hiểm'],
   'esc.tutorLink': ['AI 영어 아바타 대화', 'AI English avatar talk', 'AI英語アバター会話', 'AI英语形象对话', 'Avatar de inglés con IA', 'Avatar tiếng Anh AI'],
   'esc.gamesLink': ['다른 게임 보기', 'See other games', 'ほかのゲームを見る', '查看其他游戏', 'Ver otros juegos', 'Xem trò chơi khác'],
   'esc.defaultName': ['학생', 'Student', '生徒', '学生', 'Estudiante', 'Học sinh'],

@@ -106,6 +106,14 @@ export default {
   "rankb.points": ["{n}점", "{n} pts", "{n}点", "{n} 分", "{n} pts", "{n} điểm"],
   "rankb.schoolAvg": ["평균 {avg}점 · {n}명 참여", "avg {avg} · {n} players", "平均{avg}点・{n}人参加", "平均 {avg} 分 · {n} 人参与", "media {avg} · {n} participantes", "TB {avg} · {n} người"],
   "rankb.plays": ["{n}회", "{n} plays", "{n}回", "{n} 次", "{n} veces", "{n} lần"],
+  "rankb.escape": ["🔑 방탈랭킹", "🔑 Escape ranking", "🔑 脱出ランキング", "🔑 逃脱排名", "🔑 Ranking de escape", "🔑 Xếp hạng thoát hiểm"],
+  "rankb.escapeSubtitle": ["방탈출 코스별 가장 빠른 탈출 기록입니다", "Fastest escape times for each escape-room course", "脱出コースごとの最速脱出記録です", "各逃脱课程的最快通关纪录", "Los tiempos de escape más rápidos por curso", "Kỷ lục thoát hiểm nhanh nhất theo từng khóa"],
+  "rankb.escapeOrder": ["⏱ 최단 탈출 시간이 빠른 순 · 최고 점수 · 탈출 횟수", "⏱ Fastest escape time first · best score · escape count", "⏱ 最短脱出時間順・最高スコア・脱出回数", "⏱ 按最短逃脱时间排序 · 最高分 · 逃脱次数", "⏱ Tiempo de escape más rápido · mejor puntuación · escapadas", "⏱ Thời gian nhanh nhất · điểm cao nhất · số lần thoát"],
+  "rankb.escapeCount": ["{n}회 탈출", "{n} clears", "{n}回脱出", "{n} 次逃脱", "{n} escapes", "{n} lần thoát"],
+  "rankb.escapeEmpty": ["아직 방탈출 완주 기록이 없습니다", "No escape clears yet", "まだ脱出記録がありません", "还没有逃脱通关记录", "Aún no hay escapes completados", "Chưa có kỷ lục thoát hiểm nào"],
+  "rankb.escapeEmptyHint": ["첫 번째 완주자가 되어 랭킹에 이름을 올려 보세요!", "Be the first to clear a course and claim the top spot!", "最初の脱出者になってランキングに名前を載せましょう！", "成为第一位通关者，登上排行榜吧！", "¡Sé el primero en escapar y aparecer en el ranking!", "Hãy là người đầu tiên thoát hiểm và lên bảng xếp hạng!"],
+  "rankb.escapeGo": ["방탈출 도전하기", "Play escape room", "脱出に挑戦する", "去挑战逃脱", "Jugar a escapar", "Chơi thoát hiểm"],
+  "rankb.escapeNote": ["방탈출 기록은 일반 학습 점수와 분리되어 저장됩니다", "Escape records are kept separate from regular learning scores", "脱出記録は通常の学習スコアと別に保存されます", "逃脱记录与普通学习分数分开保存", "Los récords de escape se guardan aparte de las puntuaciones normales", "Kỷ lục thoát hiểm được lưu tách biệt với điểm học tập thường"],
 
   // ── 역할 선택 ──────────────────────────────────────────
   "role.welcome": ["어떤 역할로 이용하시나요?", "Which role will you use?", "どの役割で利用しますか？", "你要以什么身份使用？", "¿Con qué rol vas a usar la plataforma?", "Bạn dùng với vai trò nào?"],
