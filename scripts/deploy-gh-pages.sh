@@ -6,6 +6,7 @@
 # 일부러 건너뛰려면: SKIP_GATE=1 bash scripts/deploy-gh-pages.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+REPO_ROOT="$(pwd)"
 
 # ── 배포 전 자동 차단기 (문항·오타·NFC·미로 도달성) ────────────────
 if [ "${SKIP_GATE:-0}" != "1" ] && [ -f qa-gate/gate.mjs ]; then
@@ -45,7 +46,7 @@ git clone -q --depth=1 --branch gh-pages "$REMOTE_URL" "$TMP" 2>/dev/null || {
 }
 cd "$TMP"
 # 이전 배포의 해시 자산은 지우지 않는다(캐시된 HTML 이 사라진 청크를 가리키면 흰 화면이 난다).
-cp -r ../speak-young-go/dist/. .
+cp -r "$REPO_ROOT/dist/." .
 touch .nojekyll
 git add -A
 if git diff --cached --quiet; then
