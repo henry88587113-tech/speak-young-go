@@ -11,7 +11,7 @@ ToastProvider.displayName = "ToastProvider";
 const ToastViewport = React.forwardRef(({ ...props }, ref) => (
   <div
     ref={ref}
-    className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex max-h-screen flex-col-reverse p-3 sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-auto sm:flex-col sm:w-[min(420px,calc(100vw-2rem))] sm:p-4"
+    className="pointer-events-none fixed inset-x-0 top-0 z-[2147482990] flex max-h-screen flex-col-reverse p-3 sm:inset-x-auto sm:bottom-[7.5rem] sm:right-1 sm:top-auto sm:flex-col sm:w-[min(420px,calc(100vw-2rem))] sm:p-4"
     {...props}
   />
 ));

@@ -36,7 +36,7 @@ export default {
     'Tu avatar recorre el laberinto y abre puertas con preguntas de inglés. 180 preguntas se mezclan en cada partida.',
     'Avatar đi trong mê cung và mở cửa bằng câu hỏi tiếng Anh. 180 câu được xáo mới mỗi ván.',
   ],
-  'aie.escape.b1': ['340문항 · 랜덤 출제 (중복 없음)', '340 questions · random order (no repeats)', '340問・ランダム出題（重複なし）', '340题 · 随机出题（不重复）', '340 preguntas · orden aleatorio (sin repetir)', '340 câu · ra ngẫu nhiên (không lặp)'],
+  'aie.escape.b1': ['340문항 · 랜덤 출제 (중복 없음)', '340 questions · no repeats', '340問・ランダム出題（重複なし）', '340题 · 随机出题（不重复）', '340 preguntas · sin repetir', '340 câu · không lặp lại'],
   'aie.escape.b2': ['혼자 · 1:1 · 다인원 실시간 방', 'Solo · 1:1 · live group rooms', 'ひとり・1対1・多人数の部屋', '单人 · 1对1 · 多人房间', 'Solo · 1:1 · salas grupales', 'Một mình · 1:1 · phòng nhiều người'],
   'aie.escape.b3': ['모바일 조이스틱 · HUD는 화면 밖 분리', 'Mobile joystick · HUD outside the maze', 'モバイルジョイスティック・HUDは外に分離', '手机摇杆 · HUD在画布外', 'Joystick móvil · HUD fuera del laberinto', 'Cần điều khiển di động · HUD ngoài mê cung'],
   'aie.escape.cta': ['미로 탈출 시작하기', 'Start the maze escape', '迷路脱出を始める', '开始迷宫逃脱', 'Empezar el escape', 'Bắt đầu thoát mê cung'],

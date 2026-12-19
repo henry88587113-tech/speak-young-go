@@ -16,7 +16,7 @@ const toArray = (res) => (Array.isArray(res) ? res : res?.items || []);
 // 두 학습 유형(일반 영어 교재 / 듣고 따라 말하기 교재) 구분 카드
 // 공개된 실제 교재 1권의 표지·정보만 사용하며, 등록 교재가 없으면 기본 표지만 표시합니다.
 export default function TextbookTypeCompare() {
-  const { t } = useI18n();
+  const { t, tk } = useI18n();
   const [webzine, setWebzine] = useState(null);
   const [listening, setListening] = useState(null);
   const [coverErrors, setCoverErrors] = useState({});
@@ -51,7 +51,7 @@ export default function TextbookTypeCompare() {
       <TextbookTypeCard
         to="/webzine"
         typeLabel={t("type.webzineLabel")}
-        title={webzine?.title || t("type.webzineFallbackTitle")}
+        title={tk(webzine?.title) || t("type.webzineFallbackTitle")}
         description={t("type.webzineDesc")}
         coverSrc={coverErrors.webzine ? null : resolveWebzineCover(webzine)}
         meta={webzineMeta}
@@ -62,7 +62,7 @@ export default function TextbookTypeCompare() {
       <TextbookTypeCard
         to="/listening-textbooks"
         typeLabel={t("type.listenLabel")}
-        title={listening?.title || t("type.listenFallbackTitle")}
+        title={tk(listening?.title) || t("type.listenFallbackTitle")}
         description={t("type.listenDesc")}
         coverSrc={coverErrors.listening ? null : resolveTextbookCover(listening)}
         meta={listeningMeta}

@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Download, X, Users, RotateCcw, Check, Smartphone, Cloud, CloudOff } from 'lucide-react';
 import { subscribeCloud } from '@/api/cloudSync';
 import { getTrialUsed, resetTrial, GUEST_TRIAL_LIMIT } from '@/lib/tutorTrial';
+import { useI18n } from '@/lib/i18n';
 import '@/lib/installux';
 
 /**
@@ -15,6 +16,7 @@ import '@/lib/installux';
  */
 export default function StandaloneDock() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const { user, sessionVersion } = useAuth();
   const [open, setOpen] = useState(false);
   const [roleKey, setRoleKey] = useState(() => base44.__demo.getDemoRoleKey());
@@ -156,8 +158,8 @@ export default function StandaloneDock() {
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-primary/90 text-white shadow-lg hover:bg-primary"
-        aria-label="데모 도구 열기"
-        title="앱 설치 · 데모 도구"
+        aria-label={t("dock.open")}
+        title={t("dock.title")}
       >
         <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         <span className="sr-only">설치 · DEMO</span>

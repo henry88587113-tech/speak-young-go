@@ -15,7 +15,7 @@ const METHOD_KEYS = [
 ];
 
 export default function HeroSection({ user }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const startHref = user ? "/games" : "/login";
 
   // 앱 다운로드 — InstallUX 네이티브 설치창 또는 브라우저별 안내
@@ -61,7 +61,9 @@ export default function HeroSection({ user }) {
               />
             </div>
 
-            <h1 className="text-[2rem] sm:text-5xl lg:text-[3.5rem] font-black tracking-tight mb-6 leading-[1.25]">
+            <h1
+              className={`text-[2rem] sm:text-5xl ${lang === "ja" ? "lg:text-[3rem]" : "lg:text-[3.5rem]"} font-black tracking-tight mb-6 leading-[1.25] [text-wrap:balance]`}
+            >
               {t("hero.titleA")}
               <span className="text-secondary">{t("hero.titleBold")}</span>
               {t("hero.titleB")}
@@ -91,11 +93,11 @@ export default function HeroSection({ user }) {
             </div>
 
             {/* 버튼 */}
-            <div className="flex flex-col sm:flex-row flex-wrap gap-3 justify-center lg:justify-start">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-2.5 justify-center lg:justify-start">
               <Button
                 asChild
                 size="lg"
-                className="bg-secondary hover:bg-secondary/90 text-white text-base px-8 py-6 rounded-2xl font-bold shadow-xl shadow-secondary/20"
+                className="bg-secondary hover:bg-secondary/90 text-white text-[15px] h-12 px-5 rounded-2xl font-bold shadow-xl shadow-secondary/20 whitespace-nowrap"
               >
                 <Link to={startHref}>
                   {t("hero.ctaStart")} <ArrowRight className="ml-2 w-5 h-5" />
@@ -105,7 +107,7 @@ export default function HeroSection({ user }) {
                 asChild
                 size="lg"
                 variant="outline"
-                className="border-white/25 text-white hover:bg-white/10 text-base px-8 py-6 rounded-2xl font-bold bg-transparent"
+                className="border-white/25 text-white hover:bg-white/10 text-[15px] h-12 px-5 rounded-2xl font-bold bg-transparent whitespace-nowrap"
               >
                 <Link to="/webzine">
                   <BookOpen className="mr-2 w-5 h-5" /> {t("hero.ctaBook")}
@@ -115,7 +117,8 @@ export default function HeroSection({ user }) {
               <button
                 type="button"
                 onClick={installApp}
-                className="inline-flex items-center justify-center gap-2 bg-white text-primary hover:bg-white/90 text-base px-8 py-6 rounded-2xl font-bold shadow-xl shadow-black/20 transition-colors"
+                data-testid="hero-install-app"
+                className="inline-flex items-center justify-center gap-2 bg-white text-primary hover:bg-white/90 text-[15px] h-12 px-5 rounded-2xl font-bold shadow-xl shadow-black/20 transition-colors whitespace-nowrap"
               >
                 <Smartphone className="w-5 h-5" />
                 {t("hero.ctaInstall")}
@@ -132,11 +135,11 @@ export default function HeroSection({ user }) {
                 {t("nav.personalLesson")}
                 <ArrowRight className="w-4 h-4 text-secondary" />
               </Link>
-              <span className="text-[11.5px] font-semibold text-white/55">1:1 · 그룹 스피킹 · 전화상담</span>
+              <span className="text-[11.5px] font-semibold text-white/55">{t("hero.subTag")}</span>
             </div>
 
             {/* 외국인 수업 안내 링크 */}
-            <div className="mt-5 text-center lg:text-left">
+            <div className="mt-5 text-center lg:text-left lg:pl-12">
               <Link
                 to="/zoom-guide"
                 className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 text-sm font-semibold text-white/80 hover:text-secondary transition-colors"

@@ -14,7 +14,7 @@ import { useI18n } from "@/lib/i18n";
 const TB_CATEGORIES = ["전체", "단어", "회화", "문법", "게임북"];
 
 export default function TextbookSection() {
-  const { t, tCategory } = useI18n();
+  const { t, tk, tCategory } = useI18n();
   const navigate = useNavigate();
   const [gameTextbooks, setGameTextbooks] = useState([]);
   const [webzines, setWebzines] = useState([]);
@@ -245,7 +245,7 @@ export default function TextbookSection() {
                 {tb.cover_url ? (
                   <img
                     src={tb.cover_url}
-                    alt={`${tb.title} 표지`}
+                    alt={tk(tb.title)}
                     loading="lazy"
                     style={{
                       width: "88px",
@@ -287,7 +287,7 @@ export default function TextbookSection() {
                   {tCategory(tb.category)}
                 </span>
                 <h3
-                  title={tb.title}
+                  title={tk(tb.title)}
                   style={{
                     fontSize: "14px",
                     fontWeight: 800,
@@ -301,7 +301,7 @@ export default function TextbookSection() {
                     wordBreak: "keep-all",
                   }}
                 >
-                  {tb.title}
+                  {tk(tb.title)}
                 </h3>
 
                 {tb.linked ? (

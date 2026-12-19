@@ -4,14 +4,14 @@ import { useI18n } from "@/lib/i18n";
 
 // 페이지별 영어 문장 예시 — 실제 '듣고 따라 말하기' 화면 구조를 축소한 정적 목업
 const SENTENCES = [
-  { no: 1, en: "I usually wake up at seven.", ko: "나는 보통 7시에 일어나요." },
-  { no: 2, en: "Then I eat breakfast with my family.", ko: "그다음 가족과 아침을 먹어요." },
-  { no: 3, en: "What time do you get up?", ko: "몇 시에 일어나요?" },
+  { no: 1, en: "I usually wake up at seven.", meaningKey: "prev.meaning1" },
+  { no: 2, en: "Then I eat breakfast with my family.", meaningKey: "prev.meaning2" },
+  { no: 3, en: "What time do you get up?", meaningKey: "prev.meaning3" },
 ];
 
 // 우측 '페이지별 영어 듣기 모듈' 목업 — 클릭 동작·학습이력 저장 없음
 export default function ListeningModuleMock({ compact = false }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const rows = compact ? SENTENCES.slice(0, 2) : SENTENCES;
   const chip = compact ? "text-[9px] px-1.5 py-0.5" : "text-[11px] px-2 py-1";
 
@@ -57,7 +57,9 @@ export default function ListeningModuleMock({ compact = false }) {
               <p className={`truncate font-semibold text-foreground ${compact ? "text-[10px]" : "text-sm"}`}>
                 {s.en}
               </p>
-              <p className={`truncate text-muted-foreground ${compact ? "text-[9px]" : "text-xs"}`}>{s.ko}</p>
+              {lang !== "en" && (
+                <p className={`truncate text-muted-foreground ${compact ? "text-[9px]" : "text-xs"}`}>{t(s.meaningKey)}</p>
+              )}
             </div>
             <Play className={compact ? "w-3 h-3 text-secondary shrink-0" : "w-4 h-4 text-secondary shrink-0"} />
           </div>

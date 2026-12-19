@@ -9,10 +9,10 @@ import { useI18n } from "@/lib/i18n";
  * 학습 흐름(수업 소개) 다음에 놓여, 게임만 보다 나가는 방문자가 상담까지 이어지게 한다.
  */
 const CHIPS = [
-  { icon: Video, label: "1:1 · 그룹 LIVE" },
-  { icon: Gamepad2, label: "게임 예습" },
-  { icon: Bot, label: "AI 회화" },
-  { icon: PhoneCall, label: "전화영어" },
+  { icon: Video, labelKey: "sb.chip1" },
+  { icon: Gamepad2, labelKey: "sb.chip2" },
+  { icon: Bot, labelKey: "sb.chip3" },
+  { icon: PhoneCall, labelKey: "sb.chip4" },
 ];
 
 export default function StudyBanner() {
@@ -36,21 +36,20 @@ export default function StudyBanner() {
               YOUNGGO ENGLISH STUDY
             </span>
             <h2 className="mt-3 text-[22px] sm:text-3xl font-black tracking-tight leading-tight">
-              개인레슨 · 게임으로 배우고, <span className="text-secondary">영어로 직접 말한다!</span>
+              {t("sb.titleA")} <span className="text-secondary">{t("sb.titleB")}</span>
             </h2>
             <p className="mt-2 text-[13px] sm:text-sm font-medium text-white/70 max-w-xl leading-relaxed">
-              {t("study.badge")} — 1:1 PERSONAL과 GROUP SPEAKING, 수업 안내와 요금제를 한 페이지에서 확인하고
-              원하는 과정을 골라 바로 수업을 신청하세요.
+              {t("sb.desc")}
             </p>
 
             <div className="mt-4 flex flex-wrap gap-1.5">
               {CHIPS.map((c) => (
                 <span
-                  key={c.label}
+                  key={c.labelKey}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-2.5 py-1.5 text-[11.5px] font-bold text-white/85"
                 >
                   <c.icon className="h-3.5 w-3.5 text-secondary" />
-                  {c.label}
+                  {t(c.labelKey)}
                 </span>
               ))}
             </div>
@@ -61,7 +60,7 @@ export default function StudyBanner() {
               to="/study"
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-secondary px-5 py-3.5 text-[14.5px] font-black text-white shadow-lg shadow-secondary/25 hover:bg-secondary/90 transition-colors"
             >
-              수업 안내 보기
+              {t("sb.ctaGuide")}
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
@@ -69,7 +68,7 @@ export default function StudyBanner() {
               className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/5 px-5 py-3.5 text-[13.5px] font-bold text-white hover:bg-white/10 transition-colors"
             >
               <FileText className="h-4 w-4" />
-              수업 신청하기
+              {t("study.ctaConsult")}
             </Link>
           </div>
         </div>

@@ -122,26 +122,27 @@ export default function Navbar({ user }) {
         <div className="flex items-center h-16 gap-1.5 sm:gap-4 min-w-0">
 
           {/* 왼쪽: 로고 + 이름
-              영어(EN)에서는 이름이 "YoungGoClick" 처럼 길어져 가운데 메뉴와 겹쳤다(2026-12-17 수정).
-              로고·이름이 남는 폭 안에서 줄어들고, 이름은 넘치면 말줄임 처리한다. */}
-          <Link to="/" className="flex items-center gap-2 shrink min-w-0 max-w-[42%] sm:max-w-none">
+              영어(EN)·일본어(JA)에서 이름이 "YoungGoClick"·"ヤングゴクリック"처럼 길어져
+              말줄임표로 잘렸다(2026-12-19 수정). 1280px 에서는 로고 폭을 줄이고
+              이름은 줄바꿈·말줄임 없이 통째로 보여 준다. */}
+          <Link to="/" className="flex items-center gap-2 shrink min-w-0 max-w-[42%] sm:max-w-none sm:shrink-0">
             <img
               src="https://pub-02149d5eba074d778bfdc75f5af1933f.r2.dev/logo/%EC%83%81%EB%8B%A8%EC%99%BC%EC%AA%BD%EB%A1%9C%EA%B3%A0.png"
               alt={t("hero.logoAlt")}
-              className="h-9 sm:h-12 md:h-12 w-auto max-w-[104px] sm:max-w-[132px] lg:max-w-[150px] xl:max-w-[168px] object-contain shrink"
+              className="h-9 sm:h-12 md:h-12 w-auto max-w-[104px] sm:max-w-[132px] lg:max-w-[112px] xl:max-w-[140px] 2xl:max-w-[168px] object-contain shrink"
             />
-            <span className="hidden xl:block min-w-0 truncate font-black text-lg text-primary max-w-[7rem] 2xl:max-w-[11rem]">{t("footer.brand")}</span>
+            <span className="hidden xl:block shrink-0 whitespace-nowrap font-black text-base 2xl:text-lg text-primary">{t("footer.brand")}</span>
           </Link>
 
           {/* 가운데: 메뉴 (데스크톱) — 그룹 드롭다운 */}
-          <div ref={menuRef} className="hidden lg:flex flex-1 min-w-0 items-center justify-center flex-nowrap gap-0.5 2xl:gap-2">
+          <div ref={menuRef} className="hidden lg:flex flex-1 min-w-0 items-center justify-center flex-nowrap gap-0.5">
             {MENU_GROUPS.map((group) => {
               if (group.path && !group.items) {
                 return (
                   <Link
                     key={group.labelKey}
                     to={group.path}
-                    className={`relative px-2 2xl:px-5 py-2.5 text-[14px] 2xl:text-[15px] font-bold transition-all whitespace-nowrap rounded-xl ${
+                    className={`relative px-2 py-2.5 text-[14px] font-bold transition-all whitespace-nowrap rounded-xl ${
                       isActive(group.path)
                         ? "text-primary bg-primary/5"
                         : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
@@ -163,7 +164,7 @@ export default function Navbar({ user }) {
                       <Link
                         to={group.path}
                         onClick={() => setOpenGroup(null)}
-                        className={`relative px-2 2xl:px-5 py-2.5 rounded-l-xl text-[14px] 2xl:text-[15px] font-bold transition-all whitespace-nowrap ${
+                        className={`relative px-2 py-2.5 rounded-l-xl text-[14px] font-bold transition-all whitespace-nowrap ${
                           (group.path && isActive(group.path)) || isOpen || hasActive
                             ? "text-primary bg-primary/5"
                             : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
@@ -180,7 +181,7 @@ export default function Navbar({ user }) {
                         aria-haspopup="true"
                         aria-controls={`megamenu-${group.labelKey}`}
                         onClick={() => setOpenGroup(isOpen ? null : group.labelKey)}
-                        className={`px-1.5 2xl:px-2 py-2.5 rounded-r-xl text-[15px] font-bold transition-all ${
+                        className={`px-1.5 py-2.5 rounded-r-xl text-[15px] font-bold transition-all ${
                           isOpen || hasActive
                             ? "text-primary bg-primary/5"
                             : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
@@ -196,7 +197,7 @@ export default function Navbar({ user }) {
                       aria-haspopup="true"
                       aria-controls={`megamenu-${group.labelKey}`}
                       onClick={() => setOpenGroup(isOpen ? null : group.labelKey)}
-                      className={`relative px-3 xl:px-5 py-2.5 rounded-xl text-[15px] font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
+                      className={`relative px-2 xl:px-4 py-2.5 rounded-xl text-[15px] font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
                         isOpen || hasActive
                           ? "text-primary bg-primary/5"
                           : "text-foreground/60 hover:text-foreground hover:bg-muted/50"
@@ -258,7 +259,7 @@ export default function Navbar({ user }) {
             <Link
               to="/study"
               title={t("nav.personalLesson")}
-              className="hidden 2xl:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors whitespace-nowrap"
+              className="hidden min-[1760px]:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors whitespace-nowrap"
             >
               <GraduationCap className="w-4 h-4 shrink-0 text-secondary" />
               {t("nav.personalLesson")}
@@ -271,7 +272,7 @@ export default function Navbar({ user }) {
               className="flex items-center gap-1.5 px-2 sm:px-3 py-2 rounded-xl bg-secondary text-white text-sm font-bold shadow-sm hover:bg-secondary/90 transition-colors whitespace-nowrap"
             >
               <Smartphone className="w-4 h-4 shrink-0" />
-              <span className="hidden 2xl:inline">{t("app.install")}</span>
+              <span className="hidden min-[1760px]:inline">{t("app.install")}</span>
             </button>
             {/* 언어 선택 — 한국어·영어·일본어·중국어·스페인어·베트남어 */}
             <div className="relative" ref={langRef}>
@@ -285,7 +286,7 @@ export default function Navbar({ user }) {
                 <ChevronDown className={`hidden sm:block w-3 h-3 transition-transform ${langOpen ? "rotate-180" : ""}`} />
               </button>
               {langOpen && (
-                <div className="absolute right-0 top-full mt-2 w-40 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">
+                <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-2xl shadow-xl border border-border py-1 z-50">
                   {languages.map((l) => (
                     <button
                       key={l.code}
@@ -375,13 +376,13 @@ export default function Navbar({ user }) {
               <>
                 <button
                   onClick={() => base44.auth.redirectToLogin()}
-                  className="text-sm font-semibold text-foreground/70 hover:text-foreground px-3 py-2 rounded-xl hover:bg-muted transition-colors"
+                  className="text-sm font-semibold text-foreground/70 hover:text-foreground px-2 sm:px-3 py-2 rounded-xl hover:bg-muted transition-colors whitespace-nowrap"
                 >
                   {t("nav.login")}
                 </button>
                 <button
                   onClick={() => base44.auth.redirectToLogin()}
-                  className="text-sm font-bold bg-secondary text-white px-4 py-2 rounded-xl hover:bg-secondary/90 transition-colors"
+                  className="text-sm font-bold bg-secondary text-white px-2.5 sm:px-4 py-2 rounded-xl hover:bg-secondary/90 transition-colors whitespace-nowrap"
                 >
                   {t("nav.signup")}
                 </button>

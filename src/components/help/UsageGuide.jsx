@@ -14,6 +14,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { guideById, guideKakaoText } from "@/lib/usageGuides";
+import { localizeGuide } from "@/lib/usageGuidesI18n";
+import { useI18n } from "@/lib/i18n";
 
 const PALETTES = {
   dark: {
@@ -124,14 +126,16 @@ function StepRow({ index, text, palette }) {
 }
 
 export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose }) {
+  const { t, lang } = useI18n();
+  const shownGuide = localizeGuide(guide, lang);
   const palette = PALETTES[theme] || PALETTES.dark;
   const titleId = useId();
   const closeRef = useRef(null);
   const [copied, setCopied] = useState("");
   const [copyFailed, setCopyFailed] = useState(false);
 
-  const steps = Array.isArray(guide?.steps) ? guide.steps : [];
-  const kakao = useMemo(() => guideKakaoText(guide, vars), [guide, vars]);
+  const steps = Array.isArray(shownGuide?.steps) ? shownGuide.steps : [];
+  const kakao = useMemo(() => guideKakaoText(shownGuide, vars), [shownGuide, vars]);
 
   const close = useCallback(() => onClose?.(), [onClose]);
 
@@ -154,7 +158,7 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
     if (!kakao) return;
     const ok = await copyText(kakao);
     setCopyFailed(!ok);
-    setCopied(ok ? "복사됨" : "");
+    setCopied(ok ? t("guide.copied") : "");
     if (ok) window.setTimeout(() => setCopied(""), 1800);
   };
 
@@ -202,21 +206,21 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
           <span aria-hidden="true" style={{ fontSize: 24, lineHeight: "28px" }}>
-            {guide?.emoji || "❓"}
+            {shownGuide?.emoji || "❓"}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: palette.muted }}>
-              사용법 · {guide?.eyebrow || "안내"}
+              {shownGuide?.eyebrow ? `${t("guide.button")} · ${shownGuide.eyebrow}` : t("guide.button")}
             </p>
             <h2 id={titleId} style={{ margin: "3px 0 0", fontSize: 18, fontWeight: 900, lineHeight: 1.35, color: palette.title, wordBreak: "keep-all" }}>
-              {guide?.title || "사용법"}
+              {shownGuide?.title || t("guide.button")}
             </h2>
           </div>
           <button
             ref={closeRef}
             type="button"
             onClick={close}
-            aria-label="사용법 닫기"
+            aria-label={t("guide.closeAria")}
             data-testid="usage-guide-close"
             style={{
               flexShrink: 0,
@@ -241,8 +245,8 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
           </button>
         </div>
 
-        {guide?.intro ? (
-          <p style={{ margin: "10px 0 0", fontSize: 12.5, lineHeight: 1.6, color: palette.muted, wordBreak: "keep-all" }}>{guide.intro}</p>
+        {shownGuide?.intro ? (
+          <p style={{ margin: "10px 0 0", fontSize: 12.5, lineHeight: 1.6, color: palette.muted, wordBreak: "keep-all" }}>{shownGuide.intro}</p>
         ) : null}
 
         <ol style={{ margin: "12px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 9 }}>
@@ -251,7 +255,7 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
           ))}
         </ol>
 
-        {guide?.tip ? (
+        {shownGuide?.tip ? (
           <p
             style={{
               margin: "12px 0 0",
@@ -265,7 +269,7 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
               wordBreak: "keep-all",
             }}
           >
-            💡 {guide.tip}
+            💡 {shownGuide.tip}
           </p>
         ) : null}
 
@@ -273,7 +277,7 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
           <div style={{ marginTop: 14 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 }}>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: palette.kakaoText }}>
-                📋 카톡으로 보낼 안내문
+                {t("guide.kakaoLabel")}
               </p>
               <button
                 type="button"
@@ -291,7 +295,7 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
                   cursor: "pointer",
                 }}
               >
-                {copied ? "✓ 복사됨" : "문구 복사"}
+                {copied || t("guide.copy")}
               </button>
             </div>
             <pre
@@ -317,19 +321,19 @@ export function UsageGuideDialog({ guide, vars = {}, theme = "light", onClose })
             </pre>
             {copyFailed ? (
               <p style={{ margin: "6px 0 0", fontSize: 11, color: palette.kakaoText }}>
-                자동 복사가 막혔습니다. 위 글자를 길게 눌러 복사해 주세요.
+                {t("guide.copyFail")}
               </p>
             ) : null}
             {kakao.includes("○○○○○○") ? (
               <p style={{ margin: "6px 0 0", fontSize: 10.5, color: palette.muted }}>
-                ○ 자리에 6자리 코드가 들어 있습니다. 우리 세트 코드로 바꿔 보내면 됩니다.
+                {t("guide.codeHint")}
               </p>
             ) : null}
           </div>
         ) : null}
 
         <p style={{ margin: "14px 0 0", fontSize: 10.5, color: palette.muted, lineHeight: 1.5 }}>
-          이 안내는 화면마다 다릅니다. 다른 화면에서는 그 화면의 [❓ 사용법]을 눌러 주세요.
+          {t("guide.footer")}
         </p>
       </div>
     </div>,
@@ -341,16 +345,17 @@ export default function UsageGuideButton({
   guideId = "home",
   vars = {},
   theme = "light",
-  label = "사용법",
+  label = "",
   showLabel = true,
   className = "",
   style,
   testId,
   title,
 }) {
+  const { t, lang } = useI18n();
   const palette = PALETTES[theme] || PALETTES.dark;
   const [open, setOpen] = useState(false);
-  const guide = useMemo(() => guideById(guideId), [guideId]);
+  const guide = useMemo(() => localizeGuide(guideById(guideId), lang), [guideId, lang]);
 
   return (
     <>
@@ -360,8 +365,8 @@ export default function UsageGuideButton({
         data-testid={testId || "usage-guide-open"}
         data-guide={guide.id}
         aria-haspopup="dialog"
-        aria-label={title || `${guide.title} 사용법 보기`}
-        title={title || `${guide.title} 사용법`}
+        aria-label={title || t("guide.openAria", { title: guide.title })}
+        title={title || t("guide.titleAria", { title: guide.title })}
         className={className}
         style={{
           display: "inline-flex",
@@ -383,7 +388,7 @@ export default function UsageGuideButton({
         <span aria-hidden="true" style={{ fontSize: 12 }}>
           ❓
         </span>
-        {showLabel ? <span>{label}</span> : null}
+        {showLabel ? <span>{label || t("guide.button")}</span> : null}
       </button>
       {open ? <UsageGuideDialog guide={guide} vars={vars} theme={theme} onClose={() => setOpen(false)} /> : null}
     </>

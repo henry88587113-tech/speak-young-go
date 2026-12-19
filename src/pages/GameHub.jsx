@@ -146,7 +146,7 @@ export default function GameHub() {
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#ffb74d", letterSpacing: "0.04em" }}>NEW</span>
               <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("aie.escape.title")}</span>
-              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("aie.escape.b1")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px", textWrap: "pretty" }}>{t("aie.escape.b1")}</span>
             </span>
           </Link>
           <Link to="/battle" data-testid="hub-battle" style={{ textDecoration: "none", background: "linear-gradient(135deg, #070c1d, #1b2a52)", border: "1px solid rgba(246,222,148,0.45)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(7,12,29,0.35)" }}>
@@ -161,8 +161,8 @@ export default function GameHub() {
             <span style={{ fontSize: "26px" }}>📝</span>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#fde68a", letterSpacing: "0.04em" }}>NEW</span>
-              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>오답노트 · 틀린 문제만 다시 풀기</span>
-              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>게임에서 틀린 문항을 모아 복습해요</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("hub.wn.title")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "rgba(255,255,255,0.65)", marginTop: "2px" }}>{t("hub.wn.desc")}</span>
             </span>
           </Link>
         </div>
@@ -513,7 +513,7 @@ export default function GameHub() {
                       <span style={{ fontSize: "24px" }}>🏆</span>
                       <div>
                         <div style={{ fontWeight: 800, color: "white", fontSize: "14px" }}>{t("hub.bannerTitle")}</div>
-                        <div style={{ color: "#94a3b8", fontSize: "12px" }}>매일 게임을 플레이하고 더 많은 XP 를 모아보세요</div>
+                        <div style={{ color: "#94a3b8", fontSize: "12px" }}>{t("hub.bannerDesc")}</div>
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: "16px" }}>

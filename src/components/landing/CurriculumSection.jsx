@@ -17,7 +17,7 @@ const FALLBACK_GRADIENTS = [
 ];
 
 export default function CurriculumSection() {
-  const { t } = useI18n();
+  const { t, tk } = useI18n();
   const [webzines, setWebzines] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -131,7 +131,7 @@ export default function CurriculumSection() {
                       {hasCover ? (
                         <img
                           src={coverSrc}
-                          alt={wz.title || t("cur.coverAlt")}
+                          alt={tk(wz.title) || t("cur.coverAlt")}
                           className="w-full h-full object-contain"
                           loading="lazy"
                           onError={() => setImgErrors((prev) => ({ ...prev, [wz.id]: true }))}
@@ -140,7 +140,7 @@ export default function CurriculumSection() {
                         <div className="text-center">
                           <p className="text-xs font-semibold text-white/70 mb-1 tracking-wide">YOUNGGO</p>
                           <p className="text-lg font-black text-white drop-shadow-sm leading-tight">
-                            {wz.title || t("cur.coverFallback")}
+                            {tk(wz.title) || t("cur.coverFallback")}
                           </p>
                         </div>
                       )}
@@ -157,10 +157,10 @@ export default function CurriculumSection() {
                         {t("cur.badge")}
                       </span>
                       <h3 className="font-bold text-primary text-sm leading-snug line-clamp-2 min-h-[2.5rem]">
-                        {wz.title}
+                        {tk(wz.title)}
                       </h3>
                       <p className="text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
-                        {wz.description || "\u00A0"}
+                        {tk(wz.description) || "\u00A0"}
                       </p>
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-secondary group-hover:gap-2 transition-all">
                         {t("cur.view")} <ArrowRight className="w-3 h-3" />

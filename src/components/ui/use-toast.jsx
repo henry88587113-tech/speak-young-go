@@ -158,6 +158,12 @@ function useToast() {
     ...state,
     toast,
     dismiss: (toastId) => dispatch({ type: actionTypes.DISMISS_TOAST, toastId }),
+    // 떠 있는 토스트를 전부 즉시 지운다(언어 전환 시 이전 언어 토스트 정리용).
+    clear: () => {
+      toastTimeouts.forEach((timeout) => clearTimeout(timeout));
+      toastTimeouts.clear();
+      dispatch({ type: actionTypes.REMOVE_TOAST });
+    },
   };
 }
 

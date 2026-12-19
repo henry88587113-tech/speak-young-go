@@ -203,7 +203,154 @@
         android_other: ['Abre el menú del navegador (⋮ o ≡).', 'Elige “Añadir a pantalla de inicio”.', 'Toca “Añadir”: el icono aparece en tu pantalla.'],
         desktop: ['Haz clic en el icono de instalar de la barra de direcciones.', 'Si no está: menú ⋮ → “Instalar app”.', 'Haz clic en “Instalar” para abrirla como app.']
       }
-    }
+    },
+    zh: {
+      title: '安装应用',
+      installing: '📲 正在安装应用...',
+      installingBody: '5~10 秒后主屏幕上会出现图标。\n请稍等片刻。',
+      installingHint: '还没看到图标？回到主屏幕，从顶部向下拉一次刷新后再看看。',
+      done: '✅ 安装完成！',
+      doneBody: '请从主屏幕打开应用。\n将以无地址栏的全屏方式打开。',
+      already: '✅ 已作为应用安装',
+      alreadyBody: '从主屏幕上的图标打开即可，无需地址栏。',
+      guideTitle: '如何安装应用',
+      dismissed: '已取消安装。如需手动添加，请按以下步骤操作。',
+      close: '关闭',
+      ok: '确定',
+      copy: '复制链接',
+      copied: '已复制 ✅',
+      openChrome: '用 Chrome 打开',
+      openBrowser: '用 Safari 打开',
+      note: {
+        kakao: '你正在 KakaoTalk 内查看。KakaoTalk 内无法安装应用。',
+        naver: '你正在 NAVER 应用内查看。应用内浏览器无法安装。',
+        instagram: '你正在 Instagram 内查看。应用内浏览器无法安装。',
+        facebook: '你正在 Facebook / Messenger 内查看。应用内浏览器无法安装。',
+        line: '你正在 LINE 内查看。应用内浏览器无法安装。',
+        daum: '你正在 Daum 应用内查看。应用内浏览器无法安装。',
+        inapp: '你正在其他应用的内置浏览器中查看。那里无法安装。',
+        ios_inapp: '你正在 iPhone 应用的内置浏览器中查看。请用 Safari 打开后再安装。',
+        ios: 'iPhone 请用 Safari 的分享按钮添加到主屏幕。',
+        samsung: '在三星互联网的菜单中可以添加到主屏幕。',
+        android: '在 Chrome 菜单中可以安装应用。',
+        android_other: '在当前浏览器的菜单中选择“添加到主屏幕”。',
+        desktop: '在电脑浏览器地址栏的安装图标即可安装。'
+      },
+      steps: {
+        kakao: ['点右上（或下方）的 ⋮ 或 ⋯ 按钮。', '选择“在其他浏览器中打开” → Chrome。', '在 Chrome 中再点一次“下载应用”即可安装。'],
+        naver: ['点右上角的 ⋮。', '选择“在其他浏览器中打开”。', '在 Chrome 中再点一次“下载应用”。'],
+        instagram: ['点右上角的 ⋯。', '选择“在浏览器中打开”。', '在浏览器中再点一次“下载应用”。'],
+        facebook: ['点右上角的 ⋯。', '选择“在浏览器中打开”。', '在浏览器中再点一次“下载应用”。'],
+        line: ['点右上角的 ⋯。', '选择“在浏览器中打开”。', '在浏览器中再点一次“下载应用”。'],
+        daum: ['点右上角的 ⋮ 或 ⋯。', '选择“在浏览器中打开”。', '在浏览器中再点一次“下载应用”。'],
+        inapp: ['点右上角的 ⋮ 或 ⋯。', '选择“在浏览器中打开”。', '在浏览器中再点一次“下载应用”。'],
+        ios_inapp: ['点右上角的 ⋯。', '选择“用 Safari 打开”。', 'Safari 分享（⬆️）→“添加到主屏幕”→“添加”。'],
+        ios: ['点 Safari 底部的分享按钮（⬆️）。', '向下滑，点“添加到主屏幕”。', '点右上角“添加”，主屏幕就会出现应用图标。'],
+        samsung: ['点三星互联网右下（或上方）的 ≡ 菜单。', '点“添加到主屏幕”。', '点“添加”即可生成主屏幕图标。'],
+        android: ['点 Chrome 右上角的 ⋮。', '点“安装应用”或“添加到主屏幕”。', '点“安装”即可生成主屏幕图标。'],
+        android_other: ['打开浏览器菜单（⋮ 或 ≡）。', '选择“添加到主屏幕”。', '点“添加”即可生成主屏幕图标。'],
+        desktop: ['点地址栏右侧的安装图标（显示器↓）。', '如果没有：点 ⋮ 菜单 →“安装应用”。', '点“安装”即可像应用一样打开。']
+      }
+    },
+
+    vi: {
+      title: 'Cài ứng dụng',
+      installing: '📲 Đang cài ứng dụng...',
+      installingBody: 'Sau 5–10 giây biểu tượng sẽ xuất hiện trên màn hình chính.\nVui lòng đợi một chút.',
+      installingHint: 'Chưa thấy biểu tượng? Về màn hình chính, kéo xuống một lần để làm mới rồi kiểm tra lại.',
+      done: '✅ Cài đặt xong!',
+      doneBody: 'Hãy mở ứng dụng từ màn hình chính.\nỨng dụng chạy toàn màn hình, không có thanh địa chỉ.',
+      already: '✅ Đã cài đặt dưới dạng ứng dụng',
+      alreadyBody: 'Mở từ biểu tượng trên màn hình chính để không có thanh địa chỉ.',
+      guideTitle: 'Cách cài đặt ứng dụng',
+      dismissed: 'Bạn đã hủy cài đặt. Để tự thêm, hãy làm như sau:',
+      close: 'Đóng',
+      ok: 'OK',
+      copy: 'Sao chép liên kết',
+      copied: 'Đã sao chép ✅',
+      openChrome: 'Mở bằng Chrome',
+      openBrowser: 'Mở bằng Safari',
+      note: {
+        kakao: 'Bạn đang xem trong KakaoTalk. Trình duyệt trong KakaoTalk không cho cài đặt.',
+        naver: 'Bạn đang xem trong ứng dụng NAVER. Trình duyệt trong ứng dụng không cho cài đặt.',
+        instagram: 'Bạn đang xem trong Instagram. Trình duyệt trong ứng dụng không cho cài đặt.',
+        facebook: 'Bạn đang xem trong Facebook hoặc Messenger. Trình duyệt trong ứng dụng không cho cài đặt.',
+        line: 'Bạn đang xem trong LINE. Trình duyệt trong ứng dụng không cho cài đặt.',
+        daum: 'Bạn đang xem trong ứng dụng Daum. Trình duyệt trong ứng dụng không cho cài đặt.',
+        inapp: 'Bạn đang xem trong trình duyệt của ứng dụng khác. Không thể cài đặt ở đó.',
+        ios_inapp: 'Bạn đang xem trong trình duyệt của ứng dụng iPhone. Hãy mở bằng Safari để cài đặt.',
+        ios: 'Trên iPhone, dùng nút Chia sẻ của Safari để thêm vào màn hình chính.',
+        samsung: 'Trong Samsung Internet, có thể thêm từ menu.',
+        android: 'Trong Chrome, có thể cài ứng dụng từ menu.',
+        android_other: 'Trong menu trình duyệt, chọn Thêm vào màn hình chính.',
+        desktop: 'Trên PC, dùng biểu tượng cài đặt ở thanh địa chỉ.'
+      },
+      steps: {
+        kakao: ['Nhấn ⋮ hoặc ⋯ ở góc trên phải (hoặc dưới).', 'Chọn “Mở bằng trình duyệt khác” → Chrome.', 'Trong Chrome, nhấn “Tải ứng dụng” lần nữa để cài.'],
+        naver: ['Nhấn ⋮ ở góc trên phải.', 'Chọn “Mở bằng trình duyệt khác”.', 'Trong Chrome, nhấn “Tải ứng dụng” lần nữa.'],
+        instagram: ['Nhấn ⋯ ở góc trên phải.', 'Chọn “Mở trong trình duyệt”.', 'Trong trình duyệt, nhấn “Tải ứng dụng” lần nữa.'],
+        facebook: ['Nhấn ⋯ ở góc trên phải.', 'Chọn “Mở trong trình duyệt”.', 'Trong trình duyệt, nhấn “Tải ứng dụng” lần nữa.'],
+        line: ['Nhấn ⋯ ở góc trên phải.', 'Chọn “Mở trong trình duyệt”.', 'Trong trình duyệt, nhấn “Tải ứng dụng” lần nữa.'],
+        daum: ['Nhấn ⋮ hoặc ⋯ ở góc trên phải.', 'Chọn “Mở trong trình duyệt”.', 'Trong trình duyệt, nhấn “Tải ứng dụng” lần nữa.'],
+        inapp: ['Nhấn ⋮ hoặc ⋯ ở góc trên phải.', 'Chọn “Mở trong trình duyệt”.', 'Trong trình duyệt, nhấn “Tải ứng dụng” lần nữa.'],
+        ios_inapp: ['Nhấn ⋯ ở góc trên phải.', 'Chọn “Mở bằng Safari”.', 'Chia sẻ Safari (⬆️) → “Thêm vào màn hình chính” → “Thêm”.'],
+        ios: ['Nhấn nút Chia sẻ ở dưới Safari (⬆️).', 'Cuộn xuống và nhấn “Thêm vào màn hình chính”.', 'Nhấn “Thêm” — biểu tượng ứng dụng xuất hiện trên màn hình.'],
+        samsung: ['Nhấn ≡ ở dưới phải (hoặc trên) Samsung Internet.', 'Nhấn “Thêm vào màn hình chính”.', 'Nhấn “Thêm” — biểu tượng ứng dụng xuất hiện trên màn hình.'],
+        android: ['Nhấn ⋮ ở góc trên phải của Chrome.', 'Nhấn “Cài ứng dụng” hoặc “Thêm vào màn hình chính”.', 'Nhấn “Cài đặt” — biểu tượng ứng dụng xuất hiện trên màn hình.'],
+        android_other: ['Mở menu trình duyệt (⋮ hoặc ≡).', 'Chọn “Thêm vào màn hình chính”.', 'Nhấn “Thêm” — biểu tượng ứng dụng xuất hiện trên màn hình.'],
+        desktop: ['Nhấn biểu tượng cài đặt ở bên phải thanh địa chỉ.', 'Nếu không có: menu ⋮ → “Cài ứng dụng”.', 'Nhấn “Cài đặt” để mở như ứng dụng.']
+      }
+    },
+
+    id: {
+      title: 'Pasang aplikasi',
+      installing: '📲 Memasang aplikasi...',
+      installingBody: 'Ikon akan muncul di layar utama dalam 5–10 detik.\nMohon tunggu sebentar.',
+      installingHint: 'Ikon belum muncul? Pergi ke layar utama, tarik ke bawah sekali untuk menyegarkan, lalu periksa lagi.',
+      done: '✅ Selesai dipasang!',
+      doneBody: 'Buka aplikasi dari layar utama.\nAplikasi berjalan layar penuh tanpa bilah alamat.',
+      already: '✅ Sudah terpasang sebagai aplikasi',
+      alreadyBody: 'Buka dari ikon di layar utama agar berjalan tanpa bilah alamat.',
+      guideTitle: 'Cara memasang aplikasi',
+      dismissed: 'Pemasangan dibatalkan. Untuk menambah manual, lakukan ini:',
+      close: 'Tutup',
+      ok: 'OK',
+      copy: 'Salin tautan',
+      copied: 'Tersalin ✅',
+      openChrome: 'Buka di Chrome',
+      openBrowser: 'Buka di Safari',
+      note: {
+        kakao: 'Anda sedang berada di dalam KakaoTalk. Pemasangan diblokir di browser dalam aplikasi.',
+        naver: 'Anda sedang berada di dalam aplikasi NAVER. Pemasangan diblokir di browser dalam aplikasi.',
+        instagram: 'Anda sedang berada di dalam Instagram. Pemasangan diblokir di browser dalam aplikasi.',
+        facebook: 'Anda sedang berada di dalam Facebook atau Messenger. Pemasangan diblokir di browser dalam aplikasi.',
+        line: 'Anda sedang berada di dalam LINE. Pemasangan diblokir di browser dalam aplikasi.',
+        daum: 'Anda sedang berada di dalam aplikasi Daum. Pemasangan diblokir di browser dalam aplikasi.',
+        inapp: 'Anda sedang berada di browser aplikasi lain. Pemasangan diblokir di sana.',
+        ios_inapp: 'Anda sedang berada di browser aplikasi iPhone. Buka di Safari untuk memasang.',
+        ios: 'Di iPhone, gunakan tombol Bagikan Safari untuk menambahkan ke layar utama.',
+        samsung: 'Di Samsung Internet, tambahkan dari menu.',
+        android: 'Di Chrome, pasang dari menu.',
+        android_other: 'Di menu browser Anda, pilih Tambahkan ke layar utama.',
+        desktop: 'Di PC, gunakan ikon pemasangan di bilah alamat.'
+      },
+      steps: {
+        kakao: ['Ketuk ⋮ atau ⋯ di kanan atas (atau bawah).', 'Pilih “Buka di browser lain” → Chrome.', 'Di Chrome, ketuk “Unduh aplikasi” lagi untuk memasang.'],
+        naver: ['Ketuk ⋮ di kanan atas.', 'Pilih “Buka di browser lain”.', 'Di Chrome, ketuk “Unduh aplikasi” lagi.'],
+        instagram: ['Ketuk ⋯ di kanan atas.', 'Pilih “Buka di browser”.', 'Di browser, ketuk “Unduh aplikasi” lagi.'],
+        facebook: ['Ketuk ⋯ di kanan atas.', 'Pilih “Buka di browser”.', 'Di browser, ketuk “Unduh aplikasi” lagi.'],
+        line: ['Ketuk ⋯ di kanan atas.', 'Pilih “Buka di browser”.', 'Di browser, ketuk “Unduh aplikasi” lagi.'],
+        daum: ['Ketuk ⋮ atau ⋯ di kanan atas.', 'Pilih “Buka di browser”.', 'Di browser, ketuk “Unduh aplikasi” lagi.'],
+        inapp: ['Ketuk ⋮ atau ⋯ di kanan atas.', 'Pilih “Buka di browser”.', 'Di browser, ketuk “Unduh aplikasi” lagi.'],
+        ios_inapp: ['Ketuk ⋯ di kanan atas.', 'Pilih “Buka di Safari”.', 'Bagikan Safari (⬆️) → “Tambahkan ke Layar Utama” → “Tambah”.'],
+        ios: ['Ketuk tombol Bagikan di bawah Safari (⬆️).', 'Gulir ke bawah dan ketuk “Tambahkan ke Layar Utama”.', 'Ketuk “Tambah” — ikon aplikasi muncul di layar Anda.'],
+        samsung: ['Ketuk ≡ di kanan bawah (atau atas) Samsung Internet.', 'Ketuk “Tambahkan ke layar utama”.', 'Ketuk “Tambah” — ikon aplikasi muncul di layar Anda.'],
+        android: ['Ketuk ⋮ di kanan atas Chrome.', 'Ketuk “Pasang aplikasi” atau “Tambahkan ke layar utama”.', 'Ketuk “Pasang” — ikon aplikasi muncul di layar Anda.'],
+        android_other: ['Buka menu browser (⋮ atau ≡).', 'Pilih “Tambahkan ke layar utama”.', 'Ketuk “Tambah” — ikon aplikasi muncul di layar Anda.'],
+        desktop: ['Klik ikon pemasangan di kanan bilah alamat.', 'Jika tidak ada: menu ⋮ → “Pasang aplikasi”.', 'Klik “Pasang” untuk membukanya seperti aplikasi.']
+      }
+    },
+
   };
 
   /* ---------------- 상태 ---------------- */
@@ -277,6 +424,21 @@
       encodeURIComponent(base) + ';end';
   }
 
+  /* 글꼴에 없는 특수문자(⋮ ⋯ ≡)가 □(두부)로 깨지지 않도록 인라인 SVG 아이콘으로 바꾼다. */
+  function svgDots(vertical) {
+    var c = vertical
+      ? '<circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/>'
+      : '<circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/>';
+    return '<svg class="iux-dots" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' + c + '</svg>';
+  }
+  var svgMenu = '<svg class="iux-dots" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  function safeGlyphs(text) {
+    return String(text == null ? '' : text)
+      .replace(/⋮/g, svgDots(true))
+      .replace(/⋯/g, svgDots(false))
+      .replace(/≡/g, svgMenu);
+  }
+
   /* ---------------- 스타일 ---------------- */
   function injectStyle() {
     if (document.getElementById('installux-style')) return;
@@ -314,7 +476,8 @@
         'border:4px solid #e5e7eb;border-top-color:#2563eb;animation:iux-spin .9s linear infinite;}' +
       '@keyframes iux-spin{to{transform:rotate(360deg)}}' +
       '.iux-hint{margin:14px 0 0;font-size:12px;line-height:1.55;color:#64748b;text-align:left;' +
-        'background:#f8fafc;border-radius:10px;padding:10px;}';
+        'background:#f8fafc;border-radius:10px;padding:10px;}' +
+      '.iux-dots{display:inline-block;vertical-align:-2px;margin:0 1px;color:inherit;}';
     var st = document.createElement('style');
     st.id = 'installux-style';
     st.appendChild(document.createTextNode(css));
@@ -417,10 +580,10 @@
     var isInApp = /^(kakao|naver|instagram|facebook|line|daum|inapp)$/.test(key);
     var html = '<div class="iux-ico">📲</div><h2 class="iux-h">' + t('guideTitle') + '</h2>';
     if (opts.dismissed) html += '<p class="iux-p">' + t('dismissed') + '</p>';
-    if (note) html += '<p class="iux-note">' + note + '</p>';
+    if (note) html += '<p class="iux-note">' + safeGlyphs(note) + '</p>';
     html += '<ol class="iux-steps">';
     for (var i = 0; i < steps.length; i++) {
-      html += '<li><span class="iux-n">' + (i + 1) + '</span><span>' + steps[i] + '</span></li>';
+      html += '<li><span class="iux-n">' + (i + 1) + '</span><span>' + safeGlyphs(steps[i]) + '</span></li>';
     }
     html += '</ol>';
     html += '<div class="iux-url">' + appUrl() + '</div>';

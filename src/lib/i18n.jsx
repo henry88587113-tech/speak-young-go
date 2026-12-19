@@ -1,9 +1,10 @@
 /**
- * i18n.jsx — 영고 화면 언어 전환 (한국어·영어·일본어·중국어·스페인어·베트남어)
+ * i18n.jsx — 영고 화면 언어 전환 (한국어·영어·일본어·중국어·스페인어·베트남어·인도네시아어)
  *
  * · 상단 지구본 버튼이나 모바일 언어 버튼에서 언어를 고르면 이 컨텍스트의 lang 이 바뀌고,
  *   useI18n().t('키') 로 화면 문구가 즉시 바뀐다.
- * · 문구 표는 src/lib/i18n-messages/ 아래에 "키": [ko, en, ja, zh, es, vi] 형식으로 모여 있다.
+ * · 문구 표는 src/lib/i18n-messages/ 아래에 "키": [ko, en, ja, zh, es, vi] 형식으로 모여 있고,
+ *   인도네시아어(id)는 id.js 덮어쓰기 표 + 영어 대체로 채운다.
  * · 선택값은 이 브라우저에 저장되어 다음 방문에도 유지된다.
  * · 번역이 없는 키는 한국어 → 키 이름 순서로 대체된다(빈칸이 생기지 않게).
  * · 설치 안내(InstallUX)도 같은 언어를 쓰도록 document.lang 과 InstallUX.setLang 을 함께 맞춘다.
@@ -18,6 +19,7 @@ export const LANGUAGES = [
   { code: "zh", short: "ZH", label: "中文", htmlLang: "zh-CN" },
   { code: "es", short: "ES", label: "Español", htmlLang: "es" },
   { code: "vi", short: "VI", label: "Tiếng Việt", htmlLang: "vi" },
+  { code: "id", short: "ID", label: "Bahasa Indonesia", htmlLang: "id" },
 ];
 
 export const STORAGE_KEY = "younggo_lang";
