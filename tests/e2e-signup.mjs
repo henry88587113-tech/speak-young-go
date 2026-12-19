@@ -47,7 +47,7 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('   [pageerror]', e.message));
 
 const email = `test${Date.now().toString(36)}@younggo.test`;
-const password = 'younggo1234';
+const password = process.env.E2E_TEST_PASSWORD || `Yg-${Date.now().toString(36)}-Aa1!`;
 const name = '테스트학생';
 
 /* ── 1. 회원가입 ── */
