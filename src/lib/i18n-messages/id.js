@@ -249,4 +249,16 @@ export default {
   // ── 데모 도구 접근성 라벨 ───────────────────────────────
   "dock.open": "Buka alat demo",
   "dock.title": "Pasang aplikasi · Alat demo",
+
+  // ── 영고학원 3D 영어 방탈출 배너 ─────────────────────────
+  "d3.badge": "BARU · Pengalaman 3D",
+  "d3.title": "YoungGo Academy 3D English Escape",
+  "d3.desc": "Masuk ke lobi 3D asli YoungGo Academy — beri perintah gerakan dengan suara dan buka pintu dengan soal bahasa Inggris untuk kabur.",
+  "d3.chip1": "🏫 Lobi 3D asli YoungGo Academy",
+  "d3.chip2": "🗣️ 10 gerakan TPR dengan suara",
+  "d3.chip3": "🔑 Buka pintu dengan soal bahasa Inggris",
+  "d3.cta": "🏫 Coba akademi bahasa Inggris 3D →",
+  "d3.hub": "Hub lengkap PLAY ON 3D →",
+  "d3.alt": "YoungGo Academy 3D English Escape — lobi 3D",
+  "d3.live": "LIVE",
 };

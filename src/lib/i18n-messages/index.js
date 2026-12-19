@@ -16,6 +16,7 @@ import pages from "./pages";
 import pages2 from "./pages2";
 import pages3 from "./pages3";
 import aiEscape from "./aiEscape";
+import threeD from "./threeD";
 import reports from "./reports";
 import study from "./study";
 import fsrs from "./fsrs";
@@ -26,7 +27,7 @@ import id from "./id";
 
 export const LANG_ORDER = ["ko", "en", "ja", "zh", "es", "vi", "id"];
 
-const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, reports, study, fsrs, wrongnotebook, battle, desk2];
+const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, threeD, reports, study, fsrs, wrongnotebook, battle, desk2];
 
 const packs = {};
 for (const code of LANG_ORDER) packs[code] = {};
