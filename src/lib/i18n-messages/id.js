@@ -261,4 +261,22 @@ export default {
   "d3.hub": "Hub lengkap PLAY ON 3D →",
   "d3.alt": "YoungGo Academy 3D English Escape — lobi 3D",
   "d3.live": "LIVE",
+
+  // ── 게임 사용 가이드 영상 + PLAY ON 3D 월드 바로가기 ──────
+  "gv.badge": "🎬 Video panduan",
+  "gv.title": "Belajar game YoungGo cukup dengan mengikuti videonya!",
+  "gv.desc": "Panduan bahasa Korea 75 detik yang bisa diikuti siswa SD sekalipun! Pilih game, mainkan, cek buku catatan jawaban salah, ngobrol dengan avatar AI Ava, dan mulai lewat kode QR — 5 langkah mudah.",
+  "gv.chip1": "1️⃣ Pilih game",
+  "gv.chip2": "2️⃣ Mainkan game",
+  "gv.chip3": "3️⃣ Buku jawaban salah",
+  "gv.chip4": "4️⃣ Avatar AI",
+  "gv.chip5": "5️⃣ Mulai dengan QR",
+  "gv.play": "🎬 Tonton video panduan bermain",
+  "gv.playShort": "Tonton video",
+  "gv.modalTitle": "Video panduan bermain game YoungGo (Korea · 75 detik)",
+  "gv.duration": "75 detik · audio Korea · 1080p",
+  "gv.close": "Tutup",
+  "gv.note": "🔊 Nyalakan suaranya ya!",
+  "gv.world": "🌐 Buka Dunia PLAY ON 3D →",
+  "gv.worldDesc": "Dari YoungGo Academy 3D English Escape sampai dunia 3D Dokdo, kelas, dan kafe — semua di satu tempat!",
 };

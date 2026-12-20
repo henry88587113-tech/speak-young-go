@@ -2,6 +2,7 @@ import React from "react";
 import { useOutletContext } from "react-router-dom";
 import HeroSection from "../components/landing/HeroSection";
 import ThreeDEscapeSection from "../components/landing/ThreeDEscapeSection";
+import GameGuideVideoSection from "../components/landing/GameGuideVideoSection";
 import AiEscapeSection from "../components/landing/AiEscapeSection";
 import WhySection from "../components/landing/WhySection";
 import HowToSection from "../components/landing/HowToSection";
@@ -23,6 +24,7 @@ export default function Landing() {
     <div>
       <HeroSection user={user} />
       <ThreeDEscapeSection />
+      <GameGuideVideoSection />
       <AiEscapeSection />
       <WhySection />
       <HowToSection />
