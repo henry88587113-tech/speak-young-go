@@ -13,6 +13,7 @@
  *  3) 교정 결과에 맞춘 튜터의 다음 영어 질문 + 추천 답변 칩
  *  4) 원장님 ON/OFF 설정(브라우저 저장) — 학생 메뉴·공개 사이트 체험에 함께 반영
  */
+import { buildMemoryGreeting } from './tutorMemory.js';
 
 /* ────────────────────────────── 1. 시나리오 ────────────────────────────── */
 
@@ -1211,12 +1212,50 @@ const RESPONDERS = {
 
 function praiseFor(issues) {
   if (!issues.length) return 'Perfect sentence!';
-  if (issues.length === 1) return 'Good try! I fixed one small thing for you.';
-  return 'Nice effort! Let\'s polish a few things together.';
+  if (issues.length === 1) return 'Nice try! I said the natural sentence — repeat after me.';
+  return 'Good effort! Listen to the natural sentence and say it with me.';
+}
+
+/* 내장 엔진용 한국어 → 영어 에코 (외부 AI 가 없을 때도 "Oh, you meant '...'!" 로 부드럽게 잇는다) */
+const KO_ECHO_BANK = [
+  { re: /배고|배가\s*고/, en: "I'm hungry.", q: 'Are you hungry now?' },
+  { re: /피곤|졸려/, en: "I'm tired.", q: 'Did you sleep well last night?' },
+  { re: /좋아해|좋아요|좋아$/, en: 'I like it.', q: 'What do you like about it?' },
+  { re: /싫어|싫어요/, en: "I don't like it.", q: 'Why don\'t you like it?' },
+  { re: /모르|몰라/, en: "I don't know.", q: 'That\'s okay — let\'s find out together.' },
+  { re: /괜찮아|괜찮아요/, en: "I'm okay.", q: 'Good to hear! How is your day going?' },
+  { re: /반가워|반가워요/, en: 'Nice to meet you.', q: 'Where are you from?' },
+  { re: /고마워|감사/, en: 'Thank you.', q: 'You\'re welcome! What would you like to talk about?' },
+  { re: /사랑해/, en: 'I love you.', q: 'That\'s sweet! Who do you love the most?' },
+  { re: /행복해|기뻐/, en: "I'm happy.", q: 'What made you happy today?' },
+  { re: /심심해/, en: "I'm bored.", q: 'What do you usually do when you are bored?' },
+  { re: /바빠/, en: "I'm busy.", q: 'What are you busy with these days?' },
+  { re: /잘\s*지내|잘지내/, en: "I'm good.", q: 'What have you been doing lately?' },
+  { re: /이름은?\s*([가-힣A-Za-z]{1,12})/, en: '', q: 'Nice to meet you! How old are you?' },
+];
+
+function echoFromKorean(text) {
+  const raw = String(text || '');
+  for (const entry of KO_ECHO_BANK) {
+    const m = raw.match(entry.re);
+    if (!m) continue;
+    if (!entry.en) {
+      const name = String(m[1] || '').replace(/(이에요|예요|입니다|이라고|라고|이야|야|은|는|이|가)$/g, '').trim();
+      const okName = name && !/[가-힣]{3,}/.test(name);
+      return {
+        en: okName ? `My name is ${name}.` : 'My name is Jueun.',
+        q: entry.q,
+      };
+    }
+    return { en: entry.en, q: entry.q };
+  }
+  return null;
 }
 
 /**
  * 교정 결과를 반영해 튜터의 다음 영어 질문을 만든다.
+ *  · 메아리 교정(Echo Correction): 틀린 문장은 "Wrong!" 없이 올바른 문장을 자연스럽게 되받아 말한다.
+ *  · 한국어로 말해도 "Oh, you meant '...'!" 로 영어로 부드럽게 이어 준다.
  * @returns {{english:string, korean:string, chips:string[], praise:string, coachTip:string|null}}
  */
 export function buildTutorTurn({ scenarioId = 'intro', turnIndex = 0, studentText = '', correction = null }) {
@@ -1225,13 +1264,32 @@ export function buildTutorTurn({ scenarioId = 'intro', turnIndex = 0, studentTex
   const issues = correction?.issues || [];
   const tips = correction?.tips || [];
 
-  if (correction?.isKorean) {
+  if (correction?.isKorean || /[가-힣]/.test(String(studentText || ''))) {
+    const echo = echoFromKorean(studentText || correction?.original);
+    if (echo?.en) {
+      const chips = [echo.en];
+      for (const chip of scenario.chips || []) {
+        if (chips.length >= 3) break;
+        if (!chips.some((c) => c.toLowerCase() === chip.toLowerCase())) chips.push(chip);
+      }
+      return {
+        english: `Oh, you meant "${echo.en}"! Let's say it together in English. ${echo.q}`,
+        korean: `아, "${echo.en}"라는 뜻이구나! 한국어로 말해도 괜찮아 — 영어로는 이렇게 말해. ${echo.q}`,
+        chips,
+        praise: '',
+        coachTip: '영어로 한 번 따라 말해 보면 더 잘 기억에 남아요.',
+        echo: echo.en,
+      };
+    }
+    const fallbackChips = (scenario.chips || []).slice(0, 3);
+    const firstChip = fallbackChips[0] || 'I like playing games.';
     return {
-      english: "Let's try it in English! You can say: \"I like playing games.\" Now, what do you like to do?",
-      korean: '영어로 말해 볼까? "I like playing games." 처럼 말할 수 있어. 그럼 넌 뭐 하는 걸 좋아해?',
-      chips: ['I like playing games.', 'I like watching movies.', 'I like listening to music.'],
-      praise: '영어로 한 번 더 말해 볼까요?',
-      coachTip: '영어로 말하면 튜터가 문법과 발음을 바로 고쳐 줄 수 있어요.',
+      english: `Oh, you meant it in Korean! That's okay — let's say it in English together. You can say: "${firstChip}" Now, what would you like to tell me?`,
+      korean: `아, 한국어로 말했구나! 괜찮아 — 영어로 같이 말해 보자. "${firstChip}" 처럼 말할 수 있어. 그럼 무슨 말을 하고 싶었어?`,
+      chips: fallbackChips,
+      praise: '',
+      coachTip: '한국어로 말해도 괜찮아요. Ava가 영어로 바꿔 줄게요.',
+      echo: '',
     };
   }
 
@@ -1241,20 +1299,31 @@ export function buildTutorTurn({ scenarioId = 'intro', turnIndex = 0, studentTex
     korean: scenario.opener_ko,
     chips: scenario.chips,
   };
-  const coachTip = tips.length ? tips[0] : null;
+  const coachTip = tips.length ? tips[0] : (issues.length ? (issues[0].why || null) : null);
+  /* 메아리 교정 — 틀린 부분이 있으면 올바른 문장을 먼저 자연스럽게 되받아 말한다 */
+  const headedEnglish = issues.length && corrected
+    ? `Oh, you mean "${corrected}"! ${reply.english}`
+    : reply.english;
+  const headedKorean = issues.length && corrected
+    ? `아, "${corrected}"라고 말하는 거구나! ${reply.korean}`
+    : reply.korean;
 
   return {
-    english: reply.english,
-    korean: reply.korean,
+    english: headedEnglish,
+    korean: headedKorean,
     chips: reply.chips,
     praise: praiseFor(issues),
     coachTip,
   };
 }
 
-/** 학생 첫 화면용 인사 메시지 */
-export function buildOpening(scenarioId) {
+/** 학생 첫 화면용 인사 메시지 — 기억이 있으면 "Hi! Last time you talked about ..." 로 잇는다 */
+export function buildOpening(scenarioId, memory = null) {
   const s = getScenario(scenarioId);
+  if (scenarioId === 'intro' && memory) {
+    const greeting = buildMemoryGreeting(s, memory);
+    if (greeting) return greeting;
+  }
   return {
     english: s.opener,
     korean: s.opener_ko,

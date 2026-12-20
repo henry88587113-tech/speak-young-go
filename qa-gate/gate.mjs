@@ -384,6 +384,132 @@ console.log('== 5-d) 방탈출 공부/대회 오답 분리 — 대회 재도전�
   }
 }
 
+console.log('== 5-e) AI 아바타 0원 업그레이드 (지난 대화 기억 · 메아리 교정 · 힌트 3개)');
+{
+  // 2026-12-20: 스피킹맥스(맥스 AI) 스타일을 추가 과금 0원으로 따라붙는다.
+  //  · 지난 대화 기억(최대 5줄, localStorage) → 시스템 프롬프트 주입 · 다음 접속 인사
+  //  · 메아리 교정("Wrong!" 금지 · 올바른 문장 되받아 말하기 + 1줄 팁)
+  //  · 한국어로 답해도 "Oh, you meant '...'!" 로 영어 이어 가기
+  //  · 말하기 추천 힌트 3개 (💡 힌트 보기) — 항상 정확히 3개
+  const { recordTutorTurn, buildMemoryPromptBlock, buildMemoryGreeting, MAX_MEMORY_LINES } = await import('../src/lib/tutorMemory.js');
+  const { buildGeminiSystemInstruction } = await import('../src/lib/tutorPrompt.js');
+  const { buildHints } = await import('../src/lib/tutorHints.js');
+  const { buildTutorTurn, buildOpening, correctEnglish } = await import('../src/lib/aiTutor.js');
+  const { askFastTutor } = await import('../src/lib/fastTutor.js');
+
+  // ① 기억 — 최근 5줄을 넘지 않고, 다음 접속 인사에 반영된다
+  let mem = recordTutorTurn(null, { studentText: 'My name is Jueun. I like playing soccer.', now: 1 });
+  mem = recordTutorTurn(mem, { studentText: "I'm going to meet my friends.", issues: [{ from: 'I goed', to: 'I went' }], now: 2 });
+  if (!Array.isArray(mem.memos) || mem.memos.length === 0 || mem.memos.length > MAX_MEMORY_LINES) {
+    r.fail('기억 5줄', `memos ${mem.memos?.length} — 1~${MAX_MEMORY_LINES}줄이어야 함`);
+  }
+  if (!mem.memos.some((l) => l.includes('Jueun')) || !mem.memos.some((l) => l.includes('playing soccer'))) {
+    r.fail('기억 추출', `이름·취미가 메모에 없음: ${JSON.stringify(mem.memos)}`);
+  }
+  const block = buildMemoryPromptBlock(mem);
+  if (!block.includes('LEARNER MEMORY') || !block.includes('- Name: Jueun')) {
+    r.fail('기억 프롬프트', '기억 블록이 비었거나 이름이 빠짐');
+  }
+  const greet = buildOpening('intro', mem);
+  if (!/^Hi, Jueun! Last time you talked about /.test(greet.english)) {
+    r.fail('기억 인사', `다음 접속 인사가 기억을 잇지 않음: ${greet.english}`);
+  }
+  if (buildOpening('intro', null).english.includes('Last time you talked')) {
+    r.fail('기억 인사', '기억이 없는데도 기억 인사가 나옴');
+  }
+  if (buildMemoryGreeting({ chips: [] }, { memos: [] })) {
+    r.fail('기억 인사', '빈 기억인데 인사 문구가 생김');
+  }
+
+  // ② 시스템 프롬프트 — /api/tutor(fastTutor) 와 Gemini 모두 메아리 교정 · 한국어 에코 · 기억을 포함
+  const realFetch = globalThis.fetch;
+  let captured = null;
+  globalThis.fetch = async (url, init) => {
+    captured = JSON.parse(init.body);
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true, provider: 'groq',
+        data: { reply_en: 'Oh, you went there! Fun.', reply_ko: '아, 갔구나!', praise_ko: '', correction: { has_issues: false, corrected: '', issues: [], tip_ko: '' }, chips: [] },
+      }),
+    };
+  };
+  try {
+    await askFastTutor({ scenarioId: 'free', scenario: { title: 'Free talk', goal: 'talk' }, history: [], studentText: 'I goed to the park.', memory: mem });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const fastPrompt = String(captured?.systemPrompt || '');
+  for (const [label, needle] of [
+    ['메아리 교정 규칙', 'ECHO STYLE'],
+    ['"Wrong!" 금지', 'never say "Wrong!"'],
+    ['한국어 에코 규칙', 'Oh, you meant'],
+    ['지난 대화 기억 주입', 'LEARNER MEMORY'],
+    ['기억 이름', '- Name: Jueun'],
+  ]) {
+    if (!fastPrompt.includes(needle)) r.fail('/api/tutor 프롬프트', `${label}(${needle}) 누락`);
+  }
+  if (fastPrompt.indexOf('TOP RULE') >= fastPrompt.indexOf('[SAY]')) {
+    r.fail('/api/tutor 프롬프트', 'TOP RULE 이 [SAY] 보다 앞에 있어야 함');
+  }
+  const gemPrompt = buildGeminiSystemInstruction({ scenarioId: 'free', scenario: { title: 'Free talk', goal: 'talk' }, memory: mem });
+  for (const [label, needle] of [
+    ['메아리 교정 규칙', 'ECHO STYLE'],
+    ['"Wrong!" 금지', 'never say "Wrong!"'],
+    ['한국어 에코 규칙', 'Oh, you meant'],
+    ['지난 대화 기억 주입', 'LEARNER MEMORY'],
+  ]) {
+    if (!gemPrompt.includes(needle)) r.fail('Gemini 프롬프트', `${label}(${needle}) 누락`);
+  }
+  if (buildGeminiSystemInstruction({ scenarioId: 'intro', scenario: { title: 't', goal: 'g' }, memory: null }).includes('- Name: Jueun')) {
+    r.fail('Gemini 프롬프트', '기억이 없는데 기억이 주입됨');
+  }
+
+  // ③ 내장 엔진 폴백 — 한국어 · 틀린 문장을 "Wrong!" 없이 에코
+  const koTurn = buildTutorTurn({ scenarioId: 'intro', studentText: '배고파', correction: { isKorean: true, original: '배고파', corrected: '배고파', issues: [], tips: [] } });
+  if (!koTurn.english.startsWith('Oh, you meant "I\'m hungry."!')) {
+    r.fail('내장 한국어 에코', `한국어 답변 에코가 다름: ${koTurn.english}`);
+  }
+  const corr = correctEnglish('I goed to the park.');
+  const echoTurn = buildTutorTurn({ scenarioId: 'free', studentText: 'I goed to the park.', correction: corr });
+  if (!echoTurn.english.startsWith('Oh, you mean "I went to the park."!') || !echoTurn.coachTip) {
+    r.fail('내장 메아리 교정', `틀린 문장 에코/팁 누락: ${echoTurn.english} / ${echoTurn.coachTip}`);
+  }
+  if (/\bWrong\b/i.test(koTurn.english) || /\bWrong\b/i.test(echoTurn.english)) {
+    r.fail('내장 메아리 교정', '화면 문구에 Wrong 이 나오면 안 됨');
+  }
+
+  // ④ 힌트 3개 — 모든 시나리오에서 정확히 3개 · 중복 없음
+  for (const sid of ['intro', 'travel', 'cafe', 'school', 'business', 'interview', 'grammar', 'free']) {
+    const list = buildHints({ chips: [], tutorText: '', scenarioId: sid });
+    const unique = new Set(list.map((h) => String(h.en).toLowerCase()));
+    if (list.length !== 3 || unique.size !== 3 || list.some((h) => !String(h.en || '').trim())) {
+      r.fail('말하기 힌트 3개', `${sid} — ${list.length}개 (중복 제외 ${unique.size}개)`);
+    }
+  }
+  const chipFirst = buildHints({ chips: ['My own answer.', 'Second one.'], tutorText: 'What did you do yesterday?', scenarioId: 'school' });
+  if (chipFirst[0].en !== 'My own answer.' || chipFirst.length !== 3) {
+    r.fail('말하기 힌트 3개', `AI chips 우선/보충 실패: ${JSON.stringify(chipFirst.map((h) => h.en))}`);
+  }
+
+  // ⑤ 새 화면 문구(💡 힌트 · 🧠 기억) 6개 언어 + 화면이 쓰는 키 존재
+  const aiTable = (await import('../src/lib/i18n-messages/aiEscape.js')).default;
+  for (const key of ['tutor.hintToggle', 'tutor.hintTitle', 'tutor.hintTap', 'tutor.hintRead', 'tutor.memory.title', 'tutor.memory.clear']) {
+    const list = aiTable[key];
+    if (!Array.isArray(list) || list.length !== 6 || list.some((s) => !String(s || '').trim())) {
+      r.fail('아바타 업그레이드 문구', `${key} — 6개 언어가 모두 채워지지 않음`);
+    }
+  }
+  const tutorPageSrc = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'pages', 'AiTutorPage.jsx'), 'utf8');
+  for (const m of tutorPageSrc.matchAll(/t\('(tutor\.(?:hintToggle|hintTitle|hintTap|hintRead|memory\.title|memory\.clear))'\)/g)) {
+    if (!aiTable[m[1]]) r.fail('아바타 업그레이드 문구', `화면이 쓰는 키가 없음: ${m[1]}`);
+  }
+  for (const testId of ['tutor-hint-toggle', 'tutor-hint-panel', 'tutor-hint-item-send', 'tutor-hint-speak', 'tutor-memory-card', 'tutor-memory-line', 'tutor-memory-clear']) {
+    if (!tutorPageSrc.includes(`data-testid="${testId}"`)) r.fail('아바타 업그레이드 화면', `data-testid 누락: ${testId}`);
+  }
+  console.log('   기억 5줄·기억 인사·메아리/한국어 프롬프트 2경로·내장 폴백·힌트 3개(8시나리오)·문구 6개 언어 검사');
+}
+
 console.log('== 6) 번역 t 가림(TDZ) 정적 검사');
 {
   // `const t = setTimeout(...)` 처럼 지역 변수 t 가 i18n 번역 함수 t를 가리면

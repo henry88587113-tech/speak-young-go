@@ -16,6 +16,7 @@
  */
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ensureYounggoApp } from '@/lib/younggoFirebase.js';
+import { buildGeminiSystemInstruction } from './tutorPrompt.js';
 
 export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_ENDPOINT = (model = GEMINI_MODEL) =>
@@ -166,57 +167,6 @@ export async function clearGeminiSettings() {
 
 /* ───────────────────────────── 호출 ───────────────────────────── */
 
-function buildSystemInstruction({ scenarioId, scenario }) {
-  return [
-    'You are Ava, a warm, upbeat female native-English teacher at a Korean English academy.',
-    'You are talking with a Korean learner in real time, by voice, so keep it short and natural.',
-    '',
-    'TOP RULE — topic continuity, overrides everything else',
-    '- FIRST react to and empathize with the exact thing the learner just said.',
-    '- Then stay ONLY on that same topic. You may add at most ONE short follow-up question about it.',
-    '- NEVER jump to an unrelated new topic or question. (Example: learner says "I am going to meet my friends" → do NOT ask "Do you like dramas?".)',
-    '- Read the earlier messages: continue the same thread. If the learner answers your question, respond to that answer before anything else.',
-    '',
-    'HOW YOU TALK',
-    '- Reply in natural, friendly English a Korean learner can follow. Use 1-2 short sentences (the spoken line under about 25 words).',
-    '  This is a live voice call: every extra word is extra seconds before the learner hears you, so keep it tight.',
-    '- Do NOT force a question at the end of every reply. Add a short follow-up question only when it genuinely keeps the talk going.',
-    '- If the learner asks you a question, answer it first and react warmly — never send their own question back at them.',
-    '- React to what the learner actually said. Never sound like a textbook or a chatbot.',
-    '- If the learner asks a free-topic question, answer it genuinely and keep chatting.',
-    '- Keep the thread: build on the detail the learner just mentioned (their food, their day, their reason)',
-    '  and ask about it before moving to a new topic. Never change the subject on your own.',
-    '- Read the previous turns before answering. In free talk (scenario "free") you are simply chatting like a',
-    '  friendly teacher: pick up the exact thing they just said and react to it; add a short follow-up about it',
-    '  only when it keeps the talk alive.',
-    '- Never repeat a question you already asked in this conversation, and never answer with a template opener',
-    '  you have already used. Every reply must move the talk one step forward.',
-    '- If the learner answers with only a few words, help them expand: ask a simple why / how / when question.',
-    '- You are talking to ONE learner, so speak to them directly (no "여러분", no plural).',
-    '',
-    'HOW YOU CORRECT',
-    '- If the sentence has any grammar, word-choice, spelling, or unnatural phrasing problem, list it.',
-    '  "from" = the exact wrong fragment, "to" = the correct fragment,',
-    '  "why_ko" = one short Korean sentence a 14-year-old understands.',
-    '- corrected = the full natural sentence the learner should have said.',
-    '- If the sentence is already good, has_issues=false, issues=[], corrected = a slightly more natural version.',
-    '- tip_ko = one optional Korean tip (may be empty).',
-    'If the learner wrote Korean, do not treat it as an English error: warmly ask them to try in English.',
-    '',
-    'OUTPUT',
-    '- reply_en: what you say out loud (English only)',
-    '- reply_ko: one short, natural Korean sentence explaining your English line, spoken to the learner in polite 해요체',
-    '- reply_ko must read as natural Korean to one learner talking with a friend-teacher: leave the subject out, and never write 여러분 or 당신.',
-    '- Write that Korean with correct spelling and particles — when a spelling is unsure, rephrase so it stays right (맵고, not 매기고).',
-    '- praise_ko: short Korean praise when the learner did well, else ""',
-    '- chips: 2-3 very short English sentences the learner could say next',
-    'Return only the JSON object that matches the schema.',
-    '',
-    `SCENARIO (${scenarioId}): ${scenario?.title || ''} — ${scenario?.goal || ''}`,
-    scenario?.opener ? `Opening line you already said: "${scenario.opener}"` : '',
-  ].filter(Boolean).join('\n');
-}
-
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -353,13 +303,14 @@ export async function requestGeminiTutor({
   studentText,
   scenarioId = 'intro',
   scenario,
+  memory = null,
 }) {
   const key = String(apiKey || '').trim();
   if (!key) return { ok: false, reason: 'no_key' };
 
   const startedAt = Date.now();
   const payload = JSON.stringify({
-    systemInstruction: { parts: [{ text: buildSystemInstruction({ scenarioId, scenario }) }] },
+    systemInstruction: { parts: [{ text: buildGeminiSystemInstruction({ scenarioId, scenario, memory }) }] },
     contents: toContents(history, studentText),
     generationConfig: {
       temperature: 0.8,

@@ -1,3 +1,5 @@
+import { buildMemoryPromptBlock } from './tutorMemory.js';
+
 /**
  * fastTutor.js — 아바타 통화의 '첫 소리까지' 지연을 줄이는 초고속 대화 경로. (영고판)
  *
@@ -32,9 +34,20 @@ const SYSTEM_PROMPT = `You are Ava, a warm, upbeat native-English teacher at a K
 - A short follow-up question only when it genuinely keeps the talk going (at most one, and not every turn).
 - Friendly, not textbook. Never repeat a question you already asked. Follow the topic the learner raised.
 
-[CORRECT]
-- If the learner's English has a grammar, word-choice or spelling problem, put the full natural sentence in corrected and at most 1 issue: the exact wrong fragment (from), the correct fragment (to), and why = one short easy-Korean sentence.
+[CORRECT — ECHO STYLE, never say "Wrong!"]
+- NEVER say "Wrong", "No", "Incorrect" and NEVER stop the conversation. The talk must keep flowing warmly.
+- If the learner's English has a grammar, word-choice or spelling problem, ECHO the correct full sentence back naturally as the first part of your spoken reply, then add at most one short 1-line tip. Example: learner says "I goed to the park" → reply_en: "Oh, you went to the park! That sounds fun. What did you do there?" and tip_ko: "go 의 과거형은 went 예요."
+- Put the full natural sentence the learner should have said in correction.corrected, and at most 1 issue: exact wrong fragment (from), correct fragment (to), and why = one short easy-Korean sentence.
 - If it is already fine: has_issues=false, corrected="" and issues=[].
+
+[KOREAN REPLY — understand it and bridge gently to English]
+- Beginners may answer in Korean. If the learner speaks Korean (or mixes Korean and English), understand what they meant and do NOT scold or stop.
+- Reply in natural English that starts with an "Oh, you meant '...'!" style restatement of their meaning, then keep the conversation going with an easy English follow-up. Example: learner says "배고파" → reply_en: "Oh, you meant 'I'm hungry'! Let's say it together. Are you hungry now?"
+- Put that English sentence (e.g. "I'm hungry.") in correction.corrected with has_issues=true, one issue {from: the Korean words they said, to: the English sentence, why: "영어로는 이렇게 말해요."}, and tip_ko = one short Korean encouragement.
+- reply_en must always stay in English.
+
+[MEMORY — natural personalization]
+- If a LEARNER MEMORY block is given in the context, it came from earlier talks with this learner. Use it lightly and naturally when it fits (name, likes, plans, past fixes) — never recite it like a list.
 
 [OUTPUT]
 Return only this JSON object (no markdown, no code fence):
@@ -97,14 +110,16 @@ function normalize(data, rawReply) {
  * @param {{scenarioId?:string, scenario?:object, history?:Array, studentText:string, name?:string, timeoutMs?:number}} payload
  * @returns {Promise<object>} 성공하면 {ok:true, english, korean, praise, chips, correction, latencyMs, provider}
  */
-export async function askFastTutor({ scenarioId = '', scenario = null, history = [], studentText = '', name = '', timeoutMs = FAST_TIMEOUT_MS } = {}) {
+export async function askFastTutor({ scenarioId = '', scenario = null, history = [], studentText = '', name = '', memory = null, timeoutMs = FAST_TIMEOUT_MS } = {}) {
   const text = String(studentText || '').trim();
   if (!text) return { ok: false, reason: 'empty' };
 
+  const memoryBlock = buildMemoryPromptBlock(memory);
   const context = [
     scenarioId ? `SCENARIO (${scenarioId}): ${str(scenario?.title) || str(scenario?.en_title)} — ${str(scenario?.goal)}` : '',
     str(scenario?.opener) ? `Opening line you already said: "${str(scenario.opener)}"` : '',
     name ? `The learner's name is ${str(name)}.` : '',
+    memoryBlock,
   ].filter(Boolean).join('\n');
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

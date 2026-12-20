@@ -138,6 +138,12 @@ export default {
   'tutor.avatar.native': ['원어민 선생님', 'Native teacher', 'ネイティブの先生', '外教老师', 'Profesora nativa', 'Giáo viên bản ngữ'],
   'tutor.avatar.sub': ['AI 영어 선생님 · 언제나 여기 있어요', 'AI English teacher · always here', 'AI英語の先生・いつもここに', 'AI英语老师 · 一直在', 'Profesora de inglés IA · siempre aquí', 'Giáo viên tiếng Anh AI · luôn ở đây'],
   'tutor.correction.title': ['이렇게 고치면 자연스러워요', 'Here is the natural way', 'こう直すと自然です', '这样改更自然', 'Así suena natural', 'Sửa như thế này sẽ tự nhiên'],
+  'tutor.hintToggle': ['힌트 보기', 'Show hints', 'ヒントを見る', '查看提示', 'Ver pistas', 'Xem gợi ý'],
+  'tutor.hintTitle': ['이 질문에 이렇게 답해 보세요', 'Try answering like this', 'この質問にこう答えてみましょう', '可以这样回答这个问题', 'Prueba a responder así', 'Thử trả lời như thế này'],
+  'tutor.hintTap': ['문장을 누르면 바로 보내요', 'Tap a sentence to send it', '文を押すとすぐ送信', '点句子即可发送', 'Toca una frase para enviarla', 'Chạm câu để gửi ngay'],
+  'tutor.hintRead': ['읽어 주기', 'Read aloud', '読み上げ', '朗读', 'Leer en voz alta', 'Đọc to'],
+  'tutor.memory.title': ['지난 대화 기억', 'What Ava remembers', '前回の会話の記憶', '上次对话的记忆', 'Lo que Ava recuerda', 'Điều Ava nhớ'],
+  'tutor.memory.clear': ['기억 지우기', 'Clear memory', '記憶を消す', '清除记忆', 'Borrar memoria', 'Xóa trí nhớ'],
 
   // ── 미로 방탈출 ──────────────────────────────────────────
   'esc.tag': ['영어 미로 방탈출', 'MAZE ESCAPE · English quiz escape', 'MAZE ESCAPE・英語クイズ脱出', 'MAZE ESCAPE · 英语问答逃脱', 'MAZE ESCAPE · escape con preguntas', 'MAZE ESCAPE · thoát mê cung bằng câu hỏi'],

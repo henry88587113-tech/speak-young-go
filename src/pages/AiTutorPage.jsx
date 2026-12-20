@@ -4,7 +4,7 @@ import {
   Mic, MicOff, Square, Send, Volume2, VolumeX, RotateCcw, Sparkles,
   Phone, PhoneOff, Loader2, Wand2, AlertCircle, MessageSquare, Gamepad2, ChevronRight,
   KeyRound, PlugZap, Eye, EyeOff, ShieldCheck, Zap, Trash2, ExternalLink, Lock, Mail,
-  Timer, History,
+  Timer, History, Lightbulb, Brain,
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
@@ -33,6 +33,10 @@ import {
   testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
 } from '@/lib/geminiTutor';
 import { askFastTutor } from '@/lib/fastTutor';
+import {
+  loadTutorMemory, saveTutorMemory, clearTutorMemory, emptyTutorMemory, recordTutorTurn,
+} from '@/lib/tutorMemory';
+import { buildHints } from '@/lib/tutorHints';
 import {
   GUEST_TRIAL_LIMIT, getTrialUsed, addTrialTurn, onTrialChange,
 } from '@/lib/tutorTrial';
@@ -73,6 +77,9 @@ export default function AiTutorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [scenarioId, setScenarioId] = useState('intro');
+  /* 지난 대화 기억 — 이 기기 localStorage 에 최근 5줄(이름·좋아하는 것·계획·자주 틀린 표현) */
+  const [memory, setMemory] = useState(() => loadTutorMemory());
+  const [hintOpen, setHintOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -148,6 +155,9 @@ export default function AiTutorPage() {
   const beginListeningRef = useRef(null);
   const endCallRef = useRef(null);
   const scenarioRef = useRef(scenarioId);
+  /* 메아리·기억이 있는 이전 대화의 ref — 통화·전송 콜백에서 최신값을 즉시 본다 */
+  const memoryRef = useRef(memory);
+  const hintPanelRef = useRef(null);
   const historyRef = useRef([]);
   const geminiRef = useRef(gemini);
   const startCallRef = useRef(null);
@@ -168,6 +178,16 @@ export default function AiTutorPage() {
   const callMinutes = assignment?.minutes || DEFAULT_CALL_MINUTES;
 
   useEffect(() => { soundRef.current = soundOn; writeBool(SOUND_KEY, soundOn); }, [soundOn]);
+  useEffect(() => { memoryRef.current = memory; }, [memory]);
+
+  /* 💡 힌트 보기를 열면 힌트 패널이 화면 안으로 들어오게 부드럽게 스크롤한다 */
+  useEffect(() => {
+    if (!hintOpen) return undefined;
+    const id = requestAnimationFrame(() => {
+      try { hintPanelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* noop */ }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [hintOpen]);
   useEffect(() => { recLangRef.current = recLang; }, [recLang]);
   useEffect(() => { callTipRef.current = callTip; writeBool(CALL_TIP_KEY, callTip); }, [callTip]);
   useEffect(() => { scenarioRef.current = scenarioId; }, [scenarioId]);
@@ -513,14 +533,14 @@ export default function AiTutorPage() {
     setEngineNotice('');
     setInput('');
     setCallHeard('');
-    const opening = buildOpening(id);
+    const opening = buildOpening(id, memoryRef.current);
     setMessages([
       { id: `t-open-${Date.now()}`, role: 'tutor', english: opening.english, korean: opening.korean, chips: opening.chips },
     ]);
   }, [stopAllAudio]);
 
   useEffect(() => {
-    const opening = buildOpening('intro');
+    const opening = buildOpening('intro', memoryRef.current);
     setMessages([
       { id: `t-open-${Date.now()}`, role: 'tutor', english: opening.english, korean: opening.korean, chips: opening.chips },
     ]);
@@ -886,6 +906,7 @@ export default function AiTutorPage() {
         history: historyRef.current,
         studentText: text,
         name: identity.name,
+        memory: memoryRef.current,
       });
       if (fast.ok) {
         bumpAiUsage({ turns: 1 }).catch(() => {});
@@ -923,6 +944,7 @@ export default function AiTutorPage() {
         studentText: text,
         scenarioId: scenarioRef.current,
         scenario: getScenario(scenarioRef.current),
+        memory: memoryRef.current,
       });
       if (g.ok) {
         reply = {
@@ -958,6 +980,19 @@ export default function AiTutorPage() {
     }
     setLastEngine(usedEngine);
     historyRef.current = [...historyRef.current, { role: 'student', text }, { role: 'tutor', text: reply.english }].slice(-12);
+
+    /* 지난 대화 기억 갱신 — 이름·좋아하는 것·계획·자주 틀린 표현을 최근 5줄로 저장(0원 · 이 기기) */
+    try {
+      const memIssues = geminiCorrection?.issues?.length ? geminiCorrection.issues : (correction?.issues || []);
+      const nextMemory = recordTutorTurn(memoryRef.current, {
+        studentText: text,
+        issues: memIssues,
+        scenarioTitle: getScenario(scenarioRef.current)?.en_title || '',
+      });
+      memoryRef.current = nextMemory;
+      saveTutorMemory(nextMemory);
+      setMemory(nextMemory);
+    } catch (e) { /* 기억 저장에 실패해도 대화는 계속된다 */ }
 
     // 전화 통화 중(fromCall)에는 5턴 제한으로 통화를 강제 종료하지 않는다!
     // 통화는 오직 5분 타이머(시간 종료)나 수동 대화 종료로만 끝난다.
@@ -1133,6 +1168,24 @@ export default function AiTutorPage() {
   }), [t]);
 
   const avatarListening = listening || (callActive && callState === 'listening');
+  /* 💡 힌트 3개 — 지금 AI 질문(마지막 튜터 메시지)의 chips 를 우선 쓰고, 모자라면 질문 핵심어 힌트 은행으로 채운다 */
+  const lastTutorMessage = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].role === 'tutor') return messages[i];
+    }
+    return null;
+  }, [messages]);
+  const hints = useMemo(() => buildHints({
+    chips: lastTutorMessage?.chips || [],
+    tutorText: lastTutorMessage?.english || '',
+    scenarioId,
+  }), [lastTutorMessage, scenarioId]);
+
+  const clearMemory = useCallback(() => {
+    const blank = clearTutorMemory() || emptyTutorMemory();
+    memoryRef.current = blank;
+    setMemory(blank);
+  }, []);
   /* 화상통화 자막의 한국어 줄 — 지금 읽고 있는 메시지의 번역 */
   const callCaptionKo = (() => {
     if (!playingId) return '';
@@ -1380,6 +1433,32 @@ export default function AiTutorPage() {
             </button>
           )}
 
+          {/* 🧠 지난 대화 기억 — 이 기기에 저장된 최근 5줄(이름·취미·계획·자주 틀린 표현) */}
+          {memory.memos?.length > 0 && (
+            <div className="rounded-2xl border border-secondary/25 bg-secondary/[0.04] p-3" data-testid="tutor-memory-card">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold text-primary">
+                  <Brain className="h-3.5 w-3.5 text-secondary" /> {t('tutor.memory.title')}
+                </p>
+                <button
+                  type="button"
+                  onClick={clearMemory}
+                  data-testid="tutor-memory-clear"
+                  className="text-[10px] font-semibold text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-rose-600"
+                >
+                  {t('tutor.memory.clear')}
+                </button>
+              </div>
+              <ul className="space-y-0.5">
+                {memory.memos.map((line) => (
+                  <li key={line} className="text-[11px] leading-relaxed text-primary/75" data-testid="tutor-memory-line">
+                    · {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* 시나리오 */}
           <div className="rounded-2xl border border-border bg-white p-3">
             <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
@@ -1613,6 +1692,66 @@ export default function AiTutorPage() {
                 <span className="hidden sm:inline">{t('tutor.send')}</span>
               </button>
             </div>
+            {/* 💡 말하기 추천 힌트 3개 — 초보자가 말문이 막혀도 바로 따라 읽거나 눌러 보낼 수 있다 */}
+            <div className="mt-2">
+              <button
+                type="button"
+                onClick={() => setHintOpen((v) => !v)}
+                disabled={trialOver}
+                aria-expanded={hintOpen}
+                data-testid="tutor-hint-toggle"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40',
+                  hintOpen
+                    ? 'border-amber-400 bg-amber-100 text-amber-900'
+                    : 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                )}
+              >
+                <Lightbulb className="h-3.5 w-3.5" /> {t('tutor.hintToggle')}
+                <ChevronRight className={cn('h-3 w-3 transition-transform', hintOpen && 'rotate-90')} />
+              </button>
+              {hintOpen && (
+                <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50/60 p-2" data-testid="tutor-hint-panel" ref={hintPanelRef}>
+                  <p className="mb-1.5 text-[10px] font-bold text-amber-800/80">
+                    {t('tutor.hintTitle')} · {t('tutor.hintTap')}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {hints.map((hint, i) => (
+                      <li key={hint.en} className="flex items-stretch gap-1.5" data-testid="tutor-hint-item">
+                        <button
+                          type="button"
+                          onClick={() => speak(hint.en, `hint-${i}`)}
+                          aria-label={t('tutor.hintRead')}
+                          title={t('tutor.hintRead')}
+                          data-testid="tutor-hint-speak"
+                          className={cn(
+                            'flex w-8 shrink-0 items-center justify-center rounded-lg border transition',
+                            playingId === `hint-${i}`
+                              ? 'border-amber-400 bg-amber-100 text-amber-900'
+                              : 'border-amber-200 bg-white text-amber-700 hover:bg-amber-100'
+                          )}
+                        >
+                          <Volume2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => send(hint.en)}
+                          disabled={busy}
+                          data-testid="tutor-hint-item-send"
+                          className="min-w-0 flex-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-left transition hover:border-amber-400 hover:bg-amber-50 disabled:opacity-50"
+                        >
+                          <span className="block text-[12px] font-semibold leading-snug text-primary">{hint.en}</span>
+                          {isKo && hint.ko && (
+                            <span className="mt-0.5 block text-[10px] leading-snug text-muted-foreground">{hint.ko}</span>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
             <p className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
               <Wand2 className="h-3 w-3" /> {t('tutor.hint')}
               {listening && <span className="ml-1 font-semibold text-rose-500">● REC</span>}
