@@ -71,7 +71,11 @@ export default function LearnerDashboard() {
         site: "younggo",
         game: r.game_type || "game",
         at: r.completed_date || r.played_at || r.created_date,
-        minutes: r.time_spent_seconds ? Math.max(1, Math.round(r.time_spent_seconds / 60)) : 1,
+        // 옛 기록의 이상값(3시간 초과)은 1분으로 보정해 그래프가 망가지지 않게 한다.
+        minutes: (() => {
+          const sec = Number(r.time_spent_seconds) || 0;
+          return sec > 0 && sec <= 10800 ? Math.max(1, Math.round(sec / 60)) : 1;
+        })(),
         score: r.score || 0,
         total: r.questions_total || 0,
         accuracy: r.questions_total
