@@ -7,6 +7,7 @@
 
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
+import { recordUnifiedSession } from "@/lib/unifiedHistory";
 
 /**
  * 게임 결과를 서버 함수를 통해 저장 (서버 재검증 포함)
@@ -60,6 +61,27 @@ export async function saveGameResult({
       answers,
     });
     console.log(`✅ [${gameType}] 결과 저장 완료 (서버 검증)`, response.data);
+    // 📊 통합 학습 관리 — 4개 사이트 공용 기록(best-effort · 저장 흐름을 막지 않는다)
+    try {
+      const total = Number(totalCount) || 0;
+      const correct = Number(correctCount) || 0;
+      Promise.resolve(base44.auth.me())
+        .then((me) =>
+          recordUnifiedSession({
+            site: "younggo",
+            game: gameType,
+            minutes: timeSpentSeconds ? Math.max(1, Math.round(timeSpentSeconds / 60)) : 1,
+            score: Number(score) || 0,
+            total,
+            accuracy: total > 0 ? Math.round((correct / total) * 100) : 0,
+            wrongItems: (Array.isArray(wrongWords) ? wrongWords : []).map((w) =>
+              typeof w === "string" ? { item: w } : w
+            ),
+            email: (me && me.email) || "",
+          })
+        )
+        .catch(() => {});
+    } catch (e) { /* 무시 */ }
     // 저장 직후 마이페이지·대시보드·랭킹이 옛 캐시(5분 fresh)를 보여 주지 않도록
     // 캐시된 조회를 무효화한다 — 게임을 마치고 바로 돌아와도 방금 기록이 보인다.
     try {

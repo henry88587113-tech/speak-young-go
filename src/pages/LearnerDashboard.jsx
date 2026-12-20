@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
 import ShareButton from "@/components/ShareButton";
 import { gameLabel } from "@/lib/homeworkStatus";
+import UnifiedHistoryTab from "@/components/mypage/UnifiedHistoryTab";
 
 const LEVEL_NAMES = { 1: "Starter", 2: "Beginner", 3: "Elementary", 4: "Pre-Intermediate", 5: "Intermediate", 6: "Upper-Intermediate", 7: "Advanced", 8: "Expert", 9: "Master", 10: "Champion" };
 const GOAL_KEYS = { toeic: "goal.toeic", csat: "goal.csat", conversation: "goal.conversation", elementary: "goal.elementary", middle_high: "goal.middle_high" };
@@ -20,6 +21,8 @@ const GOAL_KEYS = { toeic: "goal.toeic", csat: "goal.csat", conversation: "goal.
 export default function LearnerDashboard() {
   const { user } = useOutletContext();
   const { t } = useI18n();
+  // 마이페이지 탭 — 기존 내 학습 기록 / 4개 사이트 공용 📊 통합 학습 관리
+  const [tab, setTab] = React.useState("overview");
 
   // UserProfile 데이터
   const { data: profile } = useQuery({
@@ -59,6 +62,24 @@ export default function LearnerDashboard() {
     queryFn: () => base44.entities.HomeworkCompletion.filter({ learner_id: user?.id }, "-completed_at", 10),
     enabled: !!user?.id,
   });
+
+  // 기존 영고 학습 기록(LearningResult)을 통합 기록으로 한 번 가져오기 — 중복 id 는 건너뜀
+  const unifiedSeed = React.useMemo(
+    () =>
+      (learningResults || []).map((r) => ({
+        id: `younggo:${r.id}`,
+        site: "younggo",
+        game: r.game_type || "game",
+        at: r.completed_date || r.played_at || r.created_date,
+        minutes: r.time_spent_seconds ? Math.max(1, Math.round(r.time_spent_seconds / 60)) : 1,
+        score: r.score || 0,
+        total: r.questions_total || 0,
+        accuracy: r.questions_total
+          ? Math.round(((r.questions_correct || 0) / r.questions_total) * 100)
+          : r.accuracy || 0,
+      })),
+    [learningResults]
+  );
 
   const todaySentence = DAILY_SENTENCES[new Date().getDate() % DAILY_SENTENCES.length];
 
@@ -167,6 +188,40 @@ export default function LearnerDashboard() {
         />
       </div>
 
+      {/* 마이페이지 탭 — 내 학습 기록 / 📊 통합 학습 관리 */}
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="마이페이지 탭">
+        {[
+          { key: "overview", label: "📋 내 학습 기록" },
+          { key: "unified", label: "📊 통합 학습 관리" },
+        ].map((item) => {
+          const on = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(item.key)}
+              className={`rounded-full border px-4 py-2 text-sm font-bold transition ${
+                on
+                  ? "border-primary bg-primary text-white shadow-sm"
+                  : "border-border bg-white text-muted-foreground hover:border-primary/40 hover:text-primary"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "unified" ? (
+        <UnifiedHistoryTab
+          email={user?.email || ""}
+          seed={unifiedSeed}
+          seedKey={`${unifiedSeed.length}:${learningResults[0]?.id || ""}`}
+        />
+      ) : (
+        <>
       {/* 밀린 숙제 — 알림 벨과 같은 판정, 누르면 바로 그 게임으로 */}
       {pendingAlerts.length > 0 && (
         <Card className="mb-6 p-5 rounded-2xl border-2 border-accent/40 bg-accent/5">
@@ -375,6 +430,8 @@ export default function LearnerDashboard() {
           <Link to="/report"><FileText className="w-5 h-5 mr-2" /> {t("dash.viewReport")}</Link>
         </Button>
       </div>
+        </>
+      )}
     </div>
   );
 }
