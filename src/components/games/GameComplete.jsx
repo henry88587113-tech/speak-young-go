@@ -13,8 +13,13 @@ import { useI18n } from "@/lib/i18n";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
 import { GameStageButton } from "@/components/games/GameStageShell";
+import { trackLiveActivity } from "@/lib/liveActivityTracker";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
+  // 👥 관제탑 「실제 사람 실시간 활동」 — 한 판을 끝까지 마치고 결과 화면이 뜨면 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
+  useEffect(() => {
+    try { trackLiveActivity('game_complete'); } catch (e) { /* 무시 */ }
+  }, []);
   const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();

@@ -9,6 +9,7 @@ import {
   BATTLE_MAX_PLAYERS, BATTLE_POLL_MS, battleCurrentIndex, getBattleRoom, normalizeBattleCode, rankBattlePlayers,
 } from '@/lib/battleRoom.js';
 import { qrSvg } from '@/lib/qrEncode.js';
+import { trackLiveActivity } from '@/lib/liveActivityTracker';
 
 /**
  * BattleStage — 줌 화면 공유용 16:9 실시간 중계화면 (#/battle/s/:code)
@@ -271,6 +272,11 @@ export default function BattleStage() {
   const currentIndex = room ? battleCurrentIndex(room) : 0;
   const playing = room?.status === 'playing';
   const isFinished = room?.status === 'finished';
+
+  // 👥 관제탑 「실제 사람 실시간 활동」 — 대결이 끝나고 결과(우승자) 화면이 뜨면 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
+  useEffect(() => {
+    if (isFinished) { try { trackLiveActivity('game_complete'); } catch (e) { /* 무시 */ } }
+  }, [isFinished]);
 
   const selectedPlayer = useMemo(() => {
     if (!ranked.length) return null;

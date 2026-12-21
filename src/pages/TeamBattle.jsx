@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ref, set, remove, onValue, off, push, get } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { base44 } from "@/api/base44Client";
+import { trackLiveActivity } from "@/lib/liveActivityTracker";
 
 const GAME_TYPES = [
   { id: "typing", name: "타이핑 배틀", emoji: "⌨️", color: "#3B82F6" },
@@ -142,6 +143,10 @@ export default function TeamBattle() {
   const myIdRef = useRef(null);
   const [systemMsg, setSystemMsg] = useState("");
   const [showSoloResult, setShowSoloResult] = useState(false);
+  // 👥 관제탑 「실제 사람 실시간 활동」 — 개인전 순위 결과 화면이 뜨면 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
+  useEffect(() => {
+    if (showSoloResult) { try { trackLiveActivity('game_complete'); } catch (e) { /* 무시 */ } }
+  }, [showSoloResult]);
 
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");

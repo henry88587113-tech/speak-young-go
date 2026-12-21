@@ -31,6 +31,7 @@ import { fireEscapeConfetti } from '@/lib/confetti';
 import { useI18n } from '@/lib/i18n';
 import { useTypingFocusGate } from '@/lib/typingFocus';
 import { cn } from '@/lib/utils';
+import { trackLiveActivity } from '@/lib/liveActivityTracker';
 
 const SCORE_CORRECT = 100;
 const SCORE_WRONG = -25;
@@ -635,6 +636,8 @@ export default function EscapePage() {
     quizRef.current = null;
     setQuiz(null);
     setScreen('result');
+    // 👥 관제탑 「실제 사람 실시간 활동」 — 방탈출 탈출 성공 = 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
+    try { trackLiveActivity('game_complete'); } catch (e) { /* 무시 */ }
     // 탈출 성공 — 문을 열고 빠져나온 순간의 팡파레 (동작 줄이기 사용자는 자동으로 건너뜀)
     fireEscapeConfetti();
     const code = roomRef.current?.code;

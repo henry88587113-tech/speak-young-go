@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { LEVEL_TEST_QUESTIONS } from "../lib/gameData";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import { fireWinConfetti } from "@/lib/confetti";
 import { useI18n } from "@/lib/i18n";
+import { trackLiveActivity } from "@/lib/liveActivityTracker";
 
 const PARTS = ["part1", "part2", "part3", "part4", "part5"];
 const PART_NAMES = ["lvt.part1", "lvt.part2", "lvt.part3", "lvt.part4", "lvt.part5"];
@@ -35,6 +36,10 @@ export default function LevelTest() {
   const [selected, setSelected] = useState(null);
   const [correctByPart, setCorrectByPart] = useState({ part1: 0, part2: 0, part3: 0, part4: 0, part5: 0 });
   const [showResult, setShowResult] = useState(false);
+  // 👥 관제탑 「실제 사람 실시간 활동」 — 레벨 테스트 결과 화면이 뜨면 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
+  useEffect(() => {
+    if (showResult) { try { trackLiveActivity('game_complete'); } catch (e) { /* 무시 */ } }
+  }, [showResult]);
   const [resultLevel, setResultLevel] = useState(1);
 
   const globalIdx = partIdx * 10 + qIdx + 1;
