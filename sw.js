@@ -1,7 +1,8 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
-   ⚠️ 2026-12-22 수정 (younggo-v40) — "영고 불러오는 중…" 무한 멈춤 원인 제거
+   ⚠️ 2026-12-22 수정 (younggo-v41) — 내 공부 이력: 60동사·10팩·시제 표현·문장 나열(yg3d_scramble_progress_v1) 연동
+   · 2026-12-22 수정 (younggo-v40) — "영고 불러오는 중…" 무한 멈춤 원인 제거
    · 예전에는 .js/.css 요청이 실패하면 caches.match('./index.html') 로 떨어져,
      모듈 스크립트 자리에 HTML 이 와 버려 "Unexpected token '<' / Failed to fetch dynamically imported module" 이 났다.
      (느린 통신·일시 끊김·새 배포 직후에 스플래시에서 영영 멈춤)
@@ -12,7 +13,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v40';
+const CACHE = 'younggo-v41';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
