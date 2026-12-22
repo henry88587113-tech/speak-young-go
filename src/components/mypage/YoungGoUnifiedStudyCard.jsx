@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import {
   YOUNGGO_3D_URL,
   YOUNGGO_3D_VERBS_URL,
+  YOUNGGO_3D_SCRAMBLE_URL,
   computeStudySummary,
   readLocalWrongCount,
   readThreeDProgress,
@@ -26,7 +27,7 @@ const COACH_MSG_KEY = {
 /**
  * 📚 내 공부 이력 — 영고 × 영고학원 3D 통합 공부 카드
  *  · 왼쪽: 영고 공부(게임 판수 · 평균 점수 · 정확도 · 연속 학습 + 🧱 문장 만들기 웹진 1클릭)
- *  · 오른쪽: 영고학원 3D(동사 액션 챌린지 진행 · 따라 말하기 · 3D 방탈출) + 바로 가기 버튼
+ *  · 오른쪽: 영고학원 3D(동사 액션 챌린지 60동사·10팩·시제 표현 · 문장 나열 · 3D 방탈출) + 바로 가기 버튼
  *  · 아래: 부족한 항목 다정한 코칭 배너 + 바로 가기 버튼
  *  · 외부 비용 0 (서버 호출 없음 · 이 기기 기록 + 넘겨받은 게임 결과 props)
  */
@@ -195,6 +196,40 @@ export default function YoungGoUnifiedStudyCard({ results = [], profile = null, 
             <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-all" style={{ width: `${verbPct}%` }} />
           </div>
 
+          {/* 시제별 표현(현재·과거·미래) 진행 — tenseVerbs 실제 저장값 */}
+          <div data-testid="unified-world-tenses" className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-sky-100 bg-sky-50/60 px-2.5 py-1.5">
+            <p className="break-keep text-[11px] font-black text-slate-800">⏳ {t("sc.tensesLabel")}</p>
+            <p data-testid="unified-world-tenses-value" className="break-keep text-[11.5px] font-black text-slate-900">
+              {t("sc.tensesValue", {
+                done: world.expressionsDone,
+                total: world.expressionsTotal,
+                present: world.tensePresent,
+                past: world.tensePast,
+                future: world.tenseFuture,
+              })}
+            </p>
+          </div>
+
+          {/* 🧩 영어 문장 나열 (yg3d_scramble_progress_v1) — 완료 레벨 · 다시 볼 문장 */}
+          <div data-testid="unified-world-scramble" className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <p className="break-keep text-[11px] font-black text-slate-800">🧩 {t("sc.scrambleLabel")}</p>
+              <p data-testid="unified-world-scramble-value" className="break-keep text-[11.5px] font-black text-slate-900">
+                {t("sc.scrambleValue", { done: world.scrambleLevelsDone, total: world.scrambleLevelsTotal, n: world.scrambleReview })}
+              </p>
+            </div>
+            <a
+              href={YOUNGGO_3D_SCRAMBLE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="unified-world-scramble-cta"
+              data-href={YOUNGGO_3D_SCRAMBLE_URL}
+              className="mt-1.5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-emerald-500 px-3 py-2 text-center text-xs font-black text-white shadow-sm transition hover:bg-emerald-600"
+            >
+              {t("sc.scrambleCta")}
+            </a>
+          </div>
+
           <div data-testid="unified-world-escape" className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/50 px-2.5 py-2">
             <p className="break-keep text-[11px] font-black text-slate-800">🔑 {t("sc.escapeLabel")}</p>
             <p className="text-[11.5px] font-black text-slate-900">
@@ -280,6 +315,7 @@ export default function YoungGoUnifiedStudyCard({ results = [], profile = null, 
       </div>
 
       <p className="mt-2.5 break-keep text-[11px] font-bold text-slate-500">🎯 {t("sc.goalLine")}</p>
+      <p data-testid="unified-device-note" className="mt-1.5 break-keep text-[11px] font-semibold text-slate-500">{t("sc.deviceNote")}</p>
     </section>
   );
 }

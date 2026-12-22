@@ -3,20 +3,26 @@
  *
  *  · 영고 공부  : 게임 한 판 기록(LearningResult) → 판수 · 평균 점수 · 정확도 · 연속 학습일 + 복습할 오답 수
  *  · 영고학원 3D: younggo-3d-escape 가 같은 도메인(henry88587113-tech.github.io) localStorage 에 저장하는
- *      - `yg3d_verbs_progress_v1` : 동사 액션 챌린지 진행 { unlocked, completed:{packId:{at,count}}, verbs:{packId:[id]}, say }
- *      - `yg3d_plays_v1`          : 3D 영어 방탈출 한 판 기록 배열 [{ score, correct, total, completed, durationMs, endedAt }]
- *    를 그대로 읽어서 동사 완료 수 · 완료 팩 · 따라 말하기 횟수 · 방탈출 판수/탈출/최고점을 보여 준다.
+ *      - `yg3d_verbs_progress_v1`      : 동사 액션 챌린지 진행 { unlocked, completed:{packId:{at,count}}, verbs:{packId:[id]},
+ *                                       tenseVerbs:{present|past|future:{packId:[id]}}, say }  (10팩 · 60동사 × 3시제 = 180표현)
+ *      - `yg3d_plays_v1`              : 3D 영어 방탈출 한 판 기록 배열 [{ score, correct, total, completed, durationMs, endedAt }]
+ *      - `yg3d_scramble_progress_v1`  : 🧩 영어 문장 나열 진행 { levelDone:{level:{...at}}, sentences:{level:{id:{...}}}, review:[...], stats:{plays}, lastLevel }
+ *    를 그대로 읽어서 동사 완료 수 · 완료 팩 · 시제 표현 수 · 따라 말하기 횟수 · 방탈출 판수/탈출/최고점 · 문장 나열 진행을 보여 준다.
  *  · 외부 비용 0 · 서버 호출 없음(이 기기 기록 기준). 순수 계산 함수는 node 테스트에서도 쓴다.
  */
 import { loadWrongNotebook } from "./wrongAnswerNotebook.js";
 
 export const YG3D_VERBS_KEY = "yg3d_verbs_progress_v1";
 export const YG3D_PLAYS_KEY = "yg3d_plays_v1";
-export const YG3D_TOTAL_PACKS = 3;
-export const YG3D_TOTAL_VERBS = 18;
+export const YG3D_SCRAMBLE_KEY = "yg3d_scramble_progress_v1";
+export const YG3D_TOTAL_PACKS = 10;
+export const YG3D_TOTAL_VERBS = 60;
+export const YG3D_SCRAMBLE_TOTAL_LEVELS = 5;
+export const YG3D_TENSE_KEYS = ["present", "past", "future"];
 
 export const YOUNGGO_3D_URL = "https://henry88587113-tech.github.io/younggo-3d-escape/";
 export const YOUNGGO_3D_VERBS_URL = "https://henry88587113-tech.github.io/younggo-3d-escape/#/verbs";
+export const YOUNGGO_3D_SCRAMBLE_URL = "https://henry88587113-tech.github.io/younggo-3d-escape/#/scramble";
 
 function toNum(v) {
   const n = Number(v);
@@ -49,11 +55,30 @@ export function readThreeDVerbs({ storage } = {}) {
 
   const completedMap = o.completed && typeof o.completed === "object" ? o.completed : {};
   const verbsMap = o.verbs && typeof o.verbs === "object" ? o.verbs : {};
+  const tenseMap = o.tenseVerbs && typeof o.tenseVerbs === "object" ? o.tenseVerbs : {};
 
   const packsCompleted = Object.keys(completedMap).length;
   const doneVerbIds = new Set();
   Object.values(verbsMap).forEach((list) => {
     if (Array.isArray(list)) list.forEach((id) => { if (id != null) doneVerbIds.add(String(id)); });
+  });
+
+  // 시제별 완료 동사(tenseVerbs.present/past/future[packId]) — 과거·미래 표현도 함께 집계
+  const tenseSets = {};
+  YG3D_TENSE_KEYS.forEach((tn) => {
+    const bucket = tenseMap[tn] && typeof tenseMap[tn] === "object" ? tenseMap[tn] : {};
+    const set = new Set();
+    Object.values(bucket).forEach((list) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((id) => { if (id != null) { const s = String(id); set.add(s); doneVerbIds.add(s); } });
+    });
+    // 예전(1~3팩 시절) 저장은 verbs 맵이 곧 현재형이다
+    if (tn === "present" && set.size === 0) {
+      Object.values(verbsMap).forEach((list) => {
+        if (Array.isArray(list)) list.forEach((id) => { if (id != null) set.add(String(id)); });
+      });
+    }
+    tenseSets[tn] = set;
   });
 
   let lastAt = "";
@@ -66,6 +91,10 @@ export function readThreeDVerbs({ storage } = {}) {
     unlocked: Math.max(1, toNum(o.unlocked) || 1),
     packsCompleted,
     verbsDone: doneVerbIds.size,
+    tensePresent: tenseSets.present.size,
+    tensePast: tenseSets.past.size,
+    tenseFuture: tenseSets.future.size,
+    expressionsDone: tenseSets.present.size + tenseSets.past.size + tenseSets.future.size,
     say: Math.max(0, toNum(o.say)),
     lastAt,
   };
@@ -102,15 +131,55 @@ export function readThreeDEscape({ storage } = {}) {
   };
 }
 
-/** 영고학원 3D 전체 요약(동사 + 방탈출) */
+/** 영고학원 3D 🧩 영어 문장 나열 기록(localStorage `yg3d_scramble_progress_v1`) 읽기 */
+export function readThreeDScramble({ storage } = {}) {
+  const st = getStorage(storage);
+  let raw = null;
+  try { raw = st ? st.getItem(YG3D_SCRAMBLE_KEY) : null; } catch (e) { raw = null; }
+  const o = parseJson(raw, {}) || {};
+
+  const levelDone = o.levelDone && typeof o.levelDone === "object" ? o.levelDone : {};
+  let levelsDone = 0;
+  let lastAt = "";
+  Object.entries(levelDone).forEach(([k, v]) => {
+    const n = Number(k);
+    if (!Number.isFinite(n) || n <= 0) return;
+    levelsDone += 1;
+    const at = String((v && v.at) || "");
+    if (at && at > lastAt) lastAt = at;
+  });
+
+  const review = Array.isArray(o.review) ? o.review.filter((r) => r && typeof r === "object") : [];
+  const sentences = o.sentences && typeof o.sentences === "object" ? o.sentences : {};
+  let sentencesDone = 0;
+  Object.values(sentences).forEach((lv) => {
+    if (lv && typeof lv === "object") sentencesDone += Object.keys(lv).length;
+  });
+  const stats = o.stats && typeof o.stats === "object" ? o.stats : {};
+
+  return {
+    levelsDone,
+    reviewCount: review.length,
+    sentencesDone,
+    plays: Math.max(0, toNum(stats.plays)),
+    lastLevel: Math.max(0, toNum(o.lastLevel)),
+    lastAt,
+    has: levelsDone > 0 || review.length > 0 || sentencesDone > 0 || toNum(stats.plays) > 0,
+  };
+}
+
+/** 영고학원 3D 전체 요약(동사 + 방탈출 + 문장 나열) */
 export function readThreeDProgress({ storage } = {}) {
   const verbs = readThreeDVerbs({ storage });
   const escape = readThreeDEscape({ storage });
+  const scramble = readThreeDScramble({ storage });
+  const lastAt = [verbs.lastAt, escape.lastAt, scramble.lastAt].filter(Boolean).sort().pop() || "";
   return {
     verbs,
     escape,
-    has: verbs.verbsDone > 0 || verbs.packsCompleted > 0 || verbs.say > 0 || escape.plays > 0,
-    lastAt: verbs.lastAt > escape.lastAt ? verbs.lastAt : escape.lastAt,
+    scramble,
+    has: verbs.verbsDone > 0 || verbs.packsCompleted > 0 || verbs.say > 0 || escape.plays > 0 || scramble.has,
+    lastAt,
   };
 }
 
@@ -154,6 +223,7 @@ export function computeStudySummary({
   threeD = null,
   totalPacks = YG3D_TOTAL_PACKS,
   totalVerbs = YG3D_TOTAL_VERBS,
+  totalScrambleLevels = YG3D_SCRAMBLE_TOTAL_LEVELS,
 } = {}) {
   const rows = Array.isArray(results) ? results.filter(Boolean) : [];
   const games = rows.length;
@@ -181,17 +251,32 @@ export function computeStudySummary({
 
   const v = (threeD && threeD.verbs) || {};
   const e = (threeD && threeD.escape) || {};
+  const sc = (threeD && threeD.scramble) || {};
+  const clampVerbs = (n) => Math.min(totalVerbs, Math.max(0, toNum(n)));
+  const tensePresent = clampVerbs(v.tensePresent);
+  const tensePast = clampVerbs(v.tensePast);
+  const tenseFuture = clampVerbs(v.tenseFuture);
+  const expressionsTotal = totalVerbs * YG3D_TENSE_KEYS.length;
   const world = {
-    verbsDone: Math.min(totalVerbs, Math.max(0, toNum(v.verbsDone))),
+    verbsDone: clampVerbs(v.verbsDone),
     verbsTotal: totalVerbs,
     packsCompleted: Math.min(totalPacks, Math.max(0, toNum(v.packsCompleted))),
     packsTotal: totalPacks,
     unlocked: Math.max(1, toNum(v.unlocked) || 1),
     say: Math.max(0, toNum(v.say)),
+    tensePresent,
+    tensePast,
+    tenseFuture,
+    expressionsDone: Math.min(expressionsTotal, tensePresent + tensePast + tenseFuture),
+    expressionsTotal,
     escapePlays: Math.max(0, toNum(e.plays)),
     escapeCompleted: Math.max(0, toNum(e.completed)),
     escapeBest: Math.max(0, toNum(e.bestScore)),
     escapeAccuracy: Math.max(0, Math.min(100, toNum(e.accuracy))),
+    scrambleLevelsDone: Math.min(totalScrambleLevels, Math.max(0, toNum(sc.levelsDone))),
+    scrambleLevelsTotal: totalScrambleLevels,
+    scrambleReview: Math.max(0, toNum(sc.reviewCount)),
+    scrambleLastLevel: Math.min(totalScrambleLevels, Math.max(0, toNum(sc.lastLevel))),
     has: !!(threeD && threeD.has),
   };
 

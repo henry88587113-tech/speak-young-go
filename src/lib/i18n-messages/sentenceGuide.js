@@ -94,17 +94,17 @@ export default {
 
   // ── 영고학원 3D 연결 ────────────────────────────────────
   "sg.worldTitle": ["영고학원 3D에서 동사 연습하기", "Practice verbs in YoungGo Academy 3D", "ヨンゴ学院3Dで動詞を練習しよう", "在 YoungGo学院3D 练动词", "Practica verbos en YoungGo Academy 3D", "Luyện động từ trong YoungGo Academy 3D"],
-  "sg.worldDesc": ["3D 아바타와 18동사 액션 챌린지로 보고 · 듣고 · 따라 말해요!", "See, listen and say along with the 3D avatar in the 18-verb action challenge!", "3Dアバターと18動詞のアクションチャレンジで見て・聞いて・まねて言おう！", "和3D角色一起看、听、跟说18个动词动作挑战！", "¡Mira, escucha y repite con el avatar 3D en el reto de 18 verbos!", "Xem, nghe và nhại theo avatar 3D trong thử thách 18 động từ!"],
+  "sg.worldDesc": ["3D 아바타와 60동사 액션 챌린지로 보고 · 듣고 · 따라 말해요!", "See, listen and say along with the 3D avatar in the 60-verb action challenge!", "3Dアバターと60動詞のアクションチャレンジで見て・聞いて・まねて言おう！", "和3D角色一起看、听、跟说60个动词动作挑战！", "¡Mira, escucha y repite con el avatar 3D en el reto de 60 verbos!", "Xem, nghe và nhại theo avatar 3D trong thử thách 60 động từ!"],
   "sg.worldCta": ["🎬 영고학원 3D에서 동사 연습하기 →", "🎬 Practice verbs in YoungGo Academy 3D →", "🎬 ヨンゴ学院3Dで動詞を練習する →", "🎬 去 YoungGo学院3D 练动词 →", "🎬 Practicar verbos en YoungGo Academy 3D →", "🎬 Luyện động từ trong YoungGo Academy 3D →"],
   "sg.worldAria": ["영고학원 3D 동사 액션 챌린지 열기", "Open the YoungGo Academy 3D verb action challenge", "ヨンゴ学院3Dの動詞アクションチャレンジを開く", "打开 YoungGo学院3D 动词动作挑战", "Abrir el reto de verbos 3D", "Mở thử thách động từ 3D"],
-  "sg.worldNote": ["영고학원 3D 영어 방탈출 · 제자리 동사 액션 챌린지 (1~3팩 · 18동사)", "YoungGo Academy 3D English Escape · In-place verb action challenge (packs 1–3 · 18 verbs)", "ヨンゴ学院3D英語脱出・その場で動詞アクションチャレンジ（1〜3パック・18動詞）", "YoungGo学院3D 英语逃脱 · 原地动词动作挑战（1~3包 · 18个动词）", "YoungGo Academy 3D English Escape · Reto de verbos en el sitio (packs 1–3 · 18 verbos)", "YoungGo Academy 3D English Escape · Thử thách động từ tại chỗ (gói 1–3 · 18 động từ)"],
+  "sg.worldNote": ["영고학원 3D 영어 방탈출 · 제자리 동사 액션 챌린지 (10팩 · 60동사 · 3시제 180표현)", "YoungGo Academy 3D English Escape · In-place verb action challenge (10 packs · 60 verbs · 180 tense expressions)", "ヨンゴ学院3D英語脱出・その場で動詞アクションチャレンジ（10パック・60動詞・3時制180表現）", "YoungGo学院3D 英语逃脱 · 原地动词动作挑战（10包 · 60个动词 · 3时态180个表达）", "YoungGo Academy 3D English Escape · Reto de verbos en el sitio (10 packs · 60 verbos · 180 expresiones)", "YoungGo Academy 3D English Escape · Thử thách động từ tại chỗ (10 gói · 60 động từ · 180 biểu đạt 3 thì)"],
   "sg.toMyLearning": ["📋 내 학습으로", "📋 My learning", "📋 学習記録へ", "📋 去我的学习", "📋 Mi aprendizaje", "📋 Học tập của tôi"],
   "sg.to3DHome": ["🏫 영고학원 3D 바로 가기 →", "🏫 Open YoungGo Academy 3D →", "🏫 ヨンゴ学院3Dへ →", "🏫 打开 YoungGo学院3D →", "🏫 Ir a YoungGo Academy 3D →", "🏫 Mở YoungGo Academy 3D →"],
 
   // ── 📚 내 공부 이력 통합 카드 (영고 × 영고학원 3D) ──────
   "sc.title": ["내 공부 이력", "My study record", "私の学習記録", "我的学习记录", "Mi historial de estudio", "Lịch sử học tập của tôi"],
   "sc.badge": ["영고 × 영고학원 3D 통합", "YoungGo × Academy 3D", "ヨンゴ × ヨンゴ学院3D 統合", "YoungGo × 学院3D 整合", "YoungGo × Academia 3D", "YoungGo × Học viện 3D hợp nhất"],
-  "sc.subtitle": ["영고에서 게임으로 공부한 기록과 영고학원 3D의 동사·방탈출 기록을 한눈에!", "See your YoungGo game study and your Academy 3D verb·escape records at a glance!", "ヨンゴでゲームで学んだ記録と、ヨンゴ学院3Dの動詞・脱出の記録を一目で！", "一眼看完在 YoungGo 玩游戏学习的记录和学院3D的动词·逃脱记录！", "¡Mira de un vistazo tu estudio con juegos en YoungGo y tus récords de verbos y escape en la Academia 3D!", "Nhìn một chỗ thấy thành tích học bằng game ở YoungGo và thành tích động từ·thoát hiểm ở Học viện 3D!"],
+  "sc.subtitle": ["영고에서 게임으로 공부한 기록과 영고학원 3D의 동사·문장 나열·방탈출 기록을 한눈에!", "See your YoungGo game study and your Academy 3D verb, sentence scramble and escape records at a glance!", "ヨンゴでゲームで学んだ記録と、ヨンゴ学院3Dの動詞・文の並べ替え・脱出の記録を一目で！", "一眼看完在 YoungGo 玩游戏学习的记录和学院3D的动词·句子排列·逃脱记录！", "¡Mira de un vistazo tu estudio con juegos en YoungGo y tus récords de verbos, ordenar oraciones y escape en la Academia 3D!", "Nhìn một chỗ thấy thành tích học bằng game ở YoungGo và thành tích động từ·xếp câu·thoát hiểm ở Học viện 3D!"],
   "sc.younggoTitle": ["영고 English Go", "YoungGo English Go", "ヨンゴ English Go", "YoungGo English Go", "YoungGo English Go", "YoungGo English Go"],
   "sc.younggoSub": ["게임 · 레벨테스트 · 웹교재", "Games · level test · web books", "ゲーム・レベルテスト・ウェブ教材", "游戏 · 等级测试 · 网络教材", "Juegos · test de nivel · libros web", "Game · kiểm tra trình độ · sách web"],
   "sc.worldTitle": ["영고학원 3D", "YoungGo Academy 3D", "ヨンゴ学院3D", "YoungGo学院3D", "YoungGo Academy 3D", "YoungGo Academy 3D"],
@@ -123,6 +123,12 @@ export default {
   "sc.packsValue": ["{done}/{total} 팩", "{done}/{total} packs", "{done}/{total} パック", "{done}/{total} 包", "{done}/{total} packs", "{done}/{total} gói"],
   "sc.sayLabel": ["따라 말하기", "Say along", "まねて言う", "跟说", "Repetir", "Nhại theo"],
   "sc.sayValue": ["{n}번", "{n} times", "{n}回", "{n}次", "{n} veces", "{n} lần"],
+  "sc.tensesLabel": ["시제 표현", "Tense expressions", "時制の表現", "时态表达", "Expresiones por tiempo", "Biểu đạt theo thì"],
+  "sc.tensesValue": ["{done}/{total} 표현 · 현재 {present} · 과거 {past} · 미래 {future}", "{done}/{total} expressions · present {present} · past {past} · future {future}", "{done}/{total} 表現・現在 {present}・過去 {past}・未来 {future}", "{done}/{total} 个表达 · 现在 {present} · 过去 {past} · 将来 {future}", "{done}/{total} expresiones · presente {present} · pasado {past} · futuro {future}", "{done}/{total} biểu đạt · hiện tại {present} · quá khứ {past} · tương lai {future}"],
+  "sc.scrambleLabel": ["문장 나열", "Sentence scramble", "文の並べ替え", "句子排列", "Ordenar oraciones", "Xếp câu"],
+  "sc.scrambleValue": ["{done}/{total} 레벨 (복습 {n})", "{done}/{total} levels (review {n})", "{done}/{total} レベル（復習 {n}）", "{done}/{total} 关（复习 {n}）", "{done}/{total} niveles (repaso {n})", "{done}/{total} cấp độ (ôn {n})"],
+  "sc.scrambleCta": ["🧩 문장 나열 이어하기 →", "🧩 Continue sentence scramble →", "🧩 文の並べ替えを続ける →", "🧩 继续句子排列 →", "🧩 Seguir con ordenar oraciones →", "🧩 Tiếp tục xếp câu →"],
+  "sc.deviceNote": ["※ 현재 기기 브라우저에 저장된 기록이에요. 다른 기기에서도 보려면 영고학원 3D에서 Google 로그인으로 저장해 주세요.", "※ This record is saved in this device's browser. To see it on other devices, sign in with Google in YoungGo Academy 3D to save it.", "※ この記録は今の端末のブラウザに保存されています。他の端末でも見るには、ヨンゴ学院3DでGoogleログインして保存してください。", "※ 此记录保存在当前设备的浏览器中。想在其他设备上查看，请在 YoungGo学院3D 中用 Google 登录保存。", "※ Este registro se guarda en el navegador de este dispositivo. Para verlo en otros dispositivos, inicia sesión con Google en YoungGo Academy 3D.", "※ Bản ghi này được lưu trong trình duyệt của thiết bị này. Để xem trên thiết bị khác, hãy đăng nhập Google trong YoungGo Academy 3D để lưu."],
   "sc.escapeLabel": ["3D 방탈출", "3D escape", "3D脱出", "3D逃脱", "Escape 3D", "Thoát hiểm 3D"],
   "sc.escapePlays": ["{n}판", "{n} plays", "{n}回", "{n}局", "{n} partidas", "{n} ván"],
   "sc.escapeCompleted": ["탈출 {n}번", "{n} escapes", "脱出{n}回", "逃脱{n}次", "{n} escapes", "Thoát {n} lần"],
