@@ -90,12 +90,38 @@ function normalizePlayer(raw, pid) {
   };
 }
 
+/**
+ * 방 상태를 하나의 표준값(waiting · playing · finished)으로 맞춘다.
+ *  · 저장된 값의 대소문자/공백/하이픈이나 옛·다른 이름(lobby, in_progress, ended …)이 와도
+ *    화면이 '이미 시작한 방'으로 잘못 막지 않게 한다.
+ *  · 뮤즈 FAIL(2026-12-22): 대기 중인 방인데 학생 링크가 '이미 시작'으로 막히고
+ *    중계화면이 '문제 1/5 진행 중'으로 보이던 문제의 예방 — 상태가 비어 있거나 모르는 값이면
+ *    실제 시작 기록(started_ms/ended_ms)으로 판단하고, 기록도 없으면 '대기(waiting)'로 본다.
+ */
+export function normalizeBattleStatus(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const s = String(src.status ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (s === 'playing' || s === 'in_progress' || s === 'started' || s === 'live' || s === 'ongoing' || s === 'running' || s === 'active') return 'playing';
+  if (s === 'finished' || s === 'ended' || s === 'closed' || s === 'done' || s === 'complete' || s === 'completed') return 'finished';
+  if (s === 'waiting' || s === 'lobby' || s === 'ready' || s === 'created' || s === 'open' || s === 'idle') return 'waiting';
+  if (num(src.ended_ms) > 0) return 'finished';
+  if (num(src.started_ms) > 0) return 'playing';
+  return 'waiting';
+}
+
+/** 대기 중인 방에 학생이 새로 들어갈 수 있는가 — 실제로 진행 중이거나 끝난 방만 막는다 */
+export function isBattleRoomJoinable(room) {
+  const status = normalizeBattleStatus(room);
+  return status === 'waiting';
+}
+
 function normalizeRoom(raw) {
   if (!raw) return null;
   const playersMap = raw.players && typeof raw.players === 'object' && !Array.isArray(raw.players) ? raw.players : {};
   const players = Object.entries(playersMap).map(([pid, p]) => normalizePlayer(p, pid));
   return {
     ...raw,
+    status: normalizeBattleStatus(raw),
     code: String(raw.code || '').toUpperCase(),
     questions: Array.isArray(raw.questions) ? raw.questions : [],
     players,
@@ -236,7 +262,7 @@ export async function joinBattleRoom(code, { name } = {}) {
     }, { merge: true });
     return { room: normalizeRoom(await readRaw(db, clean)), rejoined: true };
   }
-  if (room.status !== 'waiting') return { error: 'already_started' };
+  if (room.status === 'playing' || room.status === 'finished') return { error: 'already_started' };
   if (room.players.filter((p) => !p.left).length >= BATTLE_MAX_PLAYERS) return { error: 'full' };
   const entry = {
     pid,
@@ -264,6 +290,14 @@ export async function startBattle(code) {
   const clean = normalizeBattleCode(code);
   const { db, uid } = await ensureSignedIn();
   if (!uid) return { error: 'auth_required' };
+  const raw = await readRaw(db, clean);
+  if (!raw) return { error: 'not_found' };
+  const room = normalizeRoom(raw);
+  // 뮤즈 FAIL(2026-12-22): 학생 0명인데 시작되면 학생 링크는 '이미 시작'으로 막히고
+  // 중계화면은 '문제 1/5 진행 중 · 참가자 0'으로 보인다 → 학생이 0명이면 시작하지 않는다.
+  if (room.status === 'waiting' && room.players.filter((p) => !p.left).length === 0) {
+    return { error: 'no_players', room };
+  }
   await setDoc(roomRef(db, clean), {
     __entity: BATTLE_ENTITY,
     __updated: Date.now(),

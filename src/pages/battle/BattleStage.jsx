@@ -445,13 +445,25 @@ export default function BattleStage() {
         </header>
 
         {/* ── 상단 라이브 티커 ─────────────────────────────── */}
-        <div className="po-gold-soft relative mx-[1.5%] mt-[0.7%] flex shrink-0 items-center gap-[0.8vw] overflow-hidden px-[0.9%] py-[0.42%]">
-          <span className="inline-flex shrink-0 items-center gap-[0.3vw] rounded-full bg-gradient-to-r from-rose-600 to-rose-500 px-[0.7vw] py-[0.18vw] text-[clamp(8px,0.72vw,13px)] font-black tracking-[0.16em] text-white">
-            <Radio className="h-[clamp(9px,0.8vw,14px)] w-[clamp(9px,0.8vw,14px)]" /> LIVE
-          </span>
+        <div className="po-gold-soft relative mx-[1.5%] mt-[0.7%] flex shrink-0 items-center gap-[0.8vw] overflow-hidden px-[0.9%] py-[0.42%]" data-testid="battle-stage-ticker" data-status={room.status}>
+          {/* 뮤즈 FAIL(2026-12-22): 대기 중인 방인데 상단 배지가 항상 LIVE 라 '진행 중'으로 오해를 샀다
+              → 실제 playing 일 때만 LIVE, finished 는 FINAL, 대기(waiting)는 '대기' 배지로 보여 준다. */}
+          {playing ? (
+            <span className="inline-flex shrink-0 items-center gap-[0.3vw] rounded-full bg-gradient-to-r from-rose-600 to-rose-500 px-[0.7vw] py-[0.18vw] text-[clamp(8px,0.72vw,13px)] font-black tracking-[0.16em] text-white" data-testid="battle-stage-ticker-badge">
+              <Radio className="h-[clamp(9px,0.8vw,14px)] w-[clamp(9px,0.8vw,14px)]" /> LIVE
+            </span>
+          ) : isFinished ? (
+            <span className="inline-flex shrink-0 items-center gap-[0.3vw] rounded-full border border-amber-300/50 bg-amber-400/15 px-[0.7vw] py-[0.18vw] text-[clamp(8px,0.72vw,13px)] font-black tracking-[0.16em] text-amber-200" data-testid="battle-stage-ticker-badge">
+              <Trophy className="h-[clamp(9px,0.8vw,14px)] w-[clamp(9px,0.8vw,14px)]" /> FINAL
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-[0.3vw] rounded-full border border-sky-300/45 bg-sky-400/15 px-[0.7vw] py-[0.18vw] text-[clamp(8px,0.72vw,13px)] font-black tracking-[0.16em] text-sky-100" data-testid="battle-stage-ticker-badge">
+              <Timer className="h-[clamp(9px,0.8vw,14px)] w-[clamp(9px,0.8vw,14px)]" /> {t('battle.stage.waiting')}
+            </span>
+          )}
           <div className="po-ticker-mask relative min-w-0 flex-1 overflow-hidden">
             <div className="po-ticker-track" style={{ animationDuration: `${tickerSeconds}s` }}>
-              <span data-no-i18n className="whitespace-nowrap pr-[4vw] text-[clamp(9px,0.92vw,16px)] font-semibold leading-none text-amber-50/90">
+              <span data-no-i18n data-testid="battle-stage-ticker-text" className="whitespace-nowrap pr-[4vw] text-[clamp(9px,0.92vw,16px)] font-semibold leading-none text-amber-50/90">
                 {tickerText}
               </span>
               <span aria-hidden="true" data-no-i18n className="whitespace-nowrap pr-[4vw] text-[clamp(9px,0.92vw,16px)] font-semibold leading-none text-amber-50/90">
@@ -460,7 +472,7 @@ export default function BattleStage() {
             </div>
           </div>
           <span className="hidden shrink-0 text-[clamp(8px,0.7vw,12px)] font-bold tracking-[0.24em] text-amber-200/50 sm:block">
-            {room.status === 'playing' ? 'ON AIR' : isFinished ? 'FINAL' : 'STANDBY'}
+            {playing ? 'ON AIR' : isFinished ? 'FINAL' : 'STANDBY'}
           </span>
         </div>
 

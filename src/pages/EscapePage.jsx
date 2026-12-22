@@ -523,6 +523,7 @@ export default function EscapePage() {
       name: nickname,
       px: pos.x, py: pos.y, open: openIds, doors: doorsDone, correct, wrong,
       escaped_ms: finished?.ms || null,
+      log: answerLogRef.current,
     });
   }, [screen, pos, openIds, doorsDone, correct, wrong, finished, myPid, nickname]);
 

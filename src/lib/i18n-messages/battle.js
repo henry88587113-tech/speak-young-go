@@ -98,6 +98,14 @@ export default {
     "Aún no hay alumnado. Comparte el enlace o el QR.",
     "Chưa có học sinh. Hãy chia sẻ liên kết hoặc QR.",
   ],
+  "battle.lobby.needPlayers": [
+    "학생이 1명 이상 들어오면 [대결 시작]을 누를 수 있어요.",
+    "Start battle unlocks once at least one student has joined.",
+    "生徒が1人以上入ると[対決開始]を押せます。",
+    "至少有一名学生进入后才能开始对决。",
+    "Podrás iniciar el duelo cuando entre al menos un estudiante.",
+    "Khi đã có ít nhất một học sinh vào phòng mới bắt đầu được.",
+  ],
   "battle.lobby.qrHint": ["휴대폰으로 스캔하면 바로 입장", "Scan with a phone to join", "スマホで読み取るとすぐ入場", "用手机扫描即可入场", "Escanea con el móvil para entrar", "Quét bằng điện thoại để vào"],
   "battle.lobby.roomClosed": ["방을 닫았습니다.", "Room closed.", "部屋を閉じました。", "已关闭房间。", "Sala cerrada.", "Đã đóng phòng."],
   "battle.lobby.connection": [

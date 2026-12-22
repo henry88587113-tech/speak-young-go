@@ -87,6 +87,23 @@ function progressKey(code, pid) {
   return `${PROGRESS_PREFIX}${clean}:${String(pid)}`;
 }
 
+/** 이번 판 오답지(맞힌 문제·틀린 문제) 기록을 저장용으로 다듬는다 — 새로고침 뒤에도 복습 개수가 유지되게 */
+function cleanEscapeLog(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(-200).map((it) => ({
+    id: String(it?.id ?? ''),
+    type: String(it?.type || '').slice(0, 24),
+    prompt: String(it?.prompt || '').slice(0, 600),
+    passage: String(it?.passage || '').slice(0, 1200),
+    myAnswer: String(it?.myAnswer ?? '').slice(0, 200),
+    answer: String(it?.answer || '').slice(0, 200),
+    why: String(it?.why || '').slice(0, 1200),
+    choices: Array.isArray(it?.choices) ? it.choices.slice(0, 4).map((c) => String(c).slice(0, 200)) : [],
+    ok: !!it?.ok,
+    at: Number(it?.at) || 0,
+  }));
+}
+
 export function saveEscapeProgress(code, pid, data) {
   const key = progressKey(code, pid);
   if (!key) return;
@@ -101,6 +118,7 @@ export function saveEscapeProgress(code, pid, data) {
       correct: Number(data.correct) || 0,
       wrong: Number(data.wrong) || 0,
       escaped_ms: Number(data.escaped_ms) > 0 ? Number(data.escaped_ms) : null,
+      log: cleanEscapeLog(data?.log),
       at: Date.now(),
     }));
   } catch (e) { /* 저장소를 못 써도 게임은 그대로 된다 */ }
@@ -147,6 +165,9 @@ export function saveSoloEscape(data) {
       escaped_ms: Number(data?.escaped_ms) > 0 ? Number(data.escaped_ms) : null,
       // 같은 문제를 그대로 되살리기 위해 문제 묶음도 함께 둔다(문제은행 최근 이력으로 문항이 바뀌는 것 방지).
       deck: Array.isArray(data?.deck) ? data.deck : [],
+      // 뮤즈 FAIL(2026-12-22): 저장된 결과를 다시 열면 정답 5·오답 1인데 복습은 0개/0개로 나옴
+      //  → 오답지(log)를 저장하지 않아 새로고침 뒤 비어 있었다. 이제 함께 저장한다.
+      log: cleanEscapeLog(data?.log),
       at: Date.now(),
     }));
   } catch (e) { /* 저장소를 못 써도 게임은 그대로 된다 */ }

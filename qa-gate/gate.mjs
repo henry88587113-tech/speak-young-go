@@ -555,4 +555,28 @@ console.log('== 7) 정의되지 않은 변수(ReferenceError) 정적 검사');
   }
 }
 
+console.log('== 8) 대결방 상태·방탈출 오답지 저장 회귀 방지');
+{
+  // 2026-12-22 뮤즈 FAIL 3건 ①학생 0명 대결 시작 차단 ②대기 중 중계 '진행 중' 표기 ③방탈출 결과 복습 0개/0개
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  const room = read('src/lib/battleRoom.js');
+  const lobby = read('src/pages/battle/BattleLobby.jsx');
+  const join = read('src/pages/battle/BattleJoin.jsx');
+  const stage = read('src/pages/battle/BattleStage.jsx');
+  const escRooms = read('src/lib/escapeRooms.js');
+  const battleI18n = read('src/lib/i18n-messages/battle.js');
+  if (!/export function normalizeBattleStatus/.test(room)) r.fail('대결방 상태 표준화', 'normalizeBattleStatus 누락');
+  if (!/status:\s*normalizeBattleStatus\(raw\)/.test(room)) r.fail('대결방 상태 표준화', 'normalizeRoom 이 status 를 표준화하지 않음');
+  if (!/error:\s*'no_players'/.test(room)) r.fail('학생 0명 시작 차단', 'startBattle 에 no_players 가드 없음');
+  if (!/ranked\.length === 0/.test(lobby)) r.fail('학생 0명 시작 차단', 'BattleLobby 시작 버튼이 0명을 막지 않음');
+  if (!/battle\.lobby\.needPlayers/.test(battleI18n)) r.fail('학생 0명 안내 문구', 'battle.lobby.needPlayers 번역 키 없음');
+  if (!/isBattleRoomJoinable/.test(join)) r.fail('대기 방 입장', 'BattleJoin 이 isBattleRoomJoinable 를 쓰지 않음');
+  if (!/data-testid="battle-stage-ticker"/.test(stage) || !/data-status=\{room\.status\}/.test(stage)) r.fail('중계 티커 상태', '중계 티커 상태 표시 누락');
+  if (!/playing \? \(\s*<span[\s\S]*?LIVE/.test(stage)) r.fail('중계 LIVE 배지', 'LIVE 배지가 playing 일 때만 나오지 않음');
+  if (!/log:\s*cleanEscapeLog\(data\?\.log\)/.test(escRooms)) r.fail('방탈출 오답지 저장', 'saveSoloEscape/saveEscapeProgress 가 log 를 저장하지 않음');
+  if (!/function cleanEscapeLog/.test(escRooms)) r.fail('방탈출 오답지 저장', 'cleanEscapeLog 누락');
+  console.log('   상태 표준화·0명 시작 차단·중계 대기 표시·오답지(log) 저장 검사');
+}
+
 reportAndExit(r, { title: '영고(speak-young-go) 배포 전 차단기' });

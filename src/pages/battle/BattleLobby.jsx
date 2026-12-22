@@ -127,7 +127,19 @@ function RoomPanel({ code, onClosed, t }) {
     setBusy(kind);
     setMessage('');
     try {
-      if (kind === 'start') await startBattle(code);
+      if (kind === 'start') {
+        const res = await startBattle(code);
+        if (res?.error === 'no_players') {
+          setMessage(t('battle.lobby.needPlayers'));
+          await refresh();
+          return;
+        }
+        if (res?.error === 'not_found') {
+          setMessage(t('battle.lobby.notFound'));
+          await refresh();
+          return;
+        }
+      }
       if (kind === 'end') await endBattle(code);
       if (kind === 'close') {
         await closeBattle(code);
@@ -211,7 +223,7 @@ function RoomPanel({ code, onClosed, t }) {
         <button
           type="button"
           onClick={() => act('start')}
-          disabled={!!busy || room.status === 'playing'}
+          disabled={!!busy || room.status === 'playing' || room.status === 'finished' || ranked.length === 0}
           data-testid="battle-start-button"
           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 px-4 py-2.5 text-[13.5px] font-black text-[#231803] shadow-[0_10px_30px_-16px_rgba(246,222,148,0.95)] hover:from-amber-200 hover:to-amber-400 disabled:opacity-45"
         >
@@ -247,6 +259,9 @@ function RoomPanel({ code, onClosed, t }) {
         </button>
       </div>
 
+      {room.status === 'waiting' && ranked.length === 0 ? (
+        <p className="mt-2 text-[11.5px] font-semibold text-amber-200/80" data-testid="battle-start-hint">{t('battle.lobby.needPlayers')}</p>
+      ) : null}
       {message ? <p className="mt-2 text-[12px] font-semibold text-amber-200" data-testid="battle-room-message">{message}</p> : null}
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2">

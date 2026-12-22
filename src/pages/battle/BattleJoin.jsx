@@ -4,8 +4,8 @@ import { CheckCircle2, Loader2, Send, Swords, Trophy, Users, XCircle } from 'luc
 import { useI18n } from '@/lib/i18n';
 import { useAuth } from '@/lib/AuthContext';
 import {
-  BATTLE_POLL_MS, finishBattlePlayer, getBattlePid, getBattleRoom, joinBattleRoom, normalizeBattleCode,
-  rankBattlePlayers, submitBattleAnswer,
+  BATTLE_POLL_MS, finishBattlePlayer, getBattlePid, getBattleRoom, isBattleRoomJoinable, joinBattleRoom,
+  normalizeBattleCode, rankBattlePlayers, submitBattleAnswer,
 } from '@/lib/battleRoom.js';
 
 /**
@@ -163,6 +163,7 @@ export default function BattleJoin() {
 
   const ranked = rankBattlePlayers(room?.players);
   const myRank = ranked.find((p) => p.pid === me?.pid)?.rank || 0;
+  const roomJoinable = isBattleRoomJoinable(room);
 
   return (
     <div className="po-navy min-h-screen px-4 py-6 text-white" style={{ wordBreak: 'keep-all' }}>
@@ -180,8 +181,8 @@ export default function BattleJoin() {
         {/* 아직 입장 전 */}
         {!joined && !me && (
           <form onSubmit={onJoin} className="po-gold p-5" data-testid="battle-join-form">
-            {room.status !== 'waiting' ? (
-              <p className="text-center text-sm text-slate-300">{t('battle.join.alreadyStarted')}</p>
+            {!roomJoinable ? (
+              <p className="text-center text-sm text-slate-300" data-testid="battle-join-closed">{t('battle.join.alreadyStarted')}</p>
             ) : (
               <>
                 <label className="text-xs font-bold text-amber-100/80" htmlFor="battle-name">{t('battle.join.name')}</label>
