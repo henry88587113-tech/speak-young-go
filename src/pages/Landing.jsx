@@ -9,6 +9,7 @@ import HowToSection from "../components/landing/HowToSection";
 import GamesSection from "../components/landing/GamesSection";
 import CurriculumSection from "../components/landing/CurriculumSection";
 import TextbookListeningSection from "../components/landing/TextbookListeningSection";
+import SentenceGuideBanner from "../components/landing/SentenceGuideBanner";
 import LiveClassSection from "../components/landing/LiveClassSection";
 import SuccessStorySection from "../components/landing/SuccessStorySection";
 import LevelsSection from "../components/landing/LevelsSection";
@@ -30,6 +31,7 @@ export default function Landing() {
       <HowToSection />
       <GamesSection />
       <CurriculumSection />
+      <SentenceGuideBanner />
       <TextbookListeningSection />
       <LiveClassSection />
       <StudyBanner />

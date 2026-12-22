@@ -414,3 +414,170 @@ export function installBugButton({ site }) {
   btn.addEventListener('click', open);
   document.body.appendChild(btn);
 }
+
+/* ── 🔁 청크 로드 실패(새 배포 직후 열린 옛 탭 · 느린 통신) 자동 복구 ─────────────
+   새로 배포되면 assets 의 해시 파일 이름이 바뀌고, 느린 통신에서는 청크 요청이 일시 실패할 수 있다.
+   "Failed to fetch dynamically imported module: .../chunk-XXXX.js" 가 나오면,
+   이 사이트의 오래된 서비스워커·Cache Storage(younggo-*) 를 지우고 ?_r=<ts> 캐시 버스트로 1회만 완전히 새로 불러온다.
+   무한 새로고침을 막기 위해 sessionStorage 에 시도 횟수·시각을 남긴다(같은 세션 최대 2회 · 60초 간격).
+   정상 부팅이 12초 이상 유지되면 가드를 풀어 다음 배포 때 다시 자동 복구되게 한다. */
+const CHUNK_RELOAD_KEY = 'yg_chunk_reload_v1'; // { ts, n }
+const CHUNK_RELOAD_GAP_MS = 60 * 1000;
+const CHUNK_RELOAD_MAX = 2;
+const HEALTHY_CLEAR_MS = 12000;
+
+let chunkErrorSeen = false;
+
+export function isChunkLoadError(error) {
+  const msg = String(error?.message || error || '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading (?:CSS )?chunk [\w-]+ failed|Failed to load module script/i.test(msg);
+}
+
+/** 현재 사이트 폴더(scope) 경로 — 예: /speak-young-go/ */
+function siteScopePath() {
+  try {
+    return new URL('./', location.href).pathname;
+  } catch {
+    return '/';
+  }
+}
+
+/** 이 사이트의 서비스워커만 해제한다(같은 origin 의 다른 사이트 SW 는 그대로 둔다). */
+function unregisterSiteServiceWorkers() {
+  try {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker || !navigator.serviceWorker.getRegistrations) {
+      return Promise.resolve();
+    }
+    const scope = siteScopePath();
+    return navigator.serviceWorker.getRegistrations().then((regs) =>
+      Promise.all(
+        regs
+          .filter((r) => {
+            try {
+              return new URL(r.scope).pathname === scope;
+            } catch {
+              return false;
+            }
+          })
+          .map((r) => r.unregister().catch(() => false))
+      )
+    );
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+/** 이 사이트의 Cache Storage(younggo-*)만 전부 삭제한다. */
+function clearSiteCaches() {
+  try {
+    if (typeof caches === 'undefined' || !caches.keys) return Promise.resolve();
+    return caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((k) => k.indexOf('younggo-') === 0).map((k) => caches.delete(k).catch(() => false))
+      )
+    );
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+async function clearSiteServiceWorkerAndCaches() {
+  await Promise.all([unregisterSiteServiceWorkers(), clearSiteCaches()]);
+  try {
+    sessionStorage.removeItem('bmn_error_token_v1');
+  } catch {
+    /* noop */
+  }
+}
+
+function navigateFresh() {
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('_r', String(Date.now()));
+    location.replace(u.toString());
+  } catch {
+    try { location.reload(); } catch { /* noop */ }
+  }
+}
+
+/** 완전 새로고침: 이 사이트의 SW 해제 + Cache Storage 삭제 + ?_r=<ts> 캐시 버스트 (최대 1.5초만 기다림) */
+export async function hardReloadFresh() {
+  await Promise.race([
+    clearSiteServiceWorkerAndCaches(),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]);
+  navigateFresh();
+}
+
+/** [새로고침] 버튼용 — 사용자가 직접 눌렀을 때는 가드를 초기화하고 완전 새로고침한다. */
+export function manualFreshReload() {
+  try { sessionStorage.removeItem(CHUNK_RELOAD_KEY); } catch { /* noop */ }
+  return hardReloadFresh();
+}
+
+/** 청크 로드 실패 시 1회만 자동 강제 새로고침 — 최근에 이미 시도했거나 횟수를 넘으면 false (무한 새로고침 방지) */
+export function reloadOnceForChunkError() {
+  chunkErrorSeen = true;
+  try {
+    const now = Date.now();
+    let state = { ts: 0, n: 0 };
+    try {
+      state = JSON.parse(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 'null') || state;
+    } catch {
+      state = { ts: 0, n: 0 };
+    }
+    if (Number(state.n) >= CHUNK_RELOAD_MAX) return false;
+    if (Number(state.ts) && now - Number(state.ts) < CHUNK_RELOAD_GAP_MS) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, JSON.stringify({ ts: now, n: Number(state.n || 0) + 1 }));
+  } catch (e) {
+    // sessionStorage 를 쓸 수 없으면 무한 새로고침 위험이 있어 자동 새로고침하지 않는다.
+    return false;
+  }
+  hardReloadFresh();
+  return true;
+}
+
+/** 캐시 버스트용 임시 쿼리(?_r=)를 주소창에서 지워 깔끔하게 되돌린다. */
+export function stripCacheBustParam() {
+  try {
+    const u = new URL(location.href);
+    if (!u.searchParams.has('_r')) return;
+    u.searchParams.delete('_r');
+    const clean = u.pathname + (u.search ? u.search : '') + u.hash;
+    window.history.replaceState(window.history.state, '', clean);
+  } catch {
+    /* noop */
+  }
+}
+
+/** 청크 로드 실패 자동 복구 설치 — main.jsx 에서 한 번 호출한다. */
+export function installChunkLoadRecovery() {
+  if (typeof window === 'undefined') return;
+  stripCacheBustParam();
+  // 자동 새로고침 후 12초 동안 청크 오류 없이 정상이면 가드를 푼다(다음 배포 때 다시 복구되도록).
+  try {
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+      setTimeout(() => {
+        if (!chunkErrorSeen) {
+          try { sessionStorage.removeItem(CHUNK_RELOAD_KEY); } catch { /* noop */ }
+        }
+      }, HEALTHY_CLEAR_MS);
+    }
+  } catch {
+    /* noop */
+  }
+  // Vite 가 dynamic import 프리로드 실패 때 쏘는 이벤트
+  window.addEventListener('vite:preloadError', (event) => {
+    try { event.preventDefault(); } catch { /* noop */ }
+    reloadOnceForChunkError();
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isChunkLoadError(event?.reason)) {
+      try { event.preventDefault(); } catch { /* noop */ }
+      reloadOnceForChunkError();
+    }
+  });
+  window.addEventListener('error', (event) => {
+    if (isChunkLoadError(event?.error || event?.message)) reloadOnceForChunkError();
+  }, true);
+}

@@ -79,8 +79,9 @@ import WebzineListeningPlayer from './pages/WebzineListeningPlayer';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
 import WrongNotebookPage from './pages/WrongNotebookPage';
+import SentenceGuidePage from './pages/SentenceGuidePage';
 
-const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy', '/study'];
+const ROLE_SELECT_EXEMPT = ['/role-select', '/login', '/auth', '/about', '/news', '/koreanclick', '/curriculum', '/zoom-guide', '/company', '/terms', '/privacy', '/study', '/sentence-guide'];
 
 const RoleSelectGuard = ({ user }) => {
   const navigate = useNavigate();
@@ -201,6 +202,7 @@ const AuthenticatedApp = () => {
         <Route path="/curriculum" element={<CurriculumPage />} />
         <Route path="/zoom-guide" element={<ZoomGuidePage />} />
         <Route path="/study" element={<StudyPage />} />
+        <Route path="/sentence-guide" element={<SentenceGuidePage />} />
         <Route path="/company" element={<CompanyIntroPage />} />
         <Route path="/webzine" element={<WebzineLibraryPage />} />
         <Route path="/younggo-tv" element={<YoungGoTVPage />} />

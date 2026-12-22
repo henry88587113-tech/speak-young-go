@@ -1,9 +1,9 @@
 import React from "react";
 import AppFallbackNotice from "@/components/system/AppFallbackNotice";
-import { reportRuntimeError } from "@/lib/errorReporter";
+import { isChunkLoadError, manualFreshReload, reloadOnceForChunkError, reportRuntimeError } from "@/lib/errorReporter";
 
 // React 렌더링 오류 시 흰 화면 대신 안내 화면을 표시합니다.
-// 모듈 로딩 단계 오류는 이 경계로 잡히지 않습니다(별도 미해결 항목).
+// 모듈(청크) 로딩 단계 오류는 main.jsx 의 installChunkLoadRecovery + index.html 부팅 안전장치가 잡습니다.
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -24,6 +24,8 @@ export default class ErrorBoundary extends React.Component {
       stack: `${error?.stack || ""}\n${info?.componentStack || ""}`,
       source: "boundary",
     });
+    // lazy 페이지의 청크 로드 실패라면 오래된 SW 캐시를 지우고 1회 자동 새로고침해 새 배포본을 받는다.
+    if (isChunkLoadError(error)) reloadOnceForChunkError();
   }
 
   render() {
@@ -33,8 +35,8 @@ export default class ErrorBoundary extends React.Component {
           title="화면을 불러오지 못했습니다"
           description="잠시 후 다시 시도해 주세요. 문제가 계속되면 페이지를 새로고침해 주세요."
           onRetry={() => this.setState({ hasError: false })}
-          onSecondary={() => window.location.reload()}
-          secondaryLabel="페이지 새로고침"
+          onSecondary={() => manualFreshReload()}
+          secondaryLabel="🔄 캐시 지우고 새로고침"
         />
       );
     }

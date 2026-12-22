@@ -24,11 +24,12 @@ import fsrs from "./fsrs";
 import wrongnotebook from "./wrongnotebook";
 import battle from "./battle";
 import desk2 from "./desk2";
+import sentenceGuide from "./sentenceGuide";
 import id from "./id";
 
 export const LANG_ORDER = ["ko", "en", "ja", "zh", "es", "vi", "id"];
 
-const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, threeD, guideVideo, reports, study, fsrs, wrongnotebook, battle, desk2];
+const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, threeD, guideVideo, reports, study, fsrs, wrongnotebook, battle, desk2, sentenceGuide];
 
 const packs = {};
 for (const code of LANG_ORDER) packs[code] = {};

@@ -233,10 +233,11 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
  * @param {()=>void} [opts.onEnd]
  * @param {(engine:'api'|'browser')=>void} [opts.onEngine]
  * @param {(chunk:string)=>void} [opts.onChunk] 지금 읽는 문장 — 화상통화 자막용
+ * @param {string} [opts.apiRate] 성우 음성(Edge-TTS) 속도 지정 — 예: 0.75x 천천히 듣기 = '-25%' (없으면 기본값)
  * @returns {{cancel:()=>void, durationMs:number, engine:string}}
  */
 export function speakTutor({
-  text, lang = 'en-US', voice, onEnergy, onStart, onEnd, onEngine, onChunk, rate = 0.94,
+  text, lang = 'en-US', voice, onEnergy, onStart, onEnd, onEngine, onChunk, rate = 0.94, apiRate,
 }) {
   const value = String(text || '').trim();
   if (!value) {
@@ -282,7 +283,7 @@ export function speakTutor({
     text: value,
     lang,
     voice,
-    rate: lang.startsWith('ko') ? '-4%' : '-6%',
+    rate: apiRate || (lang.startsWith('ko') ? '-4%' : '-6%'),
     onEnergy,
     onChunk,
     onEnd: () => {

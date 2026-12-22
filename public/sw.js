@@ -1,7 +1,40 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
-   모든 HTML/JS/CSS는 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다. */
-const CACHE = 'younggo-v39';
+   모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
+
+   ⚠️ 2026-12-22 수정 (younggo-v40) — "영고 불러오는 중…" 무한 멈춤 원인 제거
+   · 예전에는 .js/.css 요청이 실패하면 caches.match('./index.html') 로 떨어져,
+     모듈 스크립트 자리에 HTML 이 와 버려 "Unexpected token '<' / Failed to fetch dynamically imported module" 이 났다.
+     (느린 통신·일시 끊김·새 배포 직후에 스플래시에서 영영 멈춤)
+   · 이제 index.html 폴백은 "화면 이동(navigation)" 요청에만 쓴다.
+     스크립트·스타일은 실패하면 캐시에 있으면 그걸, 없으면 네트워크 오류(Response.error)로 돌려준다.
+     응답이 HTML(text/html)이면 자산으로 인정하지 않는다(캐시에도 넣지 않는다).
+   · 해시가 박힌 ./assets/* 파일은 내용이 절대 바뀌지 않으므로 캐시 우선(cache-first)으로 써서
+     4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
+   · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
+const CACHE_PREFIX = 'younggo-';
+const CACHE = 'younggo-v40';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
+const NAV_TIMEOUT_MS = 6000;
+
+function isHtmlResponse(res) {
+  try {
+    const ct = (res && res.headers && res.headers.get('content-type')) || '';
+    return /text\/html/i.test(ct);
+  } catch (e) {
+    return false;
+  }
+}
+
+function cachePut(req, res) {
+  try {
+    const url = new URL(req.url);
+    // 캐시 버스트용 임시 쿼리(?_r=...)는 캐시에 남기지 않는다.
+    if (url.searchParams.has('_r')) return;
+    if (!res || res.status !== 200) return;
+    const copy = res.clone();
+    caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => undefined);
+  } catch (e) { /* noop */ }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -13,10 +46,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    )
+      Promise.all(
+        keys
+          .filter((k) => k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE)
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -25,33 +61,57 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate' || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.html')) {
+  // 1) 화면 이동(HTML 문서) — 네트워크 우선. 6초 넘게 느리면 캐시된 index.html 을 먼저 띄운다.
+  if (req.mode === 'navigate' || req.destination === 'document') {
+    const network = fetch(req).then((res) => {
+      if (res && res.status === 200 && !url.searchParams.has('_r')) cachePut(req, res.clone());
+      return res;
+    });
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
+      Promise.race([
+        network,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('navigation-timeout')), NAV_TIMEOUT_MS)),
+      ]).catch(() => caches.match('./index.html').then((hit) => hit || caches.match(req)).then((hit) => hit || network))
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then(
-      (cached) =>
-        cached ||
-        fetch(req).then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
-          }
+  // 2) 해시가 박힌 빌드 자산(./assets/...) — 내용이 바뀌지 않으므로 캐시 우선(빠름 · 오프라인 안전)
+  if (url.pathname.indexOf('/assets/') >= 0) {
+    event.respondWith(
+      caches.match(req).then((hit) => {
+        if (hit) return hit;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200 && !isHtmlResponse(res)) cachePut(req, res.clone());
           return res;
-        })
-    )
+        }).catch(() => Response.error());
+      })
+    );
+    return;
+  }
+
+  // 3) 그 밖의 스크립트·스타일 — 네트워크 우선, 실패하면 캐시. ★ HTML 폴백 금지
+  const isScriptOrStyle = req.destination === 'script' || req.destination === 'style' || req.destination === 'worker'
+    || /\.(?:m?js|css)$/i.test(url.pathname);
+  if (isScriptOrStyle) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200 && !isHtmlResponse(res)) cachePut(req, res.clone());
+        if (isHtmlResponse(res)) return Response.error(); // 모듈 자리에 HTML 이 오면 즉시 실패로 처리
+        return res;
+      }).catch(() => caches.match(req).then((hit) => hit || Response.error()))
+    );
+    return;
+  }
+
+  // 4) 그 밖의 같은 출처 GET(이미지·폰트·영상·오디오) — 네트워크 우선 + 캐시 폴백
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.status === 200 && !isHtmlResponse(res)) cachePut(req, res.clone());
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || Response.error()))
   );
 });
 

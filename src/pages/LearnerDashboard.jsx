@@ -14,6 +14,7 @@ import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
 import ShareButton from "@/components/ShareButton";
 import { gameLabel } from "@/lib/homeworkStatus";
 import UnifiedHistoryTab from "@/components/mypage/UnifiedHistoryTab";
+import YoungGoUnifiedStudyCard from "@/components/mypage/YoungGoUnifiedStudyCard";
 
 const LEVEL_NAMES = { 1: "Starter", 2: "Beginner", 3: "Elementary", 4: "Pre-Intermediate", 5: "Intermediate", 6: "Upper-Intermediate", 7: "Advanced", 8: "Expert", 9: "Master", 10: "Champion" };
 const GOAL_KEYS = { toeic: "goal.toeic", csat: "goal.csat", conversation: "goal.conversation", elementary: "goal.elementary", middle_high: "goal.middle_high" };
@@ -35,7 +36,7 @@ export default function LearnerDashboard() {
   });
 
   // 학습 결과 데이터
-  const { data: learningResults = [] } = useQuery({
+  const { data: learningResults = [], isLoading: learningResultsLoading } = useQuery({
     queryKey: ["my-learning-results", user?.id],
     queryFn: () => base44.entities.LearningResult.filter({ user_id: user?.id }, "-completed_date", 50),
     enabled: !!user?.id,
@@ -226,6 +227,11 @@ export default function LearnerDashboard() {
         />
       ) : (
         <>
+      {/* 📚 내 공부 이력 — 영고 × 영고학원 3D 통합 공부 카드 (게임 기록 + 3D 동사·방탈출 + 문장 만들기 진입) */}
+      <div className="mb-6">
+        <YoungGoUnifiedStudyCard results={learningResults} profile={profile} loading={learningResultsLoading} />
+      </div>
+
       {/* 밀린 숙제 — 알림 벨과 같은 판정, 누르면 바로 그 게임으로 */}
       {pendingAlerts.length > 0 && (
         <Card className="mb-6 p-5 rounded-2xl border-2 border-accent/40 bg-accent/5">

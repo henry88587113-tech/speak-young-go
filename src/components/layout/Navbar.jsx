@@ -28,6 +28,7 @@ const MENU_GROUPS = [
     items: [
       { labelKey: "nav.personalLesson", path: "/study" },
       { labelKey: "nav.englishLearning", path: "/dashboard" },
+      { labelKey: "sg.navLabel", path: "/sentence-guide" },
       { labelKey: "nav.gameLearning", path: "/games" },
       { labelKey: "nav.aiTutor", path: "/ai-tutor" },
       { labelKey: "nav.escape", path: "/escape" },

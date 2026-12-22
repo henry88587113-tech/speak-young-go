@@ -13,6 +13,7 @@ import {
 import { motion } from "framer-motion";
 import ListenRepeatTab from "@/components/mypage/ListenRepeatTab";
 import WebzineListeningTab from "@/components/mypage/WebzineListeningTab";
+import YoungGoUnifiedStudyCard from "@/components/mypage/YoungGoUnifiedStudyCard";
 import TextbookStudyPanel from "@/components/reports/TextbookStudyPanel";
 import { normalizeGameId, gameLabel, gameEmoji } from "@/lib/homeworkStatus";
 import { loadWrongNotebook } from "@/lib/wrongAnswerNotebook";
@@ -309,6 +310,11 @@ export default function LearnerReport({ targetUserId = null, viewMode = "student
 
       {/* ── 오답노트(마이페이지) — 방탈출 오답도 여기서 다시 공부 ── */}
       {!isParent && !isInstructor && <MyWrongNotebookCard />}
+
+      {/* ── 📚 내 공부 이력 — 영고 × 영고학원 3D 통합 공부 카드 ── */}
+      {!isParent && !isInstructor && (
+        <YoungGoUnifiedStudyCard results={results} profile={profile} loading={isLoading} />
+      )}
 
       {/* ── 데이터 없음 ── */}
       {!stats && (
