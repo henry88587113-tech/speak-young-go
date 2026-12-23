@@ -2,9 +2,14 @@
  * 학생용 교재별 게임 문제 로더 (공개 GameContent만, AIContentDraft 미노출)
  * 교재 ID와 레벨을 모두 검증하여 다른 교재 문제가 섞이지 않게 함.
  * 기존 1,528개 초안 / 1,037개 기존 GameContent 변경 없음.
+ *
+ * 2026-12-23: 구버전(Base44) 영고 DB 에서 읽기 전용으로 이식한 교재
+ * 「기초 영어 동사 191」(tb_basic_verbs_191, 1,320문항)을 public/content JSON 지연 로딩으로 합친다.
+ * → src/lib/legacyDbContent.js
  */
 import { base44 } from '@/api/base44Client';
 import { getQuestionLevel } from './wordLevelMap';
+import { loadLegacyTextbookList, getLegacyTextbookGameContent } from './legacyDbContent';
 
 async function fetchAllByQuery(query, fields) {
   const all = [];
@@ -29,10 +34,15 @@ async function fetchAllByQuery(query, fields) {
  */
 export async function loadPublicTextbooks() {
   const fields = ['textbook_id', 'source_pdf_name', 'game_type'];
-  const all = await fetchAllByQuery(
-    { is_active: true, textbook_id: { $exists: true } },
-    fields
-  );
+  let all = [];
+  try {
+    all = await fetchAllByQuery(
+      { is_active: true, textbook_id: { $exists: true } },
+      fields
+    );
+  } catch (e) {
+    all = [];
+  }
   const map = new Map();
   for (const c of all) {
     if (!c.textbook_id) continue;
@@ -44,6 +54,17 @@ export async function loadPublicTextbooks() {
       });
     }
     if (c.game_type) map.get(c.textbook_id).games.add(c.game_type);
+  }
+  // 구버전(Base44) 이식 교재 — public/content 지연 로딩 JSON
+  for (const t of await loadLegacyTextbookList()) {
+    if (!map.has(t.textbook_id)) {
+      map.set(t.textbook_id, {
+        textbook_id: t.textbook_id,
+        source_pdf_name: t.source_pdf_name || '',
+        games: new Set(),
+      });
+    }
+    for (const g of t.games || []) map.get(t.textbook_id).games.add(g);
   }
   return Array.from(map.values()).map(t => ({
     textbook_id: t.textbook_id,
@@ -68,10 +89,17 @@ export async function loadTextbookGameContent(gameType, textbookId, levelFilter,
     'hint', 'korean_pronunciation', 'example', 'example_translation', 'pronunciation',
     'textbook_id',
   ];
-  const all = await fetchAllByQuery(
-    { game_type: gameType, is_active: true, textbook_id: textbookId },
-    fields
-  );
+  let dbRows = [];
+  try {
+    dbRows = await fetchAllByQuery(
+      { game_type: gameType, is_active: true, textbook_id: textbookId },
+      fields
+    );
+  } catch (e) {
+    dbRows = [];
+  }
+  const legacyRows = await getLegacyTextbookGameContent(gameType, textbookId);
+  const all = [...dbRows, ...legacyRows];
   // 교재 ID 재검증 (RLS 우회 불가, 다른 교재 문제 섞임 방지)
   const filtered = all.filter(c => c.textbook_id === textbookId);
   // 레벨 필터 (메모리 계산, DB 수정 없음)

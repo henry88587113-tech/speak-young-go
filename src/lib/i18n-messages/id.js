@@ -249,6 +249,7 @@ export default {
   // ── 데모 도구 접근성 라벨 ───────────────────────────────
   "dock.open": "Buka alat demo",
   "dock.title": "Pasang aplikasi · Alat demo",
+  "dock.srLabel": "Pasang · DEMO",
 
   // ── 영고학원 3D 영어 방탈출 배너 ─────────────────────────
   "d3.badge": "BARU · Pengalaman 3D",

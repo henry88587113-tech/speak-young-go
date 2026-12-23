@@ -5,9 +5,10 @@ import { ArrowRight, Gamepad2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
 
-export default function CTASection({ user }) {
+export default function CTASection() {
   const { t } = useI18n();
-  const startHref = user ? "/games" : "/login";
+  // 2026-12-23: "게임학습 시작하기" 는 로그인 없이 바로 게임 학습(#/games)으로 간다.
+  const startHref = "/games";
 
   return (
     <section className="py-20 sm:py-28 bg-gradient-to-br from-primary via-[#163356] to-[#0d2240] text-white relative overflow-hidden">

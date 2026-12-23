@@ -487,11 +487,21 @@ export function applyRemote(groupedRows) {
       // 교재는 콘텐츠 판번호(seed_rev)가 더 높은 쪽을 남긴다.
       // (새 시드를 서버에 올린 직후 도착한 옛 스냅숏이 책 페이지를 지우지 않도록)
       const local = new Map((db.Webzine || []).map((r) => [r.id, r]));
-      db.Webzine = rows.map((r) => {
+      const serverIds = new Set(rows.map((r) => r.id));
+      const merged = rows.map((r) => {
         const l = local.get(r.id);
         if (l && Number(l.seed_rev || 0) > Number(r.seed_rev || 0)) return l;
         return r;
       });
+      // 아직 서버에 올라가지 않은 새 시드(구버전 이식 웹진 13권 등)는 첫 화면부터 보이도록
+      // 잠시 유지한다. (뒤이어 syncWebzineSeed 가 Firestore 로 올린다)
+      const pendingSeedIds = new Set((buildSeed().Webzine || []).map((r) => r.id));
+      for (const id of pendingSeedIds) {
+        if (serverIds.has(id)) continue;
+        const l = local.get(id);
+        if (l && Number(l.seed_rev || 0) > 0) merged.push(l);
+      }
+      db.Webzine = merged;
       touched += db.Webzine.length;
       continue;
     }

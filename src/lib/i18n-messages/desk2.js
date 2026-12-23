@@ -262,4 +262,5 @@ export default {
   // ── 좌하단 데모 도구 버튼(접근성 라벨) ───────────────────
   "dock.open": ["데모 도구 열기", "Open demo tools", "デモツールを開く", "打开演示工具", "Abrir herramientas de demo", "Mở công cụ demo"],
   "dock.title": ["앱 설치 · 데모 도구", "Install app · Demo tools", "アプリインストール・デモツール", "安装应用 · 演示工具", "Instalar app · Herramientas de demo", "Cài ứng dụng · Công cụ demo"],
+  "dock.srLabel": ["설치 · DEMO", "Install · DEMO", "インストール · デモ", "安装 · 演示", "Instalar · DEMO", "Cài đặt · DEMO"],
 };

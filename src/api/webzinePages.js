@@ -16,7 +16,7 @@
  * 이미 배포된 Firestore(Webzine:*) 문서도 다음 접속 때 최신 내용으로 갱신된다.
  * (사용자 학습 기록 LearningResult 등 다른 엔티티는 건드리지 않는다)
  */
-export const WEBZINE_SEED_REV = 5;
+export const WEBZINE_SEED_REV = 6;
 
 const cover = (title, level, sub, note) => ({
   type: "cover",

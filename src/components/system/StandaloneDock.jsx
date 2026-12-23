@@ -162,7 +162,7 @@ export default function StandaloneDock() {
         title={t("dock.title")}
       >
         <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-        <span className="sr-only">설치 · DEMO</span>
+        <span className="sr-only">{t("dock.srLabel")}</span>
       </button>
     </div>
   );

@@ -14,9 +14,11 @@ const METHOD_KEYS = [
   { icon: Video, labelKey: "hero.video", subKey: "hero.videoSub" },
 ];
 
-export default function HeroSection({ user }) {
+export default function HeroSection() {
   const { t, lang } = useI18n();
-  const startHref = user ? "/games" : "/login";
+  // 2026-12-23: "게임학습 시작하기" 는 로그인 없이 바로 게임 학습(#/games)으로 간다.
+  // (게스트도 게임을 바로 시작할 수 있고, 회원 전용 기능만 각자 로그인 게이트로 막는다)
+  const startHref = "/games";
 
   // 앱 다운로드 — InstallUX 네이티브 설치창 또는 브라우저별 안내
   const installApp = () => {

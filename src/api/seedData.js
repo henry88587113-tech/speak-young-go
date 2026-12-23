@@ -8,6 +8,7 @@
  */
 
 import { getWebzinePages, WEBZINE_SEED_REV } from './webzinePages.js';
+import { WEBZINES_LEGACY } from './webzinesLegacy.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -355,6 +356,23 @@ export function buildSeed() {
     like_count: 5 + i * 3,
     created_date: iso(30 - i),
   }));
+
+  // 구버전(Base44) 영고 DB 이식 웹진 13권 — Heyzine 플립북 링크(full_url)와 메타데이터를 그대로 옮겼다.
+  // (표지·설명·레벨·키워드 / 책 속 pages 는 없음 → 카드에서 Heyzine 뷰어로 열린다)
+  const legacyWebzines = WEBZINES_LEGACY.map((w) => ({
+    ...w,
+    keywords: (Array.isArray(w.keywords) && w.keywords.length)
+      ? w.keywords
+      : [w.level, w.sublevel, w.category, '영어', '영고'].filter(Boolean),
+    cover_image_url: w.cover_image_url || '',
+    full_url: w.full_url || '',
+    pages: [],
+    seed_rev: WEBZINE_SEED_REV,
+    is_published: true,
+    is_deleted: false,
+    like_count: 0,
+  }));
+  webzines.push(...legacyWebzines);
 
   // 숙제 / 완료 기록
   const homework = [
