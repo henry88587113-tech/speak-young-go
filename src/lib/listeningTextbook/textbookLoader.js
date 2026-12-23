@@ -23,7 +23,9 @@ function mergeById(dbRows, legacyRows) {
 const bySortOrder = (a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
 
 // 학생용 — 공개된 공식 교재만 (정렬순서 오름차순)
-export async function loadPublicListeningTextbooks() {
+// options.includeLegacy=false → 구버전 이식 11권(JSON)은 생략 (랜딩 대표 카드처럼 서버 교재만 필요할 때 — 첫 화면 경량 유지)
+export async function loadPublicListeningTextbooks(options = {}) {
+  const includeLegacy = options.includeLegacy !== false;
   let dbRows = [];
   try {
     const res = await base44.entities.ListeningTextbook.filter(
@@ -34,7 +36,9 @@ export async function loadPublicListeningTextbooks() {
   } catch (e) {
     dbRows = [];
   }
-  const legacy = (await loadLegacyListeningBooks()).filter((b) => b.is_public !== false);
+  const legacy = includeLegacy
+    ? (await loadLegacyListeningBooks()).filter((b) => b.is_public !== false)
+    : [];
   return mergeById(dbRows, legacy).sort(bySortOrder);
 }
 

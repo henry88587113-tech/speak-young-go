@@ -28,7 +28,8 @@ export default function TextbookTypeCompare() {
       const published = toArray(res).filter((w) => w.is_published === true && w.is_deleted !== true);
       setWebzine(published[0] || null);
     });
-    loadPublicListeningTextbooks().then((books) => {
+    // 랜딩 대표 카드는 서버 교재만 사용 — 구버전 이식 11권 JSON(251KB)은 듣기교재 목록에서만 지연 로딩
+    loadPublicListeningTextbooks({ includeLegacy: false }).then((books) => {
       if (alive) setListening(books[0] || null);
     });
     return () => {
