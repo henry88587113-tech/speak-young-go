@@ -313,7 +313,7 @@ export async function requestGeminiTutor({
     systemInstruction: { parts: [{ text: buildGeminiSystemInstruction({ scenarioId, scenario, memory }) }] },
     contents: toContents(history, studentText),
     generationConfig: {
-      temperature: 0.8,
+      temperature: 0.7,
       maxOutputTokens: 520,
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,

@@ -73,25 +73,68 @@ function toChatMessages(history, studentText) {
   return turns;
 }
 
+/**
+ * 모델이 JSON 을 코드블록·문자열로 감싸 보낸 경우 · 서버 파서가 깨진 경우를 풀어 준다.
+ * (2026-12-23 라이브 검증: body.data 가 비고 body.reply 에 JSON 문자열이 오면 통짜가 말풍선·TTS 로 샜다)
+ */
+function parseJsonObject(value) {
+  if (!value) return null;
+  if (typeof value === 'object') return value;
+  let text = String(value).trim();
+  if (!text) return null;
+  if (text.startsWith('```')) text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try {
+    const direct = JSON.parse(text);
+    if (direct && typeof direct === 'object') return direct;
+  } catch (e) { /* 아래에서 잘라 본다 */ }
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    const sliced = JSON.parse(text.slice(start, end + 1));
+    return sliced && typeof sliced === 'object' ? sliced : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** reply 자리에 JSON 문자열이 들어왔는지 (모델이 스키마를 문자열로 감싸 보낸 경우) */
+function isJsonish(value) {
+  const text = String(value || '').trim();
+  if (!text.startsWith('{') && !text.startsWith('[')) return false;
+  return /"\s*(reply_en|reply_ko|reply|english|korean|correction|chips|praise_ko|issues)"\s*:/.test(text);
+}
+
 /** Gemini 응답과 같은 모양으로 맞춘다 (영고 화면이 그대로 받도록) */
 function normalize(data, rawReply) {
-  const english = str(data?.reply_en) || str(data?.reply) || str(rawReply);
+  // data 가 비었거나 reply_en 이 없거나, reply 자리에 JSON 문자열이 들어오면 직접 풀어 본다 — JSON 통짜를 말하지 않게
+  let source = data && typeof data === 'object' ? data : (parseJsonObject(data) || {});
+  if (!source || !(str(source.reply_en) || str(source.reply))) source = { ...(source || {}), ...(parseJsonObject(rawReply) || {}) };
+  const badEn = isJsonish(str(source.reply_en));
+  const badReply = isJsonish(str(source.reply));
+  if (badEn || badReply) {
+    const merged = { ...source, ...(parseJsonObject(badEn ? source.reply_en : source.reply) || {}) };
+    source = { ...merged, reply_en: '', reply: '' };
+  }
+  const english = isJsonish(str(source.reply_en)) || isJsonish(str(source.reply))
+    ? ''
+    : (str(source.reply_en) || str(source.reply) || (isJsonish(str(rawReply)) ? '' : str(rawReply)));
   if (!english) return null;
-  const rawCorrection = data?.correction || {};
+  const rawCorrection = source?.correction || {};
   const issues = (Array.isArray(rawCorrection.issues) ? rawCorrection.issues : [])
     .filter((i) => i && (str(i.from) || str(i.to)))
     .slice(0, 2)
     .map((i) => ({ kind: 'fast', from: str(i.from), to: str(i.to), why: str(i.why) || str(i.why_ko) }));
-  const tip = str(rawCorrection.tip_ko) || str(data?.tip);
-  const chips = (Array.isArray(data?.chips) ? data.chips : [])
+  const tip = str(rawCorrection.tip_ko) || str(source?.tip);
+  const chips = (Array.isArray(source?.chips) ? source.chips : [])
     .map((c) => (typeof c === 'string' ? str(c) : str(c?.en) || str(c?.ko)))
     .filter(Boolean)
     .slice(0, 3);
   return {
     ok: true,
     english,
-    korean: str(data?.reply_ko),
-    praise: str(data?.praise_ko),
+    korean: str(source?.reply_ko),
+    praise: str(source?.praise_ko),
     chips,
     correction: {
       original: '',
@@ -135,8 +178,8 @@ export async function askFastTutor({ scenarioId = '', scenario = null, history =
         tier: 'free',
         lang: 'en',
         outputMode: 'raw',
-        maxTokens: 320,
-        temperature: 0.85,
+        maxTokens: 380,
+        temperature: 0.7,
         systemPrompt: context ? `${SYSTEM_PROMPT}\n\n${context}` : SYSTEM_PROMPT,
         messages: toChatMessages(history, text),
       }),

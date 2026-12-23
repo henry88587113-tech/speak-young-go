@@ -336,7 +336,7 @@ export default function AiTutorPage() {
         energyRef.current = 0;
         setAiSpeaking(false);
         // 잔향이 사라질 때까지 인식 결과를 버린다 — iOS 는 오디오 세션 전환이 느려 조금 더 길게
-        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 450 : 280);
+        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 650 : 550);
         echoGuardUntilRef.current = aiSpeechEndAtRef.current + 700;
         setPlayingId(null);
         if (onDone) onDone();
@@ -357,7 +357,7 @@ export default function AiTutorPage() {
       onEnd: () => {
         energyRef.current = 0;
         setAiSpeaking(false);
-        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 450 : 280); // 잔향이 사라질 때까지 인식 결과를 버린다
+        aiSpeechEndAtRef.current = Date.now() + (isIOS() ? 650 : 550); // 잔향이 사라질 때까지 인식 결과를 버린다
         echoGuardUntilRef.current = aiSpeechEndAtRef.current + 700;
         if (onDone) onDone();
       },
