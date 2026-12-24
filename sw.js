@@ -1,7 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
-   ⚠️ 2026-12-23 수정 (younggo-v45) — 실시간 아바타 대화 티키타카: fastTutor temperature 0.7·maxTokens 380 · JSON 껍데기 차단 · 발화 뒤 잔향 가드 550ms
+   ⚠️ 2026-12-24 수정 (younggo-v46) — 테스터 제보 4건 수리: ①카카오톡 인앱 브라우저 마이크 권한 창 반복 루프 차단
+     (인식기 자동 재시작 가드/쿨다운·권한 상태 일원화) + 인앱 상단 「🌐 크롬/사파리로 열기」 배너(카카오톡 원클릭 외부 열기)
+     ②영어 TTS 첫 재생이 한국어 발음으로 들리던 문제(보이스 비동기 로딩 대기 + 언어에 맞는 보이스만 선택)
+     ③모바일 360~390px 레이아웃 넘침 정리 ④시간제한 퀴즈 단어/지시문 분리 표시 + `을(를)` 받침 조사 적용
+   · 2026-12-23 수정 (younggo-v45) — 실시간 아바타 대화 티키타카: fastTutor temperature 0.7·maxTokens 380 · JSON 껍데기 차단 · 발화 뒤 잔향 가드 550ms
    · 2026-12-23 수정 (younggo-v44) — 구버전(Base44) 영고 DB 콘텐츠 이식: 웹진 13권(seed_rev 6)·듣기교재 11권(2,130문장,
      public/content/listening-textbooks-legacy.json)·교재별 게임 「기초 영어 동사 191」 1,320문항(textbook-basic-verbs-191.json)
      + 랜딩 "게임학습 시작하기" CTA → #/games · EN "Install · DEMO"
@@ -21,7 +25,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v45';
+const CACHE = 'younggo-v46';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
