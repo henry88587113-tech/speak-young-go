@@ -10,6 +10,7 @@ import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/s
 import { useI18n } from "@/lib/i18n";
 import { gameLevelFromParam } from "@/lib/levelFilter";
 import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
+import { spreadChoiceOptions, mulberry32, hashString } from "@/lib/choiceSpread";
 
 const TIME_LIMIT = 15;
 
@@ -205,8 +206,11 @@ export default function ContextVocabGame() {
     }
     const data = getData(curriculumId);
     const shuffled = [...data].sort(() => Math.random() - 0.5).slice(0, total);
-    setCurrent(shuffled[0]);
-    setQueue(shuffled.slice(1));
+    // 🎲 정답 셔플(2026-12-24): 본 경로가 current.options 그대로(정답 ① 70/70)였다 → 시드 고정 Fisher–Yates + 균등 배치.
+    //    학습 모드 이어하기(writeStudyResume)는 섞인 문항 객체를 그대로 저장 → 새로고침해도 같은 보기 순서.
+    const spread = spreadChoiceOptions(shuffled, mulberry32(hashString(`younggo-context-vocab-${curriculumId}`)));
+    setCurrent(spread[0]);
+    setQueue(spread.slice(1));
     setRound(1);
   }, []);
 
@@ -283,16 +287,17 @@ export default function ContextVocabGame() {
       let opts = Array.isArray(ww.choices) && ww.choices.length >= 2 ? ww.choices : [ww.correct, ww.userAnswer];
       opts = Array.from(new Set(opts.filter(Boolean)));
       while (opts.length < 2) opts.push(`${ww.correct} `);
-      return { ...base, fixedOptions: opts.slice(0, 4).sort(() => Math.random() - 0.5) };
+      return { ...base, options: opts.slice(0, 4) };
     }).sort(() => Math.random() - 0.5);
+    const spreadRetry = spreadChoiceOptions(retry, mulberry32(hashString(`younggo-context-retry-${Date.now()}`)));
     setFinished(false);
     if (studyKey) clearStudyResume(studyKey);
-    setTotal(retry.length);
+    setTotal(spreadRetry.length);
     setRound(1);
     setScore(0); scoreRef.current = 0; setCorrectCount(0); correctRef.current = 0;
     setWrongWords([]); setSelected(null); setTimeLeft(TIME_LIMIT);
-    setCurrent(retry[0]);
-    setQueue(retry.slice(1));
+    setCurrent(spreadRetry[0]);
+    setQueue(spreadRetry.slice(1));
   };
 
   if (finished) {

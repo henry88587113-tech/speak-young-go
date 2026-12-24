@@ -6,6 +6,7 @@ import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
+import { spreadChoiceOptions, mulberry32, hashString } from "@/lib/choiceSpread";
 
 const MOCK_QUESTIONS = {
   high: [
@@ -69,7 +70,9 @@ export default function MockExamGame() {
 
   useEffect(() => {
     const qs = getQuestions(curriculumId).sort(() => Math.random() - 0.5).slice(0, 10);
-    setQuestions(qs);
+    // 🎲 정답 셔플(2026-12-24): 보기가 정답 ① 고정(20/20)이었다 → 시드 고정 Fisher–Yates + 정답 위치 균등 배치.
+    //    채점·해설·오답노트는 q.answer 문자열 비교 그대로(오답노트 choices 도 섞인 보기 순서).
+    setQuestions(spreadChoiceOptions(qs, mulberry32(hashString(`younggo-mock-exam-${curriculumId}`))));
   }, [curriculumId]);
 
   useEffect(() => {
@@ -129,9 +132,12 @@ export default function MockExamGame() {
 
   if (submitted && questions.length > 0) {
     const correct = questions.filter((q, i) => answers[i] === q.answer).length;
+    // ⚠️ 오답노트의 '내 답'이 다른 문제의 답으로 나오던 문제(2026-12-24): filter 뒤 map 의 i 는 걸러진 배열 인덱스(0,1…)라
+    //    원래 문항 번호(i)와 어긋났다. 원래 인덱스를 붙들고 filter→map 해서 내 답·해설이 그 문항과 정확히 맞게 한다.
     const wrongWords = questions
-      .filter((q, i) => answers[i] !== q.answer)
-      .map((q, i) => ({
+      .map((q, i) => ({ q, i }))
+      .filter(({ q, i }) => answers[i] !== q.answer)
+      .map(({ q, i }) => ({
         emoji: "📝",
         correct: q.answer,
         userAnswer: answers[i] || t("gc2.noAnswer"),

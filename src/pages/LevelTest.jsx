@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect } from "react";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { LEVEL_TEST_QUESTIONS } from "../lib/gameData";
+import { spreadChoiceOptions, mulberry32, hashString } from "../lib/choiceSpread";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,6 +13,21 @@ import { trackLiveActivity } from "@/lib/liveActivityTracker";
 const PARTS = ["part1", "part2", "part3", "part4", "part5"];
 const PART_NAMES = ["lvt.part1", "lvt.part2", "lvt.part3", "lvt.part4", "lvt.part5"];
 const TOTAL = 50;
+
+// 🎲 정답 셔플(2026-12-24): 원본 보기는 정답이 모두 ①(50/50) → 시드 고정 Fisher–Yates + 정답 위치 균등 배치.
+//    채점은 문자열(option === q.answer) 비교 그대로라 해설·결과 계산은 변하지 않고, 새로고침해도 같은 순서.
+//    파트별(10문항)로 따로 배치해 어느 파트를 풀어도 ①~④가 고르게 퍼지고(max 연속 2, 파트 경계 포함 4 < 5).
+const SPREAD_QUESTIONS = (() => {
+  const byPart = {};
+  PARTS.forEach((p) => {
+    byPart[p] = spreadChoiceOptions(
+      LEVEL_TEST_QUESTIONS[p] || [],
+      mulberry32(hashString(`younggo-level-test-v1-${p}`)),
+      { maxRun: 2 },
+    );
+  });
+  return byPart;
+})();
 
 function calculateTestLevel(correctByPart) {
   const total = Object.values(correctByPart).reduce((a, b) => a + b, 0);
@@ -44,7 +60,7 @@ export default function LevelTest() {
 
   const globalIdx = partIdx * 10 + qIdx + 1;
   const currentPart = PARTS[partIdx];
-  const questions = LEVEL_TEST_QUESTIONS[currentPart];
+  const questions = SPREAD_QUESTIONS[currentPart];
   const q = questions?.[qIdx];
 
   const handleSelect = (option) => {
