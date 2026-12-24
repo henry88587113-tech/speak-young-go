@@ -1,4 +1,13 @@
 import { buildMemoryPromptBlock } from './tutorMemory.js';
+import { reportUserBlock } from './errorReporter.js';
+
+/** 🚨 AI 티키타카 실패 신고(관제탑 「사용자 실시간 막힘」 카드 · 개인정보 0) */
+function failTutor(reason) {
+  try {
+    reportUserBlock({ site: 'younggo', action: 'tikitaka', code: String(reason || 'failed'), message: `AI 티키타카 응답 실패 (${reason || 'failed'})` });
+  } catch (e) { /* noop */ }
+  return { ok: false, reason };
+}
 
 /**
  * fastTutor.js — 아바타 통화의 '첫 소리까지' 지연을 줄이는 초고속 대화 경로. (영고판)
@@ -187,20 +196,20 @@ export async function askFastTutor({ scenarioId = '', scenario = null, history =
     });
   } catch (e) {
     if (timer) clearTimeout(timer);
-    return { ok: false, reason: e?.name === 'AbortError' ? 'timeout' : 'network' };
+    return failTutor(e?.name === 'AbortError' ? 'timeout' : 'network');
   }
   if (timer) clearTimeout(timer);
-  if (!res.ok) return { ok: false, reason: `http_${res.status}` };
+  if (!res.ok) return failTutor(`http_${res.status}`);
 
   let body;
   try {
     body = await res.json();
   } catch (e) {
-    return { ok: false, reason: 'bad_response' };
+    return failTutor('bad_response');
   }
-  if (!body || body.ok === false) return { ok: false, reason: 'provider_failed' };
+  if (!body || body.ok === false) return failTutor('provider_failed');
 
   const parsed = normalize(body.data || null, body.reply);
-  if (!parsed) return { ok: false, reason: 'unparsed' };
+  if (!parsed) return failTutor('unparsed');
   return { ...parsed, latencyMs: Date.now() - startedAt, provider: body.provider || '' };
 }

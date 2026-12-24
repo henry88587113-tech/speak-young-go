@@ -8,6 +8,7 @@
 import { base44 } from "@/api/base44Client";
 import { queryClientInstance } from "@/lib/query-client";
 import { recordUnifiedSession } from "@/lib/unifiedHistory";
+import { reportUserBlock } from "@/lib/errorReporter";
 
 /**
  * 게임 결과를 서버 함수를 통해 저장 (서버 재검증 포함)
@@ -93,6 +94,8 @@ export async function saveGameResult({
   } catch (e) {
     // 서버 저장 실패 시 클라이언트 직접 저장 금지 - 실패 상태 반환
     console.error(`❌ [${gameType}] 서버 결과 저장 실패:`, e);
+    // 🚨 조용한 결과 저장 실패 신고 — 관제탑 「사용자 실시간 막힘」 카드에 바로 뜬다(개인정보 0)
+    reportUserBlock({ site: "younggo", action: "score_save", code: e?.code || "result-save-failed", message: `[${gameType || "game"}] ${e?.message || "server_save_failed"}` });
     return { success: false, saved: false, error: e?.message || "server_save_failed" };
   }
 }
@@ -131,5 +134,6 @@ export async function startGameSession({ userId, gameType, sessionId, userName =
     });
   } catch (e) {
     console.error("GameSession 시작 기록 실패:", e);
+    reportUserBlock({ site: "younggo", action: "game_start", code: e?.code || "session-start-failed", message: `[${gameType || "game"}] ${e?.message || "session_start_failed"}` });
   }
 }

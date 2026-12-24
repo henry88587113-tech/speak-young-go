@@ -13,6 +13,7 @@ import { signInRealUser } from '@/api/localSession';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { ensureYounggoApp } from '@/lib/younggoFirebase';
 import { getDeviceId, isDeviceLimitBypassed } from '@/lib/deviceId';
+import { reportUserBlock } from '@/lib/errorReporter';
 
 const ITERATIONS = 120000;
 
@@ -157,6 +158,7 @@ export async function signUp({ name, email, password, role = 'learner' }) {
       password_algo: algo,
     });
   } catch (e) {
+    reportUserBlock({ site: 'younggo', action: 'signup', code: e?.code || 'user-create-failed', message: e?.message || '회원 정보를 저장하지 못했어요.' });
     return { ok: false, message: '회원 정보를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
   }
 
@@ -196,13 +198,20 @@ export async function signInEmail({ email, password }) {
   if (!password) return { ok: false, message: '비밀번호를 입력해 주세요.' };
 
   const user = await findByEmail(cleanEmail);
-  if (!user) return { ok: false, message: '가입된 이메일이 없어요. 먼저 회원가입을 해 주세요.' };
+  if (!user) {
+    reportUserBlock({ site: 'younggo', action: 'login', code: 'user-not-found', message: '가입된 이메일이 없어요.' });
+    return { ok: false, message: '가입된 이메일이 없어요. 먼저 회원가입을 해 주세요.' };
+  }
   if (!user.password_hash || !user.password_salt) {
+    reportUserBlock({ site: 'younggo', action: 'login', code: 'email-login-unsupported', message: '이 계정은 이메일 로그인을 지원하지 않아요.' });
     return { ok: false, message: '이 계정은 이메일 로그인을 지원하지 않아요. 데모 체험으로 들어가 주세요.' };
   }
 
   const { hash } = await makeHash(password, user.password_salt);
-  if (hash !== user.password_hash) return { ok: false, message: '비밀번호가 맞지 않아요.' };
+  if (hash !== user.password_hash) {
+    reportUserBlock({ site: 'younggo', action: 'login', code: 'wrong-password', message: '비밀번호가 맞지 않아요.' });
+    return { ok: false, message: '비밀번호가 맞지 않아요.' };
+  }
 
   let profile = null;
   try {
@@ -297,8 +306,10 @@ export async function signInGoogle() {
     return { ok: true, user: userRow, profile: profileRow, home: homeForRole(profileRow?.primary_role || 'learner') };
   } catch (err) {
     if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
+      reportUserBlock({ site: 'younggo', action: 'login', code: err.code, message: '구글 로그인을 취소했어요.' });
       return { ok: false, message: '구글 로그인을 취소했어요.' };
     }
+    reportUserBlock({ site: 'younggo', action: 'login', code: err?.code || 'google-failed', message: err?.message || '구글 로그인 오류' });
     return { ok: false, message: `구글 로그인 오류: ${err?.message || err?.code || '잠시 후 다시 시도해 주세요.'}` };
   }
 }

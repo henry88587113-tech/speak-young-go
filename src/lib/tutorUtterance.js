@@ -31,6 +31,7 @@
  */
 import { createRecognizer, isIOS } from './tutorSpeech.js';
 import { getMicGuard } from './micAccess.js';
+import { reportUserBlock } from './errorReporter.js';
 
 /* 2026-12-24 테스터 제보 #1 — 인식기 자동 재시작 가드
  * 예전에는 세션이 끝날 때마다(결과 없음·오류·12초 멈춤) 아무 제한 없이 다시 켰다.
@@ -190,6 +191,13 @@ export function createUtteranceCollector(opts = {}) {
   function failStop(reason) {
     const wasActive = stop();
     if (!wasActive) return;
+    // 🚨 채팅 마이크가 멈춘 사용자 실패를 관제탑에 1줄로 신고(개인정보 0 · 30초 중복 차단)
+    reportUserBlock({
+      site: 'younggo',
+      action: 'mic',
+      code: reason === 'permission' ? 'not-allowed' : reason === 'in-app' ? 'mic-inapp-guard' : reason === 'prompt' ? 'mic-permission-prompt' : reason === 'limit' ? 'mic-restart-limit' : 'silence-limit',
+      message: reason === 'in-app' ? '인앱 브라우저 마이크 권한 반복 차단' : '마이크 인식이 멈춰 재시작을 멈춤 (' + reason + ')',
+    });
     if (reason === 'in-app') {
       onError?.(
         '마이크 권한 창이 반복되지 않도록 잠시 멈췄어요. 크롬/사파리로 열면 한 번만 허용하고 편하게 말할 수 있어요.',
@@ -315,6 +323,7 @@ export function createUtteranceCollector(opts = {}) {
           // 권한 오류 — 이 뒤로는 자동 재시작하지 않는다(권한 창 반복 방지)
           guard.notePermissionError();
           stop();
+          reportUserBlock({ site: 'younggo', action: 'mic', code: code || 'not-allowed', message: message || '마이크 권한 오류' });
           onError?.(message, code);
           return;
         }

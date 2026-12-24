@@ -14,6 +14,7 @@
  */
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { ensureSignedIn } from '@/lib/younggoFirebase.js';
+import { reportUserBlock } from '@/lib/errorReporter';
 
 const COLLECTION = 'records';
 const ENTITY = 'EscapeRoom';
@@ -278,7 +279,10 @@ async function removeIfStale(db, code) {
 /** 방 만들기 (혼자 연습은 방을 만들지 않는다 — 이 기기에서만) */
 export async function createEscapeRoom({ level, capacity, mode, name, seed, doorTotal, hostPlays = true }) {
   const { db, uid } = await ensureSignedIn();
-  if (!uid) throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
+  if (!uid) {
+    reportUserBlock({ site: 'younggo', action: 'room_create', code: 'auth-required', message: '방 만들기 — 로그인 필요' });
+    throw Object.assign(new Error('auth_required'), { code: 'auth_required' });
+  }
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = makeEscapeCode();
     if (await removeIfStale(db, code)) continue;
@@ -302,7 +306,12 @@ export async function createEscapeRoom({ level, capacity, mode, name, seed, door
       start_delay_ms: ESCAPE_START_DELAY_MS,
       players: { [pid]: player },
     };
-    await setDoc(roomRef(db, code), room);
+    try {
+      await setDoc(roomRef(db, code), room);
+    } catch (e) {
+      reportUserBlock({ site: 'younggo', action: 'room_create', code: e?.code || 'room-create-failed', message: e?.message || '방을 만들지 못했어요.' });
+      throw e;
+    }
     return normalizeRoom(room);
   }
   throw new Error('방 코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -326,7 +335,10 @@ export async function joinEscapeRoom(code, name) {
   const normalized = normalizeEscapeCode(code);
   const pid = getEscapePid();
   const raw = await readRaw(db, normalized);
-  if (!raw) return { error: 'not_found' };
+  if (!raw) {
+    reportUserBlock({ site: 'younggo', action: 'room_join', code: 'not-found', message: '코드에 맞는 방을 찾지 못함' });
+    return { error: 'not_found' };
+  }
   const room = normalizeRoom(raw);
   if (room.status === 'closed') return { error: 'already_started' };
   const active = room.players.filter((p) => !p.left);
@@ -346,7 +358,10 @@ export async function joinEscapeRoom(code, name) {
     return { room, rejoined: true };
   }
 
-  if (!already && active.length >= room.capacity) return { error: 'full' };
+  if (!already && active.length >= room.capacity) {
+    reportUserBlock({ site: 'younggo', action: 'room_join', code: 'room-full', message: '방 정원 마감' });
+    return { error: 'full' };
+  }
 
   const player = normalizePlayer({ pid, name, joined_ms: Date.now() });
   try {
@@ -356,6 +371,7 @@ export async function joinEscapeRoom(code, name) {
       players: { [pid]: player },
     }, { merge: true });
   } catch (e) {
+    reportUserBlock({ site: 'younggo', action: 'room_join', code: e?.code || 'join-failed', message: e?.message || '방 입장 저장 실패' });
     return { error: 'failed' };
   }
 
@@ -378,12 +394,17 @@ export async function startEscapeRoom(code) {
   const activePlayers = (room.players || []).filter((player) => !player.left);
   if (activePlayers.length < 2) return { error: 'not_enough' };
   const start_ms = Date.now();
-  await setDoc(roomRef(db, normalized), {
-    __entity: ENTITY,
-    __updated: Date.now(),
-    status: 'playing',
-    start_ms,
-  }, { merge: true });
+  try {
+    await setDoc(roomRef(db, normalized), {
+      __entity: ENTITY,
+      __updated: Date.now(),
+      status: 'playing',
+      start_ms,
+    }, { merge: true });
+  } catch (e) {
+    reportUserBlock({ site: 'younggo', action: 'game_start', code: e?.code || 'start-failed', message: e?.message || '방탈출 시작 저장 실패' });
+    throw e;
+  }
   return { room: { ...room, status: 'playing', start_ms } };
 }
 
@@ -403,11 +424,16 @@ export async function updateEscapeProgress(code, pid, patch) {
   if (patch?.escaped_ms !== undefined) data.escaped_ms = Number(patch.escaped_ms) || null;
   if (patch?.left !== undefined) data.left = !!patch.left;
   if (!Object.keys(data).length) return;
-  await setDoc(roomRef(db, normalized), {
-    __entity: ENTITY,
-    __updated: Date.now(),
-    players: { [pid]: data },
-  }, { merge: true });
+  try {
+    await setDoc(roomRef(db, normalized), {
+      __entity: ENTITY,
+      __updated: Date.now(),
+      players: { [pid]: data },
+    }, { merge: true });
+  } catch (e) {
+    reportUserBlock({ site: 'younggo', action: 'score_save', code: e?.code || 'progress-save-failed', message: e?.message || '방탈출 진행·점수 저장 실패' });
+    throw e;
+  }
 }
 
 /** 탈출 완료 기록 */
