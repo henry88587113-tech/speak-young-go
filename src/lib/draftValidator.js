@@ -1,6 +1,7 @@
 // 코드 기반 초안 자동 검수 엔진 — AI 호출 없이 규칙으로 검사
 // 게임별 실제 출제·채점 코드 기준으로 필수 필드 판단
 import { IRREGULAR_PAST, DOUBLED_CONSONANT_VERBS, POLYSEMY_KOREAN } from "./irregularVerbs";
+import { applyKoreanParticles } from "./koreanQuizPrompt";
 
 const GAME_LABELS = {
   "typing": "타이핑", "spelling": "스펠링", "card-flip": "카드 뒤집기", "timed-quiz": "시간제한 퀴즈",
@@ -193,7 +194,7 @@ function validateDraft(draft, gameDict, synonymKoreans) {
             field: "answer",
             original_answer: draft.answer,
             proposed_answer: validForms[0],
-            reason: `기본형 "${base}"의 과거형은 "${validForms[0]}"이(가) 올바름`,
+            reason: applyKoreanParticles(`기본형 "${base}"의 과거형은 "${validForms[0]}"이(가) 올바름`),
             source_page: draft.source_page,
           };
         }
@@ -228,7 +229,7 @@ function validateDraft(draft, gameDict, synonymKoreans) {
         field: "hint",
         original_hint: draft.hint || "",
         proposed_hint: `(첫 글자: ${base.charAt(0).toUpperCase()}…)`,
-        reason: `한국어 뜻 "${ko}"은(는) 모호할 수 있음. 힌트에 첫 글자나 단어 길이 추가 권장`,
+        reason: applyKoreanParticles(`한국어 뜻 "${ko}"은(는) 모호할 수 있음. 힌트에 첫 글자나 단어 길이 추가 권장`),
         source_page: draft.source_page,
       };
     }

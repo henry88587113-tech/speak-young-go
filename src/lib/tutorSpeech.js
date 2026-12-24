@@ -19,6 +19,7 @@ import {
 } from './voiceTts.js';
 import { toSpokenKorean } from './koreanSpeechNumber.js';
 import { syntheticLipSyncLevel } from './lipSync.js';
+import { pickVoiceForLang, waitForVoices, VOICE_WAIT_MS } from './ttsVoice.js';
 
 /*
  * AI 발화 중 표시(speechActive)
@@ -92,25 +93,13 @@ export function primeSpeech() {
   }
 }
 
-function pickBrowserVoice(lang) {
-  if (!browserTtsAvailable()) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
-  if (!voices.length) return null;
-  const base = String(lang || 'en-US').slice(0, 2);
-  if (base === 'ko') {
-    return (
-      voices.find((v) => /^ko[-_]KR/i.test(v.lang) && /Google|Yuna|Microsoft|SunHi|Heami/i.test(v.name)) ||
-      voices.find((v) => /^ko/i.test(v.lang)) ||
-      null
-    );
-  }
-  return (
-    voices.find((v) => /^en[-_]US/i.test(v.lang) && /Google|Samantha|Microsoft|Zira|Aria|Jenny/i.test(v.name)) ||
-    voices.find((v) => /^en[-_]US/i.test(v.lang)) ||
-    voices.find((v) => /^en[-_]GB/i.test(v.lang)) ||
-    voices.find((v) => /^en/i.test(v.lang)) ||
-    null
-  );
+/**
+ * 순수 함수(테스트용) — 보이스 목록에서 발화 언어에 맞는 보이스만 고른다.
+ * 2026-12-24 테스터 제보 #2: 영어 발화에 한국어 보이스가 선택되지 않도록 ttsVoice 규칙을 쓴다.
+ * 맞는 보이스가 없으면 null — 다른 언어 보이스로 떨어지지 않는다.
+ */
+export function pickBrowserVoiceFrom(voices, lang) {
+  return pickVoiceForLang(voices, lang);
 }
 
 /** 단어 수로 발화 시간을 어림한다 (ms) */
@@ -177,29 +166,41 @@ function speakBrowser({ text, lang = 'en-US', onEnergy, onEnd, rate = 0.94 }) {
   raf = requestAnimationFrame(tick);
 
   if (browserTtsAvailable()) {
-    try {
-      window.speechSynthesis.cancel();
-      utterance = new window.SpeechSynthesisUtterance(value);
-      utterance.lang = lang;
-      utterance.rate = rate;
-      utterance.pitch = lang.startsWith('ko') ? 1.0 : 1.02;
-      const voice = pickBrowserVoice(lang);
-      if (voice) utterance.voice = voice;
-      utterance.onend = () => {
-        // 음성 장치가 없는 환경(헤드리스·무음)에서는 onend 가 즉시 불린다.
-        // 그래도 가상 타임라인이 끝날 때까지는 발화 중으로 두어 입 모양이 유지된다.
+    const speakNow = (voices) => {
+      if (finished) return; // 보이스를 기다리는 사이 취소됐다
+      try {
+        window.speechSynthesis.cancel();
+        utterance = new window.SpeechSynthesisUtterance(value);
+        utterance.lang = lang;
+        utterance.rate = rate;
+        utterance.pitch = lang.startsWith('ko') ? 1.0 : 1.02;
+        const voice = pickVoiceForLang(voices, lang);
+        if (voice) utterance.voice = voice;
+        else { try { utterance.voice = null; } catch (e) { /* noop */ } }
+        utterance.onend = () => {
+          // 음성 장치가 없는 환경(헤드리스·무음)에서는 onend 가 즉시 불린다.
+          // 그래도 가상 타임라인이 끝날 때까지는 발화 중으로 두어 입 모양이 유지된다.
+          realDone = true;
+          maybeFinish();
+        };
+        utterance.onerror = () => {
+          /* 음성 재생 실패 → 가상 타임라인으로 입 모양은 계속 동작 */
+          realDone = true;
+          maybeFinish();
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        /* 음성 실패 → 가상 타임라인만 사용 */
         realDone = true;
-        maybeFinish();
-      };
-      utterance.onerror = () => {
-        /* 음성 재생 실패 → 가상 타임라인으로 입 모양은 계속 동작 */
-        realDone = true;
-        maybeFinish();
-      };
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      /* 음성 실패 → 가상 타임라인만 사용 */
-      realDone = true;
+      }
+    };
+    const voicesNow = window.speechSynthesis.getVoices() || [];
+    if (voicesNow.length) {
+      speakNow(voicesNow);
+    } else {
+      // 첫 재생 때 보이스 목록이 아직 비어 있다 — 잠깐(최대 0.7초) 기다렸다가 언어에 맞는 보이스를 고른다.
+      // (보이스를 못 고른 채 발화하면 안드로이드 기본 한국어 목소리로 영어를 읽어 '한국어 발음처럼' 들렸다)
+      waitForVoices(VOICE_WAIT_MS).then((voices) => speakNow(voices));
     }
   }
 

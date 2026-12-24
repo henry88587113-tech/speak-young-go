@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ref, onValue, off, set, get } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { applyVoiceToUtterance } from "@/lib/ttsVoice";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
 import { GameStageButton } from "@/components/games/GameStageShell";
@@ -165,7 +166,7 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
   };
   const grade = calculateGrade(score);
   const gradeColors = { "A+": "bg-green-500", "A": "bg-green-400", "B": "bg-blue-500", "C": "bg-yellow-500", "D": "bg-red-500" };
-  const speakWord = (word) => { const u = new SpeechSynthesisUtterance(word); u.lang = "en-US"; u.rate = 0.8; speechSynthesis.speak(u); };
+  const speakWord = (word) => { const u = new SpeechSynthesisUtterance(word); u.lang = "en-US"; u.rate = 0.8; applyVoiceToUtterance(u, "en-US"); speechSynthesis.speak(u); };
   const hasWrongWords = wrongWords && wrongWords.length > 0;
 
   /* 오답노트 — 정답을 빈칸 문장에 "완성된 형태"로 보여 준다.

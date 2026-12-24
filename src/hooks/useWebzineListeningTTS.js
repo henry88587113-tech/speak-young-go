@@ -4,17 +4,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { toSpokenKorean } from "@/lib/koreanSpeechNumber";
-
-// 언어에 맞는 보이스 선택 (없으면 null → 브라우저 기본 보이스 + lang 속성으로 재생)
-function pickVoiceFor(lang) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
-  if (!voices.length) return null;
-  const exact = voices.find((v) => v.lang === lang);
-  if (exact) return exact;
-  const prefix = String(lang || "").slice(0, 2).toLowerCase();
-  return voices.find((v) => String(v.lang || "").toLowerCase().startsWith(prefix)) || null;
-}
+import { pickVoiceForLang, waitForVoices } from "@/lib/ttsVoice";
 
 export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
   const [status, setStatus] = useState("idle");
@@ -23,7 +13,6 @@ export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
   const [lang, setLangState] = useState(initialLang);
 
   const langRef = useRef(initialLang);
-  const voiceRef = useRef(null);
   const sentencesRef = useRef([]);
   const settingsRef = useRef({ repeat: 3, rate: 1, gap: 3000, infinite: false });
   const cursorRef = useRef({ idx: 0, rep: 0 });
@@ -38,16 +27,14 @@ export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
     callbacksRef.current = options || {};
   });
 
-  // 교재별 언어 보이스 준비 (voiceschanged 대응)
+  // 교재별 언어 보이스 준비 (voiceschanged 대응) — 발화 순간에도 다시 고르므로 목록만 미리 데워 둔다
   useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
-    const handler = () => {
-      voiceRef.current = pickVoiceFor(langRef.current);
-    };
+    const handler = () => { window.speechSynthesis.getVoices(); };
     handler();
-    window.speechSynthesis.onvoiceschanged = handler;
+    window.speechSynthesis.addEventListener?.("voiceschanged", handler);
     return () => {
-      if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = null;
+      if (window.speechSynthesis) window.speechSynthesis.removeEventListener?.("voiceschanged", handler);
     };
   }, []);
 
@@ -55,7 +42,6 @@ export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
   const applyLang = useCallback((next) => {
     const value = next === "ko-KR" ? "ko-KR" : "en-US";
     langRef.current = value;
-    voiceRef.current = pickVoiceFor(value);
     setLangState(value);
   }, []);
 
@@ -94,27 +80,36 @@ export function useWebzineListeningTTS(initialLang = "en-US", options = {}) {
       onDone();
       return;
     }
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    synth.cancel();
     // 한국어 교재는 숫자를 한국어 발음으로 읽는다 (4,500원 → 사천오백 원 · #37532)
-    const spoken = String(langRef.current || "").startsWith("ko") ? toSpokenKorean(sentence) : sentence;
-    const u = new SpeechSynthesisUtterance(spoken);
-    u.lang = langRef.current;
-    u.rate = settingsRef.current.rate;
-    if (voiceRef.current) u.voice = voiceRef.current;
-    u.onend = () => {
-      if (!stoppedRef.current && !pausedRef.current) {
-        // 실제 재생 완료 —— 이 경로에서만 완료 문장으로 집계한다
-        if (completeRef && callbacksRef.current.onSentenceComplete) {
-          callbacksRef.current.onSentenceComplete(completeRef);
+    const targetLang = langRef.current;
+    const spoken = String(targetLang || "").startsWith("ko") ? toSpokenKorean(sentence) : sentence;
+    const speakNow = (voices) => {
+      if (stoppedRef.current || pausedRef.current) return; // 보이스를 기다리는 사이 멈췄다
+      const u = new SpeechSynthesisUtterance(spoken);
+      u.lang = targetLang;
+      u.rate = settingsRef.current.rate;
+      const voice = pickVoiceForLang(voices, targetLang);
+      if (voice) u.voice = voice; // 다른 언어 보이스로는 절대 떨어지지 않는다
+      u.onend = () => {
+        if (!stoppedRef.current && !pausedRef.current) {
+          // 실제 재생 완료 —— 이 경로에서만 완료 문장으로 집계한다
+          if (completeRef && callbacksRef.current.onSentenceComplete) {
+            callbacksRef.current.onSentenceComplete(completeRef);
+          }
+          onDone();
         }
-        onDone();
-      }
+      };
+      u.onerror = () => {
+        // 재생 실패는 완료로 집계하지 않는다 (진행만 계속)
+        if (!stoppedRef.current && !pausedRef.current) onDone();
+      };
+      synth.speak(u);
     };
-    u.onerror = () => {
-      // 재생 실패는 완료로 집계하지 않는다 (진행만 계속)
-      if (!stoppedRef.current && !pausedRef.current) onDone();
-    };
-    window.speechSynthesis.speak(u);
+    const voicesNow = synth.getVoices() || [];
+    if (voicesNow.length) speakNow(voicesNow);
+    else waitForVoices(650).then(speakNow);
   }, []);
 
   const advance = useCallback(() => {

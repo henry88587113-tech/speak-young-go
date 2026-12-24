@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import GameStageShell from "@/components/games/GameStageShell";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals } from "@/lib/wrongAnswerNotebook";
+import { applyVoiceToUtterance } from "@/lib/ttsVoice";
 
 const STAGES = [
   { id: 1, name: "기본문장 반복", emoji: "📖" },
@@ -160,6 +161,7 @@ export default function PatternTrainingGame() {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'en-US';
       utterance.rate = 0.9;
+      applyVoiceToUtterance(utterance, 'en-US'); // 2026-12-24 — 한국어 보이스로 영어를 읽지 않게
       speechSynthesis.speak(utterance);
     }
   };

@@ -14,6 +14,7 @@ import { loadTestDrafts, loadPrivateGameContent } from "../../lib/adminTestLoade
 import { loadTextbookGameContent } from "../../lib/textbookLoader";
 import { useI18n } from "@/lib/i18n";
 import { gameLevelFromParam } from "@/lib/levelFilter";
+import { splitQuizPrompt } from "@/lib/koreanQuizPrompt";
 
 const TOTAL = 10;
 const TIME_LIMIT = 10;
@@ -322,6 +323,10 @@ export default function TimedQuizGame() {
   if (!questions.length) return null;
 
   const q = questions[current];
+  /* 2026-12-24 테스터 제보 #4 — `delete — 과거형을(를) 고르세요` 를
+     핵심 단어(delete)와 한국어 지시문(과거형을 고르세요)으로 나눠 보여 준다.
+     (대시가 없는 보통 문제는 null → 예전처럼 통째로 큰 글씨) */
+  const promptParts = splitQuizPrompt(q.word.ko);
   const timerPct = Math.max(0, Math.min(100, (timeLeft / TIME_LIMIT) * 100));
   const totalNow = questions.length || TOTAL;
   const isCorrectSel = selected && selected !== "__timeout__" && selected === q.word.en;
@@ -356,7 +361,14 @@ export default function TimedQuizGame() {
           <GameQuestionCard chip="단어 뜻 → 영어" chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}>
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 46, lineHeight: 1 }}>{q.word.emoji}</div>
-              <p className="gq-big" data-testid="timedquiz-prompt">{q.word.ko}</p>
+              {promptParts ? (
+                <div data-testid="timedquiz-prompt" data-head-lang={promptParts.headIsEnglish ? "en" : "ko"} data-full-prompt={promptParts.full}>
+                  <p className="gq-big quiz-keyword" data-testid="timedquiz-prompt-word">{promptParts.head}</p>
+                  <p className="gq-instruction" data-testid="timedquiz-prompt-instruction">{promptParts.instruction}</p>
+                </div>
+              ) : (
+                <p className="gq-big" data-testid="timedquiz-prompt">{q.word.ko}</p>
+              )}
             </div>
           </GameQuestionCard>
           <div className="gopt-grid">

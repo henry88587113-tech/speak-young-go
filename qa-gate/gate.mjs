@@ -579,4 +579,87 @@ console.log('== 8) 대결방 상태·방탈출 오답지 저장 회귀 방지');
   console.log('   상태 표준화·0명 시작 차단·중계 대기 표시·오답지(log) 저장 검사');
 }
 
+console.log('== 5-f) 테스터 제보 4건 수리 (인앱 마이크 가드·영어 TTS 보이스·을(를) 조사·퀴즈 분리)');
+{
+  // 2026-12-24 주은(@jueun56) 님 측 외부 테스터 제보 4건의 수리가 도로 깨지지 않게 막는다.
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const readSrc = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+  const { detectInAppBrowser, buildExternalOpenLink, createMicGuard } = await import('../src/lib/micAccess.js');
+  const { pickVoiceForLang } = await import('../src/lib/ttsVoice.js');
+  const { applyKoreanParticles, splitQuizPrompt } = await import('../src/lib/koreanQuizPrompt.js');
+
+  // ① 카카오톡 인앱 브라우저 감지 + 외부 열기 링크
+  const KAKAO = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.4.5';
+  const CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+  if (!detectInAppBrowser(KAKAO).inApp || detectInAppBrowser(KAKAO).app !== 'kakaotalk') r.fail('인앱 감지', 'KAKAOTALK UA 를 인앱으로 보지 않음');
+  for (const ua of ['FBAN/FBIOS', 'FBAV/450', 'Instagram 312.0', 'Line/13.1', 'NAVER(inapp; 13)']) {
+    if (!detectInAppBrowser(ua).inApp) r.fail('인앱 감지', `감지 실패: ${ua}`);
+  }
+  if (detectInAppBrowser(CHROME).inApp) r.fail('인앱 감지', '일반 크롬을 인앱으로 오인');
+  const page = 'https://henry88587113-tech.github.io/speak-young-go/#/ai-tutor';
+  const link = buildExternalOpenLink(page, KAKAO);
+  if (link !== `kakaotalk://web/openExternal?url=${encodeURIComponent(page)}`) r.fail('카카오 외부 열기 링크', `형식이 다름: ${link}`);
+  if (buildExternalOpenLink(page, CHROME) !== '') r.fail('외부 열기 링크', '일반 브라우저에 인앱 링크가 생김');
+  // 배너 컴포넌트 · 앱 레이아웃 · 통화 무대 연결
+  const banner = readSrc('src/components/system/InAppBrowserBanner.jsx');
+  if (!/inapp-open-external/.test(banner) || !/buildExternalOpenLink/.test(banner)) r.fail('인앱 배너', '배너에 외부 열기 링크가 없음');
+  if (!/InAppBrowserBanner/.test(readSrc('src/components/layout/AppLayout.jsx'))) r.fail('인앱 배너', 'AppLayout 에 배너가 없음');
+  if (!/InAppBrowserBanner/.test(readSrc('src/components/tutor/VideoCallStage.jsx'))) r.fail('인앱 배너', '화상통화 무대에 배너가 없음');
+  const i18n = readSrc('src/lib/i18n-messages/aiEscape.js');
+  for (const key of ['inapp.title', 'inapp.titleOther', 'inapp.desc', 'inapp.open']) {
+    if (!new RegExp(`'${key.replace('.', '\\.')}'`).test(i18n)) r.fail('인앱 배너 문구', `${key} 번역 키 없음`);
+  }
+  if (!/크롬\/사파리로 열기/.test(i18n)) r.fail('인앱 배너 문구', '「크롬/사파리로 열기」 문구 없음');
+
+  // ①-2 마이크 재시작 가드 — 권한 창 반복 루프 금지
+  let now = 100000;
+  const g = createMicGuard({ ua: CHROME, now: () => now });
+  g.setPermission('granted');
+  let quiet = 0;
+  for (let i = 0; i < 20; i += 1) if (g.autoRestart({ hadResult: false }).ok) quiet += 1;
+  if (quiet > 4) r.fail('마이크 재시작 가드', `결과 없는 자동 재시작이 ${quiet}번 — 상한(4) 초과`);
+  g.notePermissionError();
+  if (g.autoRestart({ hadResult: true }).ok) r.fail('마이크 재시작 가드', '권한 오류 뒤에도 자동 재시작 허용');
+  const gi = createMicGuard({ ua: KAKAO, now: () => now });
+  if (gi.autoRestart({ hadResult: false }).ok) r.fail('마이크 재시작 가드', '인앱 브라우저에서 권한 granted 전 자동 재시작 허용');
+  const utt = readSrc('src/lib/tutorUtterance.js');
+  if (!/guard\.autoRestart/.test(utt) || !/failStop/.test(utt)) r.fail('마이크 재시작 가드', '수집기에 가드가 연결되지 않음');
+  if (/scheduleRestart\(SILENCE_RESTART_MS\);\s*\}/.test(utt)) r.fail('마이크 재시작 가드', '12초 멈춤 뒤 무조건 재시작 코드가 남음');
+
+  // ② 영어 TTS — 한국어 보이스로 영어를 읽지 않는다
+  const ko = { lang: 'ko-KR', name: 'Google 한국의' };
+  const enUS = { lang: 'en-US', name: 'Google US English' };
+  if (pickVoiceForLang([ko], 'en-US') !== null) r.fail('TTS 보이스', '한국어 보이스만 있을 때 영어에 그 보이스를 골랐다');
+  if (pickVoiceForLang([ko, enUS], 'en-US') !== enUS) r.fail('TTS 보이스', 'en-US 보이스를 고르지 않았다');
+  if (pickVoiceForLang([enUS], 'ko-KR') !== null) r.fail('TTS 보이스', '한국어 발화에 영어 보이스를 골랐다');
+  if (/voices\[0\]/.test(readSrc('src/hooks/useListenRepeatTTS.js'))) r.fail('TTS 보이스', 'useListenRepeatTTS 에 voices[0] 폴백이 남음');
+  if (!/waitForVoices/.test(readSrc('src/lib/tutorSpeech.js'))) r.fail('TTS 보이스', 'tutorSpeech 가 보이스 로딩을 기다리지 않음');
+
+  // ④ 을(를) 받침 조사 + 시간제한 퀴즈 단어/지시문 분리
+  const cases = [
+    ['과거형을(를) 고르세요', '과거형을 고르세요'],
+    ['현재형(동사원형)을(를) 고르세요', '현재형(동사원형)을 고르세요'],
+    ['사과을(를)', '사과를'],
+    ['책을(를)', '책을'],
+    ['학생이(가)', '학생이'],
+    ['친구이(가)', '친구가'],
+    ['물은(는)', '물은'],
+    ['나무은(는)', '나무는'],
+    ['책와(과)', '책과'],
+    ['사과와(과)', '사과와'],
+  ];
+  for (const [input, want] of cases) {
+    const got = applyKoreanParticles(input);
+    if (got !== want) r.fail('을(를) 조사', `"${input}" → "${got}" ≠ "${want}"`);
+  }
+  const split = splitQuizPrompt('delete — 과거형을(를) 고르세요');
+  if (!split || split.head !== 'delete' || split.instruction !== '과거형을 고르세요') r.fail('퀴즈 분리', 'delete 문제가 단어/지시문으로 나뉘지 않음');
+  const quizSrc = readSrc('src/pages/games/TimedQuizGame.jsx');
+  if (!/timedquiz-prompt-word/.test(quizSrc) || !/gq-instruction/.test(quizSrc)) r.fail('퀴즈 분리', '시간제한 퀴즈 화면에 단어/지시문 분리 표시가 없음');
+  const textbook = JSON.parse(fs.readFileSync(path.join(root, 'public/content/textbook-basic-verbs-191.json'), 'utf8'));
+  const leftover = textbook.items.filter((it) => /[을를]\([를을]\)|[이은와과]\([가는과]\)/.test(applyKoreanParticles(it.question)));
+  if (leftover.length) r.fail('을(를) 조사', `교재에 두 조사 표기가 ${leftover.length}문항 남음`);
+  console.log('   인앱 감지·카카오 외부 열기 링크·마이크 재시작 가드·TTS 보이스 · 조사 10건 · 교재 1,320문항 검사');
+}
+
 reportAndExit(r, { title: '영고(speak-young-go) 배포 전 차단기' });

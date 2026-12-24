@@ -10,6 +10,7 @@ import { motion } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
 import { DAILY_SENTENCES } from "../lib/gameData";
 import { useI18n } from "@/lib/i18n";
+import { applyVoiceToUtterance } from "@/lib/ttsVoice";
 import { useHomeworkAlerts } from "@/hooks/useHomeworkAlerts";
 import ShareButton from "@/components/ShareButton";
 import { gameLabel } from "@/lib/homeworkStatus";
@@ -92,6 +93,7 @@ export default function LearnerDashboard() {
     const utterance = new SpeechSynthesisUtterance(todaySentence);
     utterance.lang = "en-US";
     utterance.rate = 0.85;
+    applyVoiceToUtterance(utterance, "en-US"); // 2026-12-24 — 한국어 보이스로 영어를 읽지 않게
     speechSynthesis.speak(utterance);
   };
 

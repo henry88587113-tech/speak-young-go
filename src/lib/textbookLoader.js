@@ -10,6 +10,7 @@
 import { base44 } from '@/api/base44Client';
 import { getQuestionLevel } from './wordLevelMap';
 import { loadLegacyTextbookList, getLegacyTextbookGameContent } from './legacyDbContent';
+import { applyKoreanParticles } from './koreanQuizPrompt';
 
 async function fetchAllByQuery(query, fields) {
   const all = [];
@@ -116,5 +117,10 @@ export async function loadTextbookGameContent(gameType, textbookId, levelFilter,
     seen.add(key);
     valid.push(c);
   }
-  return valid.slice(0, count);
+  return valid.slice(0, count).map((c) => ({
+    ...c,
+    // 2026-12-24 테스터 제보 #4 — 교재 문제의 `을(를)` 같은 두 조사 표기를 받침에 맞게 하나로 고친다.
+    // (타이핑·스펠링·카드뒤집기·시간제한 퀴즈 네 게임 모두 이 로더를 거친다)
+    question: applyKoreanParticles(c.question),
+  }));
 }

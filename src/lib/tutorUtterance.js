@@ -30,6 +30,12 @@
  *   listener.stop();       // 통화 종료·화면 이탈
  */
 import { createRecognizer, isIOS } from './tutorSpeech.js';
+import { getMicGuard } from './micAccess.js';
+
+/* 2026-12-24 테스터 제보 #1 — 인식기 자동 재시작 가드
+ * 예전에는 세션이 끝날 때마다(결과 없음·오류·12초 멈춤) 아무 제한 없이 다시 켰다.
+ * 안드로이드 카카오톡 인앱 브라우저에서는 start() 마다 마이크 권한 창이 다시 떠
+ * 자동 재시작이 곧 권한 창 반복 루프가 됐다. → micAccess 의 공용 가드가 허락할 때만 다시 켠다. */
 
 /** 마지막으로 들린 말 뒤 이만큼 조용하면 '말이 끝났다'로 본다 — 숨 고르기(0.8~1.5초)보다 길게 */
 export const DEFAULT_SETTLE_MS = 1700;
@@ -47,6 +53,8 @@ const IOS_RESTART_DELAY_MS = 240;
 const IOS_END_GRACE_MS = 420;
 /** 결과가 이 시간 동안 하나도 없으면 인식기를 갈아 끼운다(멈춘 인식기 복구) */
 const STALL_MS = 12000;
+/** AI 가 말하는 중(isBlocked)이라 세션을 못 여는 동안 다시 시도할 최대 횟수(무한 재시도 방지) */
+const MAX_BLOCKED_TICKS = 40;
 /** 한 문장으로 모으는 최대 길이 — 넘으면 그대로 보낸다(무한정 길어지지 않게) */
 const MAX_UTTERANCE_CHARS = 600;
 
@@ -161,6 +169,9 @@ export function createUtteranceCollector(opts = {}) {
   let quietSessions = 0; // 연속으로 아무 말도 못 들은 세션 수
   let holding = false; // [누르고 말하기] — 누르고 있는 동안은 절대 자동 전송하지 않는다
   let deferredFlush = false;
+  let blockedTicks = 0; // isBlocked 로 세션을 못 연 연속 횟수
+  let recSeq = 0; // 지금 살아 있는 인식기 세션 번호 — 버린 인식기의 늦은 onend/onerror 를 무시한다
+  const guard = getMicGuard();
 
   function clearTimerFlags() {
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
@@ -175,16 +186,38 @@ export function createUtteranceCollector(opts = {}) {
     return mergeAcrossSessions(base, session);
   }
 
+  /** 자동 재시작이 가드에 막혔을 때 — 조용히 멈추고 한 번만 알린다 */
+  function failStop(reason) {
+    const wasActive = stop();
+    if (!wasActive) return;
+    if (reason === 'in-app') {
+      onError?.(
+        '마이크 권한 창이 반복되지 않도록 잠시 멈췄어요. 크롬/사파리로 열면 한 번만 허용하고 편하게 말할 수 있어요.',
+        'mic-inapp-guard',
+      );
+    } else if (reason === 'prompt') {
+      onError?.('마이크 권한 창에서 허용을 눌러 주세요. 버튼을 다시 누르면 이어서 들을 수 있어요.', 'mic-permission-prompt');
+    } else if (reason === 'permission') {
+      onError?.('마이크 권한이 꺼져 있어요. 브라우저 주소창의 마이크 권한을 허용해 주세요.', 'not-allowed');
+    } else {
+      onError?.('소리가 잘 안 들렸어요. 버튼을 다시 눌러 말해 주세요.', 'silence-limit');
+    }
+  }
+
   function armStall() {
     if (stallTimer) clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
       stallTimer = 0;
       if (!active) return;
       // 오래 아무 결과도 없었다 — 멈춘 인식기를 갈아 끼운다(모인 문장은 그대로 둔다)
+      // 단, 권한 창이 반복될 수 있는 상황(인앱·권한 미허용·권한 오류)이면 다시 켜지 않고 멈춘다.
       const r = rec;
       rec = null;
+      recSeq += 1;
       if (r) { try { r.abort(); } catch (e) { /* noop */ } }
-      scheduleRestart(SILENCE_RESTART_MS);
+      const gate = guard.autoRestart({ hadResult: false, baseDelay: SILENCE_RESTART_MS });
+      if (!gate.ok) { failStop(gate.reason); return; }
+      scheduleRestart(gate.delayMs);
     }, STALL_MS);
   }
 
@@ -209,10 +242,16 @@ export function createUtteranceCollector(opts = {}) {
   function openSession() {
     if (!active || rec) return;
     if (typeof isBlocked === 'function' && isBlocked()) {
+      // AI 가 말하는 중 — 잠시 뒤 다시 본다. 오래 막혀 있으면 무한 재시도하지 않고 멈춘다.
+      blockedTicks += 1;
+      if (blockedTicks > MAX_BLOCKED_TICKS) { failStop('limit'); return; }
       scheduleRestart(RESTART_DELAY_MS * 2);
       return;
     }
+    blockedTicks = 0;
     session = '';
+    recSeq += 1;
+    const mySeq = recSeq;
     rec = createRecognizer({
       // continuous 를 켜 두면 숨 고르기로 세션이 끝나도 문장이 이어진다.
       // (지원이 불안정한 기기는 아래 onEnd 재시작이 그대로 받쳐 준다)
@@ -221,7 +260,7 @@ export function createUtteranceCollector(opts = {}) {
       lang,
       isBlocked,
       onResult: (delta, isFinal, fullText) => {
-        if (!active) return;
+        if (mySeq !== recSeq || !active) return;
         deferredFlush = false;
         // 같은 세션에서 결과 배열이 비워져도 앞말을 지킨다(덮어쓰지 않고 병합)
         const full = String(fullText ?? delta ?? '').trim();
@@ -234,33 +273,52 @@ export function createUtteranceCollector(opts = {}) {
         const heard = heardText();
         if (!heard) return;
         quietSessions = 0;
+        guard.noteResult();
         onHeard?.(heard);
         if (heard.length >= MAX_UTTERANCE_CHARS) { flush('length'); return; }
         armSettle(settleDelayFor(heard, isFinal, settleMs));
         armStall();
       },
       onEnd: () => {
+        if (mySeq !== recSeq) return;
         rec = null;
+        recSeq += 1;
         if (!active) return;
         // 세션이 끝나도 들린 문장은 버리지 않는다
+        const hadResult = !!String(session || '').trim();
         base = mergeAcrossSessions(base, session);
         session = '';
         if (base) {
-          quietSessions = 0;
+          if (hadResult) quietSessions = 0;
           // 말이 이어지는 중 — 침묵 시계는 계속 돈다. iOS 는 새 세션 시작이 느려 여유를 더 준다.
           armSettle(settleDelayFor(base, false, settleMs) + (ios ? IOS_END_GRACE_MS : 0));
         }
-        scheduleRestart(base ? (ios ? IOS_RESTART_DELAY_MS : RESTART_DELAY_MS) : (ios ? SILENCE_RESTART_MS + 60 : SILENCE_RESTART_MS));
+        if (!hadResult) {
+          quietSessions += 1;
+          if (quietSessions === 3) onError?.('소리가 잘 안 들렸어요. 한 번 더 말해 주세요.', 'no-speech');
+        }
+        /* 2026-12-24 — 자동 재시작은 가드가 허락할 때만. 결과 없이 끝난 세션이
+           인앱 브라우저·권한 허용 전·권한 오류 상태면 다시 켜지 않고 멈춘다(권한 창 반복 방지). */
+        const gate = guard.autoRestart({
+          hadResult,
+          baseDelay: ios ? IOS_RESTART_DELAY_MS : RESTART_DELAY_MS,
+        });
+        if (!gate.ok) {
+          if (!base) { failStop(gate.reason); return; }
+          return; // 앞선 세션에서 들린 말이 있으면 침묵 시계가 flush → stop 으로 마무리한다
+        }
+        scheduleRestart(gate.delayMs);
       },
       onError: (message, code) => {
+        if (mySeq !== recSeq) return;
         if (code === 'not-allowed' || code === 'service-not-allowed') {
+          // 권한 오류 — 이 뒤로는 자동 재시작하지 않는다(권한 창 반복 방지)
+          guard.notePermissionError();
           stop();
           onError?.(message, code);
           return;
         }
-        if (code === 'no-speech') quietSessions += 1;
-        // 일시 오류·무음으로 마이크를 끄지 않는다. 다만 계속 안 들리면 한 번만 화면에 알린다.
-        if (quietSessions === 3) onError?.(message, code);
+        // 그 밖의 일시 오류·무음은 세션이 끝난 뒤(onEnd)의 재시작 가드가 판단한다.
       },
     });
     if (!rec) {
@@ -268,11 +326,16 @@ export function createUtteranceCollector(opts = {}) {
       return;
     }
     try {
+      guard.noteStart();
       rec.start();
       armStall();
     } catch (e) {
       rec = null;
-      scheduleRestart(ios ? SILENCE_RESTART_MS + 80 : SILENCE_RESTART_MS);
+      recSeq += 1;
+      // start() 실패 — 예전에는 무한히 다시 켰다. 이제는 가드를 따르고, 허락되면 한 번만 더 시도한다.
+      const gate = guard.autoRestart({ hadResult: false, baseDelay: ios ? SILENCE_RESTART_MS + 80 : SILENCE_RESTART_MS });
+      if (gate.ok) scheduleRestart(gate.delayMs);
+      else failStop(gate.reason);
     }
   }
 
@@ -286,6 +349,7 @@ export function createUtteranceCollector(opts = {}) {
     session = '';
     const r = rec;
     rec = null;
+    recSeq += 1;
     if (r) { try { r.abort(); } catch (e) { /* noop */ } }
     return wasActive;
   }
@@ -321,7 +385,11 @@ export function createUtteranceCollector(opts = {}) {
       quietSessions = 0;
       holding = false;
       deferredFlush = false;
-      openSession();
+      blockedTicks = 0;
+      // 사용자가 방금 눌렀을 때 권한 창이 연달아 뜨지 않도록 쿨다운 — 필요하면 그만큼 뒤에 연다
+      const wait = guard.userStartDelay();
+      if (wait > 0) scheduleRestart(wait);
+      else openSession();
     },
     stop,
     abort: stop, // 예전 인식기(rec.abort) 자리에서 그대로 부를 수 있게

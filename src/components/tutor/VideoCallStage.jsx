@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Mic, MicOff, PhoneOff, Volume2, VolumeX, ChevronDown, Sparkles, Cpu, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import VoiceWaveBars from '@/components/tutor/VoiceWaveBars';
+import InAppBrowserBanner from '@/components/system/InAppBrowserBanner';
 
 /**
  * VideoCallStage — AI 선생님과의 대화를 '화상통화' 화면으로 보여 주는 전체 화면 무대.
@@ -144,6 +145,11 @@ export default function VideoCallStage({
         className="pointer-events-none absolute inset-0"
         style={{ background: `radial-gradient(70% 50% at 50% 0%, ${primaryColor}22 0%, transparent 70%)` }}
       />
+
+      {/* 인앱 브라우저(카카오톡 등) — 통화 화면 맨 위에 「🌐 크롬/사파리로 열기」 안내 (테스터 제보 #1) */}
+      <div className="relative z-10 px-3 pt-3 sm:px-5 sm:pt-4">
+        <InAppBrowserBanner variant="stage" />
+      </div>
 
       {/* ── 위: LIVE · 시간 · 엔진 · 상태 ── */}
       <div className="relative z-10 flex items-center gap-2 px-3 pt-3 sm:px-5 sm:pt-4">

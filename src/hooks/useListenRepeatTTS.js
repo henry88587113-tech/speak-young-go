@@ -3,6 +3,7 @@
 // 상태: idle | playing | paused. speechSynthesis.cancel()로 중복 음성 제거.
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { pickVoiceForLang, waitForVoices } from "@/lib/ttsVoice";
 
 export function useListenRepeatTTS(hooks = {}) {
   const [status, setStatus] = useState("idle");
@@ -20,23 +21,17 @@ export function useListenRepeatTTS(hooks = {}) {
   const stoppedRef = useRef(true);
   const pausedRef = useRef(false);
   const timerRef = useRef(null);
-  const voiceRef = useRef(null);
 
-  // en-US 보이스 선택(없으면 en → 기본 순)
+  // 2026-12-24 테스터 제보 #2 — 영어 첫 재생이 한국어 발음처럼 들리던 문제
+  //  · 목록에 맞는 영어 보이스가 없을 때 첫 번째 보이스(한국어)로 떨어지지 않는다.
+  //  · 발화하는 순간에 언어에 맞는 보이스를 고르고, 목록이 비었으면 잠깐(최대 0.65초) 기다렸다가 발화한다.
   useEffect(() => {
     if (typeof window === "undefined" || !window.speechSynthesis) return;
-    const pick = () => {
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices.length) return;
-      voiceRef.current =
-        voices.find((v) => v.lang === "en-US") ||
-        voices.find((v) => v.lang && v.lang.startsWith("en")) ||
-        voices[0];
-    };
-    pick();
-    window.speechSynthesis.onvoiceschanged = pick;
+    const warm = () => { window.speechSynthesis.getVoices(); };
+    warm();
+    window.speechSynthesis.addEventListener?.("voiceschanged", warm);
     return () => {
-      if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = null;
+      if (window.speechSynthesis) window.speechSynthesis.removeEventListener?.("voiceschanged", warm);
     };
   }, []);
 
@@ -73,18 +68,27 @@ export function useListenRepeatTTS(hooks = {}) {
       onDone();
       return;
     }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(sentence);
-    u.lang = "en-US";
-    u.rate = settingsRef.current.rate;
-    if (voiceRef.current) u.voice = voiceRef.current;
-    u.onend = () => {
-      if (!stoppedRef.current && !pausedRef.current) onDone();
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const speakNow = (voices) => {
+      // 보이스를 기다리는 사이 멈추거나 일시정지했으면 발화하지 않는다
+      if (stoppedRef.current || pausedRef.current) return;
+      const u = new SpeechSynthesisUtterance(sentence);
+      u.lang = "en-US";
+      u.rate = settingsRef.current.rate;
+      const voice = pickVoiceForLang(voices, "en-US");
+      if (voice) u.voice = voice; // 맞는 영어 보이스가 없으면 비워 둔다 — 한국어 보이스로 영어를 읽지 않게
+      u.onend = () => {
+        if (!stoppedRef.current && !pausedRef.current) onDone();
+      };
+      u.onerror = () => {
+        if (!stoppedRef.current && !pausedRef.current) onDone();
+      };
+      synth.speak(u);
     };
-    u.onerror = () => {
-      if (!stoppedRef.current && !pausedRef.current) onDone();
-    };
-    window.speechSynthesis.speak(u);
+    const voicesNow = synth.getVoices() || [];
+    if (voicesNow.length) speakNow(voicesNow);
+    else waitForVoices(650).then(speakNow);
   }, []);
 
   const advance = useCallback(() => {

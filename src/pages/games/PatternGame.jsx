@@ -13,6 +13,7 @@ import { ArrowRight, Check, Volume2 } from "lucide-react";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { ref, set } from "firebase/database";
 import { db } from "@/lib/firebase";
+import { applyVoiceToUtterance } from "@/lib/ttsVoice";
 import { useI18n } from "@/lib/i18n";
 import { studyKeyOf, readStudyResume, writeStudyResume, clearStudyResume, useClearStudyOnLeave } from "@/lib/studyResume";
 
@@ -291,6 +292,7 @@ export default function PatternGame() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-US";
     utterance.rate = 0.9;
+    applyVoiceToUtterance(utterance, "en-US"); // 2026-12-24 — 한국어 보이스로 영어를 읽지 않게
     speechSynthesis.speak(utterance);
   };
 

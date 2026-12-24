@@ -610,8 +610,14 @@ export default function AiTutorPage() {
         const c = callRef.current;
         if (!c.active || c.token !== token) return;
         setNotice(message);
-        // 마이크 권한이 거부된 경우에만 멈춘다 — 나머지는 수집기가 계속 다시 듣는다
-        if (code === 'not-allowed' || code === 'service-not-allowed') setCallPhase('paused');
+        // 마이크 권한이 거부됐거나, 권한 창 반복을 막는 가드가 인식기를 멈춘 경우 → 잠시 멈춤 상태로 둔다
+        // (다시 누르면 새로 듣는다. 그 밖의 일시 오류는 수집기가 가드 안에서 처리한다)
+        if (code === 'not-allowed' || code === 'service-not-allowed'
+          || code === 'mic-inapp-guard' || code === 'mic-permission-prompt' || code === 'silence-limit') {
+          if (c.rec && !c.rec.active) c.rec = null;
+          holdToTalkRef.current = false;
+          setCallPhase('paused');
+        }
       },
     });
     call.rec = listener;
