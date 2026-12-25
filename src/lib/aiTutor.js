@@ -705,22 +705,22 @@ function respondIntro(text, turn) {
 
   const fallback = [
     {
-      english: 'Good! Tell me more. What did you do after school today?',
+      english: 'Oh, cool! What did you do after school today?',
       korean: '좋아! 더 말해 줘. 오늘 방과 후에 뭐 했어?',
       chips: ['I did my homework.', 'I played with my friends.', 'I went to the academy.'],
     },
     {
-      english: 'I see! Who do you usually spend time with?',
+      english: 'Oh, I see! Who do you usually hang out with?',
       korean: '그렇구나! 보통 누구와 시간을 보내?',
       chips: ['I spend time with my best friend.', 'I stay with my family.', 'I am usually alone.'],
     },
     {
-      english: 'Nice. What makes you happy these days?',
+      english: 'Aww, nice. What makes you happy these days?',
       korean: '좋아. 요즘 너를 행복하게 하는 건 뭐야?',
       chips: ['Music makes me happy.', 'My friends make me happy.', 'Playing games makes me happy.'],
     },
     {
-      english: 'Great. What is one thing you want to learn this year?',
+      english: 'Oh, fun! What is one thing you want to learn this year?',
       korean: '멋지다. 올해 꼭 배우고 싶은 것 하나는 뭐야?',
       chips: ['I want to learn English well.', 'I want to learn to swim.', 'I want to learn the guitar.'],
     },
@@ -801,12 +801,12 @@ function respondCafe(text, turn) {
       chips: ['A sandwich, please.', 'No, just the drink.', 'What do you recommend?'],
     },
     {
-      english: 'Great. Could you tell me your name for the order?',
+      english: 'Okay! What name should I put on the order?',
       korean: '좋아요. 주문하실 이름을 말씀해 주시겠어요?',
       chips: ['It is Jueun.', 'You can write "J".', 'My name is Minho.'],
     },
     {
-      english: 'Perfect. Is this your first time in this cafe?',
+      english: 'Awesome. Is this your first time in this cafe?',
       korean: '완벽해요. 이 카페는 처음이신가요?',
       chips: ['Yes, it is my first time.', 'No, I come here often.', 'I heard the coffee is good here.'],
     },
@@ -922,7 +922,7 @@ function respondFree(text, turn) {
 
   const fallback = [
     {
-      english: 'Interesting! Why do you think so?',
+      english: 'Ooh, interesting! Why do you think so?',
       korean: '흥미롭다! 왜 그렇게 생각해?',
       chips: ['Because it is fun.', 'Because it helps me learn.', 'I think it is important.'],
     },
@@ -932,7 +932,7 @@ function respondFree(text, turn) {
       chips: ['Then we went home.', 'My friend called me.', 'I do not remember well.'],
     },
     {
-      english: 'I like your idea. How would you say that in a longer sentence?',
+      english: 'Ooh, I like your idea. Can you say that in a longer sentence?',
       korean: '좋은 생각이야. 그걸 조금 더 긴 문장으로 말해 볼까?',
       chips: ['I think it is a good idea because it is fun.', 'In my opinion, it is useful.', 'I feel the same way.'],
     },
@@ -951,7 +951,7 @@ function respondTravel(text, turn) {
   }
   if (/flying to|going to|sydney|jeju|new york|london|paris/.test(lower)) {
     return {
-      english: 'Great. Would you like a window seat or an aisle seat?',
+      english: 'Okay! Window or aisle seat?',
       korean: '좋아요. 창가 좌석과 통로 좌석 중 어느 쪽이 좋으세요?',
       chips: ['A window seat, please.', 'An aisle seat, please.', 'Either is fine.'],
     };
@@ -1029,14 +1029,14 @@ function respondBusiness(text, turn) {
   }
   if (/budget|cost|price|expensive|spend/.test(lower)) {
     return {
-      english: 'I see. Could you send me the exact numbers by email today?',
+      english: 'Got it. Could you send me the exact numbers by email today?',
       korean: '알겠습니다. 오늘 이메일로 정확한 수치를 보내 주시겠어요?',
       chips: ['Sure, I will send it this afternoon.', 'The total is about two thousand dollars.', 'I need approval from my manager first.'],
     };
   }
   if (/meeting|call|zoom|present|agenda/.test(lower)) {
     return {
-      english: 'Perfect. Let us move the meeting to two o\'clock and share the agenda beforehand.',
+      english: 'Okay, let us move the meeting to two o\'clock and share the agenda beforehand.',
       korean: '좋습니다. 회의를 2시로 옮기고 안건은 미리 공유하죠.',
       chips: ['Two o\'clock works for me.', 'I will prepare the slides.', 'Can we do it tomorrow instead?'],
     };
@@ -1057,7 +1057,7 @@ function respondBusiness(text, turn) {
   }
   if (/report|draft|data|review|feedback/.test(lower)) {
     return {
-      english: 'Great. Could you walk me through the key results in three sentences?',
+      english: 'Awesome. Could you walk me through the key results in three sentences?',
       korean: '좋아요. 핵심 결과를 세 문장으로 설명해 주시겠어요?',
       chips: ['Sales grew by ten percent.', 'We reached our first goal.', 'We found two problems to fix.'],
     };
@@ -1093,7 +1093,7 @@ function respondInterview(text, turn) {
   }
   if (/strength|good at|strong|skill/.test(lower)) {
     return {
-      english: 'Good. Can you give me a specific example of that strength at work or school?',
+      english: 'Nice. Can you give me a specific example of that strength at work or school?',
       korean: '좋습니다. 그 강점을 일이나 학교에서 보여 준 구체적인 예를 말씀해 주시겠어요?',
       chips: ['I organized a group project last semester.', 'I solved a customer complaint alone.', 'I taught English to younger students.'],
     };
@@ -1133,7 +1133,7 @@ function respondInterview(text, turn) {
       chips: ['I want to learn how to lead a project.', 'I want to improve my English.', 'I want to understand the customers better.'],
     },
     {
-      english: 'Good. Where do you see yourself in five years?',
+      english: 'Nice. Where do you see yourself in five years?',
       korean: '좋습니다. 5년 뒤 자신의 모습은 어떨 것 같나요?',
       chips: ['I want to be a team leader.', 'I hope to be an expert in my field.', 'I want to keep learning new skills.'],
     },
@@ -1179,14 +1179,14 @@ function respondGrammar(text, turn) {
   }
   if (/than/.test(lower)) {
     return {
-      english: 'Great. Now use "the most" to compare three things.',
+      english: 'Awesome. Now use "the most" to compare three things.',
       korean: '멋져. 이번엔 the most 를 써서 세 가지를 비교해 봐.',
       chips: ['English is the most interesting subject.', 'This is the most beautiful park in my city.'],
     };
   }
   if (/who/.test(lower)) {
     return {
-      english: 'Perfect. One last one: make a sentence with "although".',
+      english: 'Awesome. One last one: make a sentence with "although".',
       korean: '완벽해. 마지막으로 although 로 문장을 만들어 봐.',
       chips: ['Although it was raining, I went outside.', 'Although I was tired, I finished my homework.'],
     };

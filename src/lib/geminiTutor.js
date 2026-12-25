@@ -233,11 +233,16 @@ function parseJsonLoose(text) {
 /* 한국어 해설이 1:1 대화인데도 '여러분(들)'로 나오는 경우를 바로잡는다.
    주어를 지우면 한국어는 자연스럽게 읽힌다. (예: "여러분이 가장 좋아하는" → "가장 좋아하는") */
 function naturalizeKorean(text) {
-  return String(text || '')
+  let out = String(text || '')
     .replace(/여러분(들)?(이|은|의|도|께서|에게|한테)?\s*/g, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s,.·]+/, '')
     .trim();
+  // 2026-12-25 자연스러운 한국인 대화법 — 번역투 상투어를 사람 말로
+  for (const [stiff, natural] of [['어떻게 도와드릴까요', '뭐 도와드릴까요'], ['좋은 질문입니다', '오, 좋은 질문이에요'], ['좋은 생각이에요', '오, 좋은 생각이에요'], ['그렇군요', '아, 그렇네요'], ['당신은 ', ''], ['당신의 ', '']]) {
+    out = out.split(stiff).join(natural);
+  }
+  return out;
 }
 
 function normalizeReply(data) {

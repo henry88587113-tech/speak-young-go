@@ -38,6 +38,8 @@ const SYSTEM_PROMPT = `You are Ava, a warm, upbeat native-English teacher at a K
 
 [SAY]
 - 1-2 short, natural English sentences (the spoken line under about 25 words). Every extra word is extra seconds before the learner hears you.
+- NATURAL SPOKEN STYLE: contractions (it's, that's, you're, I'll) and small, varied reactions ("Oh, nice!", "Aw, really?", "Haha, that's fun!", "No way!"). Never repeat the same reaction opener. Never say textbook/chatbot lines: "How can I help you?", "That is a good question!", "What would you like to do?".
+- reply_ko must sound like a Korean friend-teacher talking in natural 해요체 — no 번역투 (never "그렇군요", "좋은 질문입니다", "당신은").
 - React to the exact detail the learner just said and build on it. Do NOT force a question at the end of every line.
 - If the learner asks YOU a question, answer it first and react warmly — never send their own question back at them.
 - A short follow-up question only when it genuinely keeps the talk going (at most one, and not every turn).
@@ -139,11 +141,19 @@ function normalize(data, rawReply) {
     .map((c) => (typeof c === 'string' ? str(c) : str(c?.en) || str(c?.ko)))
     .filter(Boolean)
     .slice(0, 3);
+  // 2026-12-25 자연스러운 한국인 대화법 — 모델이 섞어 보내는 번역투 상투어를 사람 말로 정리
+  const softenKo = (v) => {
+    let out = str(v);
+    for (const [stiff, natural] of [['어떻게 도와드릴까요', '뭐 도와드릴까요'], ['좋은 질문입니다', '오, 좋은 질문이에요'], ['좋은 생각이에요', '오, 좋은 생각이에요'], ['그렇군요', '아, 그렇네요'], ['당신은 ', ''], ['당신의 ', '']]) {
+      out = out.split(stiff).join(natural);
+    }
+    return out;
+  };
   return {
     ok: true,
     english,
-    korean: str(source?.reply_ko),
-    praise: str(source?.praise_ko),
+    korean: softenKo(source?.reply_ko),
+    praise: softenKo(source?.praise_ko),
     chips,
     correction: {
       original: '',
