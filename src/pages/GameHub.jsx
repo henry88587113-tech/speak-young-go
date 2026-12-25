@@ -7,6 +7,13 @@ import { ArrowLeft, ChevronRight, Trophy, Target, Flame } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useI18n } from "@/lib/i18n";
 import UsageGuideButton from "@/components/help/UsageGuide";
+import {
+  lastPlayEmoji,
+  lastPlayLabel,
+  lastPlayUrl,
+  readLastPlay,
+  writeLastPlay,
+} from "@/lib/lastPlay";
 
 const DIFFICULTIES = [
   { id: "beginner", nameKey: "diff.beginner", emoji: "🌱", descKey: "diff.beginnerDesc", xp: "+10 XP", color: "#22c55e", bg: "#f0fdf4", border: "#86efac" },
@@ -43,6 +50,8 @@ export default function GameHub() {
   const [selectedGame, setSelectedGame] = useState(null);
   const [activeCategory, setActiveCategory] = useState("all");
   const [selectedMode, setSelectedMode] = useState(null);
+  // 🃏 2026-12-26 고스톱식 "탭 = 즉시 시작" — 마지막으로 고른 게임·모드·난이도(localStorage syg.lastPlay.v1)
+  const [lastPlay, setLastPlay] = useState(() => readLastPlay());
   const [stats, setStats] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   // 게임 카드/모드 선택 뒤에는 상세(모드 선택·난이도) 영역이 화면 위로 오도록 부드럽게 스크롤한다.
@@ -86,7 +95,20 @@ export default function GameHub() {
       .finally(() => setLoadingStats(false));
   }, [user?.id]);
 
+  // 🃏 게임 카드 한 번 누르면 모드→난이도 2화면을 건너뛰고 마지막 선택(모드·난이도)으로 즉시 시작.
+  //    모드·난이도를 바꾸려면 [모드·난이도 바꾸기] 버튼 → 기존 2단계 화면 그대로.
   const handleGameClick = (game) => {
+    const saved = readLastPlay();
+    const next = writeLastPlay({ gameId: game.id, mode: saved.mode, level: saved.level });
+    setLastPlay(next);
+    navigate(lastPlayUrl(next));
+  };
+
+  // 모드·난이도 바꾸기 — 기존 2단계 선택 화면을 연다(지금 기억된 게임으로).
+  const handleChangeOptions = (gameId) => {
+    const id = gameId || readLastPlay().gameId;
+    const game = GAME_LIST.find((g) => g.id === id) || GAME_LIST[0];
+    if (!game) return;
     setSelectedGame(game);
     setSelectedMode(null);
   };
@@ -98,7 +120,11 @@ export default function GameHub() {
   const handleDifficultySelect = (difficultyId) => {
     const game = GAME_LIST.find(g => g.id === selectedGame.id);
     if (game) {
-      navigate(`${game.path}?level=${difficultyId}&mode=${selectedMode || 'study'}`);
+      const mode = selectedMode || "study";
+      // 이 선택을 기억해 둔다 — 다음에 게임 카드를 누르면 이 모드·난이도로 바로 시작
+      const next = writeLastPlay({ gameId: game.id, mode, level: difficultyId });
+      setLastPlay(next);
+      navigate(`${game.path}?level=${difficultyId}&mode=${mode}`);
     }
   };
 
@@ -129,6 +155,59 @@ export default function GameHub() {
             </div>
           </div>
           <p style={{ color: "#64748b", fontSize: "15px", margin: 0 }}>{t("hub.desc")}</p>
+
+          {/* 🃏 첫 화면 불빛 1개 — [▶ 바로 한 판] 과 [모드·난이도 바꾸기] */}
+          {!selectedGame && (
+            <div data-testid="hub-quick-play-row" style={{ marginTop: "18px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
+              <Link
+                to={lastPlayUrl(lastPlay)}
+                data-testid="hub-quick-play"
+                onClick={() => {
+                  const next = writeLastPlay({ gameId: lastPlay.gameId });
+                  setLastPlay(next);
+                }}
+                style={{
+                  textDecoration: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "8px",
+                  minHeight: "56px",
+                  padding: "0 26px",
+                  borderRadius: "18px",
+                  background: "linear-gradient(90deg, #fcd34d, #fde047, #fbbf24)",
+                  color: "#0f172a",
+                  fontSize: "19px",
+                  fontWeight: 900,
+                  boxShadow: "0 0 0 2px rgba(254,240,138,.85), 0 0 32px -4px rgba(253,224,71,.95)",
+                }}
+              >
+                <span aria-hidden="true">{lastPlayEmoji(lastPlay)}</span>
+                {t("gp.quickPlay")}
+              </Link>
+              <button
+                type="button"
+                data-testid="hub-change-options"
+                onClick={() => handleChangeOptions(lastPlay.gameId)}
+                style={{
+                  minHeight: "44px",
+                  padding: "0 16px",
+                  borderRadius: "14px",
+                  border: "1.5px solid #cbd5e1",
+                  background: "white",
+                  color: "#475569",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                ⚙️ {t("gp.changeOptions")}
+              </button>
+              <span data-testid="hub-quick-play-label" style={{ fontSize: "12.5px", fontWeight: 700, color: "#64748b" }}>
+                {t("gp.lastPlay", { label: lastPlayLabel(lastPlay, t) })}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* 새 기능 — AI 아바타 대화 · 영어 미로 방탈출 */}

@@ -10,7 +10,7 @@
  *      GameFeedbackBanner — 정답/오답 피드백 배너
  *      GameStageButton   — 테마 버튼
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Swords, Trophy, Clock } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -19,6 +19,8 @@ import { fireComboConfetti } from '@/lib/confetti';
 import QuestionQuickReport from '@/components/games/QuestionQuickReport';
 import GameTutorialOverlay from '@/components/tutorial/GameTutorialOverlay';
 import { TutorialContext } from '@/components/tutorial/TutorialContext';
+import ScorePop from '@/components/games/ScorePop';
+import { createScorePopState, stepScorePop } from '@/lib/scorePop';
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -180,6 +182,26 @@ export default function GameStageShell({
     if (typeof combo !== 'number') return;
     if (combo >= 5 && combo % 5 === 0) fireComboConfetti();
   }, [combo]);
+  // 🃏 2026-12-26 고스톱 손맛 — 정답 수가 올라가는 순간만 [ +10 · 연속 콤보 ] 팝업 + 탁 붙는 애니메이션
+  const popStateRef = useRef(createScorePopState());
+  const popTimerRef = useRef(null);
+  const [scorePop, setScorePop] = useState(null);
+  useEffect(() => {
+    const { state, pop } = stepScorePop(popStateRef.current, {
+      score,
+      correctCount,
+      wrongCount: incorrectCount,
+    });
+    popStateRef.current = state;
+    if (!pop) return undefined;
+    setScorePop({ ...pop, id: `${Date.now()}-${Math.random()}` });
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+    popTimerRef.current = setTimeout(() => setScorePop(null), 720);
+    return undefined;
+  }, [score, correctCount, incorrectCount]);
+  useEffect(() => () => {
+    if (popTimerRef.current) clearTimeout(popTimerRef.current);
+  }, []);
   useEffect(() => {
     setPointerIdle(true);
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
@@ -281,10 +303,15 @@ export default function GameStageShell({
           </header>
         )}
 
-        <div className={`gsh-body ${bodyClassName}`}>
+        <div className={`gsh-body ${scorePop ? 'gs-hit' : ''} ${bodyClassName}`}>
           {feedback}
           <TutorialContext.Provider value={tutorial}>{children}</TutorialContext.Provider>
         </div>
+
+        {/* 🃏 정답 순간 탁 붙는 점수 팝업 (+10 · 연속 콤보) */}
+        {scorePop ? (
+          <ScorePop key={scorePop.id} show points={scorePop.points} combo={scorePop.combo} />
+        ) : null}
 
         {footer && <footer className="gsh-foot">{footer}</footer>}
       </div>

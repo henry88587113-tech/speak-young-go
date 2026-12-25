@@ -372,7 +372,8 @@ export default function ContextVocabGame() {
               </span>
               {parts[1]}
             </p>
-            <p className="gq-sub">{current.ko}</p>
+            {/* 🃏 2026-12-26 TOP5 #4 — 한국어 해석(번역)은 답을 고른 뒤에만 공개. 답 전에 보이면 빈칸의 뜻이 드러나 정답이 보인다. */}
+            {selected !== null ? <p className="gq-sub" data-testid="contextvocab-meaning">{current.ko}</p> : null}
           </GameQuestionCard>
           <div className="gopt-grid" data-tutorial="contextvocab-choices">
             {curOptions.map((opt, idx) => {

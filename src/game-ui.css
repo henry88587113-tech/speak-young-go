@@ -189,6 +189,7 @@ html[data-game-theme="C"],
 
 /* ── 공통 셸 ─────────────────────────────────────────────────────────── */
 .game-stage {
+  position: relative; /* 🃏 ScorePop 절대 위치 기준 */
   min-height: 100vh;
   background: var(--g-bg);
   color: var(--g-text);
@@ -717,7 +718,9 @@ html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-acc
 
 /* 모바일 */
 @media (max-width: 720px) {
-  .game-stage { padding: 0 0 32px; }
+  /* 🃏 2026-12-26 P0 — 오른쪽 아래 AI 도우미·버그신고·왼쪽 아래 데모/설치 플로팅 버튼(최대 44px)이
+     마지막 줄 보기를 가리지 않게, 게임 화면 아래에 그만큼(96px + 안전영역) 빈 여백을 둔다. */
+  .game-stage { padding: 0 0 calc(96px + env(safe-area-inset-bottom)); }
   .game-stage-frame { border-radius: 0; border-left: none; border-right: none; border-top: none; }
   .gsh-head { padding: 12px 14px 14px; }
   .gsh-body { padding: 16px 14px 18px; }
@@ -739,4 +742,30 @@ html[data-game-theme="C"] .gopt.is-correct .gopt-badge { background: var(--g-acc
   html[data-game-theme="B"] .gopt { font-size: clamp(11px, 3.2vw, 15px); }
   html[data-game-theme="B"] .gq-prompt { font-size: 25px; }
   .gopt { font-size: clamp(11px, 3.2vw, 15px); }
+}
+
+
+/* 🃏 2026-12-26 고스톱 손맛 — 정답 순간 탁 붙는 애니메이션 + 점수 팝업(+10 · 연속 콤보) */
+@keyframes gp-pop-hit {
+  0% { opacity: 0; transform: translateY(10px) scale(0.55); }
+  45% { opacity: 1; transform: translateY(-2px) scale(1.18); }
+  70% { transform: translateY(0) scale(0.96); }
+  100% { opacity: 1; transform: translateY(-6px) scale(1); }
+}
+.gp-score-pop {
+  animation: gp-pop-hit 620ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes gsh-hit {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.gsh-body.gs-hit {
+  animation: gsh-hit 260ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-score-pop,
+  .gsh-body.gs-hit {
+    animation: none;
+  }
 }

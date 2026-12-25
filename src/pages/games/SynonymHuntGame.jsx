@@ -322,7 +322,8 @@ export default function SynonymHuntGame() {
           >
             <div style={{ textAlign: "center" }}>
               <p className="gq-big" data-testid="synonym-prompt" data-tutorial="synonym-prompt"><u className="underline underline-offset-4 decoration-2">{current.word}</u></p>
-              <p className="gq-sub">{current.ko}</p>
+              {/* 🃏 2026-12-26 TOP5 #4 — 한국어 뜻은 답을 고른 뒤에만 공개(답 전에는 단어만 보여 준다). */}
+              {selected ? <p className="gq-sub" data-testid="synonym-meaning">{current.ko}</p> : null}
             </div>
           </GameQuestionCard>
           <div className="gopt-grid" data-tutorial="synonym-choices">

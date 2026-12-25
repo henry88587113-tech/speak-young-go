@@ -25,11 +25,12 @@ import wrongnotebook from "./wrongnotebook";
 import battle from "./battle";
 import desk2 from "./desk2";
 import sentenceGuide from "./sentenceGuide";
+import gp from "./gp";
 import id from "./id";
 
 export const LANG_ORDER = ["ko", "en", "ja", "zh", "es", "vi", "id"];
 
-const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, threeD, guideVideo, reports, study, fsrs, wrongnotebook, battle, desk2, sentenceGuide];
+const TABLES = [base, landing, landing2, landing3, games, games2, pages, pages2, pages3, aiEscape, threeD, guideVideo, reports, study, fsrs, wrongnotebook, battle, desk2, sentenceGuide, gp];
 
 const packs = {};
 for (const code of LANG_ORDER) packs[code] = {};

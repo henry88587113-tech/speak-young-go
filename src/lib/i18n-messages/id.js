@@ -381,4 +381,10 @@ export default {
   "sc.loading": "Memuat riwayat belajar…",
   "sc.statusDone": "🎉 Semua beres!",
   "sc.statusTodo": "💪 Sedikit lagi!",
+  // 🃏 고스톱 UX (2026-12-26)
+  "gp.quickPlay": "▶ Main Sekarang",
+  "gp.lastPlay": "Terakhir dimainkan · {label}",
+  "gp.changeOptions": "Ubah mode & tingkat",
+  "gp.combo": "{n} benar berturut-turut!",
+  "gp.pickAgain": "Pilih game lain",
 };
