@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CURRICULUM, getWordsForGrade } from "../../lib/gameData";
 import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import { ref, set, remove, onValue, off } from "firebase/database";
 import { db } from "@/lib/firebase";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -70,6 +71,8 @@ export default function VocabMatchGame() {
   const [finished, setFinished] = useState(false);
   const [wrongWords, setWrongWords] = useState([]);
   const [opponentLeft, setOpponentLeft] = useState(false);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("vocab_match", { ready: !finished && Boolean(current) });
 
   const gameStartTimeRef = useRef(Date.now());
   // 학습(study) 모드 — 새로고침(F5) 이어하기
@@ -159,6 +162,7 @@ export default function VocabMatchGame() {
   useEffect(() => {
     if (!current || selected !== null || finished) return;
     if (isStudyMode) return; // 학습 모드 — 타이머 없음
+    if (tutorial.open) return; // 🎮 튜토리얼이 열린 동안 제한시간 타이머 일시정지(닫힌 뒤 남은 시간부터)
     if (timeLeft <= 0) {
       setSelected("__timeout__");
       setCombo(0);
@@ -175,7 +179,7 @@ export default function VocabMatchGame() {
     }
     const timerId = setTimeout(() => setTimeLeft(p => p - 1), 1000);
     return () => clearTimeout(timerId);
-  }, [timeLeft, current, selected, finished]);
+  }, [timeLeft, current, selected, finished, tutorial.open]);
 
   const handleSelect = (opt) => {
     if (selected !== null) return;
@@ -275,6 +279,7 @@ export default function VocabMatchGame() {
       feedback={feedbackNode}
       gameType="vocab-match"
       testId="vocabmatch-stage"
+      tutorial={tutorial}
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >
       {isTeamMode && opponentLeft && <GameFeedbackBanner type="danger" title={t("gc2.opponentLeft")} />}
@@ -291,10 +296,10 @@ export default function VocabMatchGame() {
           >
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 52, lineHeight: 1 }}>{current.emoji}</div>
-              <p className="gq-big" data-testid="vocabmatch-prompt">{current.ko}</p>
+              <p className="gq-big" data-testid="vocabmatch-prompt" data-tutorial="vocabmatch-prompt">{current.ko}</p>
             </div>
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="vocabmatch-choices">
             {options.map((opt, idx) => {
               const isCorrect = opt.en === current.en;
               const isSel = selected === opt.en;

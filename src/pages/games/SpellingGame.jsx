@@ -6,6 +6,7 @@ import { gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion } from "framer-motion";
 import { saveGameResult } from "../../lib/saveGameResult";
@@ -91,6 +92,8 @@ export default function SpellingGame() {
   const timerRef                               = useRef(null);
   const nextTimerRef                           = useRef(null);
   const gameStartTime                          = useRef(Date.now());
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("spelling", { ready: !isComplete && questions.length > 0 });
 
   // 팀전/개인전: 내 점수 Firebase 업데이트
   useEffect(() => {
@@ -204,6 +207,8 @@ export default function SpellingGame() {
     if (timerRef.current) clearInterval(timerRef.current);
     setTimer(EXAM_TIME_LIMIT);
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 문제 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) { clearInterval(timerRef.current); handleTimeUp(); return 0; }
         return prev - 1;
@@ -373,6 +378,7 @@ export default function SpellingGame() {
       feedback={feedbackNode}
       gameType="spelling"
       testId="spelling-stage"
+      tutorial={tutorial}
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
       ) : (
@@ -389,7 +395,7 @@ export default function SpellingGame() {
         >
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 54, lineHeight: 1 }}>{q.emoji || getEmoji(q.en)}</div>
-            <p className="gq-prompt" data-testid="spelling-prompt">{q.ko}</p>
+            <p className="gq-prompt" data-testid="spelling-prompt" data-tutorial="spelling-prompt">{q.ko}</p>
             {q.korean_pronunciation && (
               <p className="gq-sub">🔊 {q.korean_pronunciation}</p>
             )}
@@ -408,6 +414,7 @@ export default function SpellingGame() {
             transition: "all .15s ease",
           }}
           data-testid="spelling-assembled"
+          data-tutorial="spelling-assembled"
         >
           {assembled.map(item => (
             <button
@@ -426,7 +433,7 @@ export default function SpellingGame() {
         </div>
 
         {/* 남은 글자 타일 */}
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }} data-tutorial="spelling-tiles">
           {remaining.map(item => (
             <motion.button
               key={item.id}

@@ -17,6 +17,8 @@ import { useI18n } from '@/lib/i18n';
 import { useGameUiTheme } from '@/lib/gameUiTheme';
 import { fireComboConfetti } from '@/lib/confetti';
 import QuestionQuickReport from '@/components/games/QuestionQuickReport';
+import GameTutorialOverlay from '@/components/tutorial/GameTutorialOverlay';
+import { TutorialContext } from '@/components/tutorial/TutorialContext';
 
 export const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -149,6 +151,9 @@ export default function GameStageShell({
   headerExtra,
   gameType = '',
   testId = 'game-stage',
+  // 🎮 인터랙티브 튜토리얼 — useGameTutorial(gameKey) 반환값을 그대로 넘긴다.
+  //    넘기면 상단 배지 줄에 [?] 다시보기 버튼과 단계별 오버레이가 붙는다.
+  tutorial = null,
 }) {
   const { t, tk } = useI18n();
   const theme = useGameUiTheme();
@@ -223,6 +228,18 @@ export default function GameStageShell({
                 </div>
               </div>
               <div className="gsh-pills">
+                {tutorial?.hasTutorial ? (
+                  <button
+                    type="button"
+                    className="gsh-help"
+                    data-testid="tutorial-help-btn"
+                    onClick={tutorial.openTutorial}
+                    aria-label={tutorial.helpLabel}
+                    title={tutorial.helpLabel}
+                  >
+                    ?
+                  </button>
+                ) : null}
                 {headerExtra}
                 <QuestionQuickReport gameType={gameType} />
                 {teamMode && (
@@ -266,11 +283,20 @@ export default function GameStageShell({
 
         <div className={`gsh-body ${bodyClassName}`}>
           {feedback}
-          {children}
+          <TutorialContext.Provider value={tutorial}>{children}</TutorialContext.Provider>
         </div>
 
         {footer && <footer className="gsh-foot">{footer}</footer>}
       </div>
+
+      {/* 🎮 단계별 인터랙티브 튜토리얼 오버레이 */}
+      {tutorial?.hasTutorial ? (
+        <GameTutorialOverlay
+          gameKey={tutorial.gameKey}
+          open={tutorial.open}
+          onClose={tutorial.closeTutorial}
+        />
+      ) : null}
     </div>
   );
 }

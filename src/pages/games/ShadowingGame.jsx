@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { shuffleArray } from "../../lib/gameData";
 import GameStageShell, { GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -83,6 +84,8 @@ export default function ShadowingGame() {
   const gameStartTimeRef = useRef(Date.now());
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문장이 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("shadowing", { ready: !isComplete && sentences.length > 0 });
 
   // 문장 초기화
   useEffect(() => {
@@ -276,6 +279,7 @@ export default function ShadowingGame() {
       correctCount={correct} incorrectCount={incorrect}
       gameType="shadowing"
       testId="shadowing-stage"
+      tutorial={tutorial}
     >
       <GameQuestionCard chip="따라 말하기" chips={[{ label: `Q${current + 1} / ${TOTAL}`, plain: true }]}>
         <p className="gq-prompt" style={{ textAlign: "center" }}>{q.en}</p>
@@ -287,6 +291,7 @@ export default function ShadowingGame() {
         type="button"
         onClick={() => speak(q.en)}
         data-testid="shadowing-listen"
+        data-tutorial="shadowing-listen"
         data-speaking={speaking ? "1" : "0"}
         className="gbtn is-primary is-block is-lg"
         style={{ marginBottom: 14 }}
@@ -321,6 +326,7 @@ export default function ShadowingGame() {
           <button
             type="button"
             onClick={isListening ? stopRecording : startRecording}
+            data-tutorial="shadowing-record"
             disabled={roundScore !== null}
             style={{
               width: 104, height: 104, borderRadius: 999, border: "none",

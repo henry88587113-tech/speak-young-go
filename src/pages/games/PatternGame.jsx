@@ -6,6 +6,7 @@ import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
@@ -56,6 +57,8 @@ export default function PatternGame() {
   const timerRef = useRef(null);
   const questionStartTime = useRef(null);
   const responseTimesRef = useRef([]);
+  // 🎮 인터랙티브 튜토리얼 — 첫 패턴 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("pattern", { ready: !noContent && !isComplete && Boolean(pattern) });
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
   const availablePatternsRef = useRef(PATTERNS);
@@ -167,6 +170,8 @@ export default function PatternGame() {
     questionStartTime.current = Date.now();
 
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 시험 모드 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) {
           handleTimeUp();
@@ -340,6 +345,7 @@ export default function PatternGame() {
       timer={isExamMode ? timer : undefined} isExamMode={isExamMode}
       gameType="pattern"
       testId="pattern-stage"
+      tutorial={tutorial}
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>문장을 소리 내어 말한 뒤 [다음]을 누르세요</span>}
     >
       <AnimatePresence mode="wait">
@@ -348,7 +354,7 @@ export default function PatternGame() {
             chip={t("gc2.basePattern")}
             chips={[{ label: `Q${wordIndex + 1} / ${pattern.words.length}`, plain: true }]}
           >
-            <p className="gq-prompt" style={{ textAlign: "center" }}>{pattern.pattern}</p>
+            <p className="gq-prompt" style={{ textAlign: "center" }} data-tutorial="pattern-prompt">{pattern.pattern}</p>
           </GameQuestionCard>
 
           <div className="gq-card" style={{ borderLeftColor: "var(--g-accent-2)", textAlign: "center" }}>
@@ -378,7 +384,7 @@ export default function PatternGame() {
             ))}
           </div>
 
-          <GameStageButton variant="primary" size="lg" block onClick={() => handleNext()} data-testid="pattern-next">
+          <GameStageButton variant="primary" size="lg" block onClick={() => handleNext()} data-testid="pattern-next" data-tutorial="pattern-next">
             {t("gc2.saidNext")} <ArrowRight className="ml-2 w-5 h-5" />
           </GameStageButton>
         </motion.div>

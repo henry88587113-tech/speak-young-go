@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { base44 } from "@/api/base44Client";
@@ -189,6 +190,8 @@ export default function ImageClickGame() {
   const questionStartTime            = useRef(null);
   const gameStartTime                = useRef(Date.now());
   const savedRef                     = useRef(false);
+  // 🎮 인터랙티브 튜토리얼 — 첫 그림 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("image_click", { ready: !loading && !isComplete && questions.length > 0 });
 
   const generate = useCallback(async () => {
     setLoading(true);
@@ -242,6 +245,8 @@ export default function ImageClickGame() {
     setTimer(EXAM_TIME_LIMIT);
     questionStartTime.current = Date.now();
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 문제 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) { handleTimeUp(); return 0; }
         return prev - 1;
@@ -384,16 +389,17 @@ export default function ImageClickGame() {
       feedback={feedbackNode}
       gameType="image-click"
       testId="imageclick-stage"
+      tutorial={tutorial}
       narrow
     >
       <AnimatePresence mode="wait">
         <motion.div key={current} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }}>
           <GameQuestionCard chip="그림 단어" chips={[{ label: `Q${current + 1} / ${totalNow}`, plain: true }]}>
-            <div style={{ display: "flex", justifyContent: "center" }}>
+            <div style={{ display: "flex", justifyContent: "center" }} data-tutorial="ic-prompt">
               <WordImage word={q.word.en} ko={q.word.ko} pronunciation={q.word.korean_pronunciation} imageUrl={q.word.image_url} fromDB={q.word.fromDB} />
             </div>
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="ic-choices">
             {q.options.map((opt, idx) => {
               let state = "idle";
               if (selected) {

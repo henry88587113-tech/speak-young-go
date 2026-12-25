@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useOutletContext, useSearchParams, useNavigate } from "react-router-dom";
 import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/gameData";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
@@ -182,6 +183,8 @@ export default function TypingGame() {
   const questionStartTime            = useRef(Date.now());
   const gameStartTime                = useRef(Date.now());
   const savedRef                     = useRef(false);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("typing", { ready: !loading && !isComplete && questions.length > 0 });
 
   // 팀전/개인전: 내 점수 Firebase에 실시간 업데이트
   useEffect(() => {
@@ -284,6 +287,8 @@ export default function TypingGame() {
     setTimer(EXAM_TIME_LIMIT);
     questionStartTime.current = Date.now();
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 문제 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) { handleTimeUp(); return 0; }
         return prev - 1;
@@ -414,6 +419,7 @@ export default function TypingGame() {
       feedback={feedbackNode}
       gameType="typing"
       testId="typing-stage"
+      tutorial={tutorial}
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
       ) : (
@@ -429,7 +435,7 @@ export default function TypingGame() {
           >
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 60, lineHeight: 1 }}>{q.emoji || getEmoji(q.en)}</div>
-              <p className="gq-prompt" data-testid="typing-prompt">{q.ko}</p>
+              <p className="gq-prompt" data-testid="typing-prompt" data-tutorial="typing-prompt">{q.ko}</p>
               {q.korean_pronunciation && (
                 <p className="gq-sub">🔊 {q.korean_pronunciation}</p>
               )}
@@ -447,6 +453,7 @@ export default function TypingGame() {
               className={`ginput ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : ""}`}
               disabled={!!feedback}
               data-testid="typing-input"
+              data-tutorial="typing-input"
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}

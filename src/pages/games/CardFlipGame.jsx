@@ -4,6 +4,7 @@ import { getWordsForLevel, getWordsForGrade, shuffleArray } from "../../lib/game
 import { loadGameContent } from "../../lib/gameContentLoader";
 import { gameLevelFromParam } from "../../lib/levelFilter";
 import GameStageShell, { GameFeedbackBanner } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion } from "framer-motion";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -68,6 +69,8 @@ export default function CardFlipGame() {
   const timerRef = useRef(null);
   const questionStartTime = useRef(null);
   const sessionIdRef = useRef("");
+  // 🎮 인터랙티브 튜토리얼 — 카드판이 펼쳐졌을 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("card_flip", { ready: !isComplete && cards.length > 0 });
   const answersRef = useRef([]);
 
   const generateCards = useCallback(async () => {
@@ -151,6 +154,8 @@ export default function CardFlipGame() {
     questionStartTime.current = Date.now();
 
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 시험 모드 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) {
           // 시간 초과 - 게임 종료
@@ -326,9 +331,10 @@ export default function CardFlipGame() {
       feedback={feedbackNode}
       gameType="card-flip"
       testId="cardflip-stage"
+      tutorial={tutorial}
       narrow
     >
-      <div className="gopt-grid cardflip-grid">
+      <div className="gopt-grid cardflip-grid" data-tutorial="cf-grid">
         {cards.map((card, idx) => {
           const isFlipped = flipped.includes(idx);
           const isMatched = matched.has(card.pairKey);
@@ -338,6 +344,7 @@ export default function CardFlipGame() {
               type="button"
               key={card.id}
               onClick={() => handleFlip(idx)}
+              data-tutorial={idx === 0 ? "cf-card" : undefined}
               animate={isMatched ? { scale: 0.94, opacity: 0.55 } : {}}
               style={{
                 aspectRatio: "1 / 1",

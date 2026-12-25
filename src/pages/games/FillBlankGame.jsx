@@ -6,6 +6,7 @@ import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
@@ -58,6 +59,8 @@ export default function FillBlankGame() {
   const responseTimesRef = useRef([]);
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("fill_blank", { ready: !noContent && !isComplete && questions.length > 0 });
 
   // 팀전/개인전: 내 점수 Firebase 업데이트
   useEffect(() => {
@@ -163,6 +166,8 @@ export default function FillBlankGame() {
     setTimer(EXAM_TIME_LIMIT);
     questionStartTime.current = Date.now();
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 문제 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimer(prev => {
         if (prev <= 1) { handleTimeUp(); return 0; }
         return prev - 1;
@@ -326,6 +331,7 @@ export default function FillBlankGame() {
       feedback={feedbackNode}
       gameType="fill-blank"
       testId="fillblank-stage"
+      tutorial={tutorial}
       footer={isTeamMode ? (
         <GameStageButton variant="danger" onClick={handleTeamLeave}>{t("gc2.leaveTeam")}</GameStageButton>
       ) : (
@@ -343,9 +349,9 @@ export default function FillBlankGame() {
             chip="빈칸 채우기"
             chips={[{ label: `Q${current + 1} / ${questions.length}`, plain: true }]}
           >
-            <p className="gq-prompt" data-testid="fillblank-prompt">{q.sentence}</p>
+            <p className="gq-prompt" data-testid="fillblank-prompt" data-tutorial="fillblank-prompt">{q.sentence}</p>
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="fillblank-choices">
             {q.options.map((opt, idx) => {
               let state = "idle";
               if (selected) {

@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
 import { gameLevelFromParam } from "@/lib/levelFilter";
@@ -139,6 +140,8 @@ export default function SynonymHuntGame() {
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
   const [finished, setFinished] = useState(false);
   const [wrongWords, setWrongWords] = useState([]);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기 (게임 완료 화면은 ready=false)
+  const tutorial = useGameTutorial("synonym_hunt", { ready: !finished && Boolean(current) });
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "synonym_hunt");
@@ -196,6 +199,7 @@ export default function SynonymHuntGame() {
   useEffect(() => {
     if (!current || selected !== null || finished) return;
     if (isStudyMode) return; // 학습 모드 — 타이머 없음
+    if (tutorial.open) return; // 🎮 튜토리얼이 열린 동안 제한시간 타이머 일시정지(닫힌 뒤 남은 시간부터)
     if (timeLeft <= 0) {
       setSelected("__timeout__");
       answersRef.current.push({
@@ -210,7 +214,7 @@ export default function SynonymHuntGame() {
     }
     const timerId = setTimeout(() => setTimeLeft(p => p - 1), 1000);
     return () => clearTimeout(timerId);
-  }, [timeLeft, current, selected, finished]);
+  }, [timeLeft, current, selected, finished, tutorial.open]);
 
   const handleSelect = (opt) => {
     if (selected !== null) return;
@@ -302,6 +306,7 @@ export default function SynonymHuntGame() {
       feedback={feedbackNode}
       gameType="synonym-hunt"
       testId="synonym-stage"
+      tutorial={tutorial}
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>{isStudyMode ? "시간 제한 없이 풀어 보세요" : `⏱ 남은 시간 ${timeLeft}초`}</span>}
     >
       {!isStudyMode && (
@@ -316,11 +321,11 @@ export default function SynonymHuntGame() {
             chips={[{ label: `Q${round} / ${total}`, plain: true }]}
           >
             <div style={{ textAlign: "center" }}>
-              <p className="gq-big" data-testid="synonym-prompt"><u className="underline underline-offset-4 decoration-2">{current.word}</u></p>
+              <p className="gq-big" data-testid="synonym-prompt" data-tutorial="synonym-prompt"><u className="underline underline-offset-4 decoration-2">{current.word}</u></p>
               <p className="gq-sub">{current.ko}</p>
             </div>
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="synonym-choices">
             {options.map((opt, idx) => {
               const isCorrect = opt === current.synonym;
               const isSel = selected === opt;

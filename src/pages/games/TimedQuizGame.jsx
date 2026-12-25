@@ -5,6 +5,7 @@ import { loadGameContent } from "../../lib/gameContentLoader";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameFeedbackBanner } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { motion, AnimatePresence } from "framer-motion";
 import { ref, set } from "firebase/database";
@@ -110,6 +111,8 @@ export default function TimedQuizGame() {
   const [wrongWords, setWrongWords] = useState([]);
   const [noContent, setNoContent] = useState(false);
   const timerRef = useRef(null);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("timed_quiz", { ready: !noContent && !isComplete && questions.length > 0 });
 
   const generate = useCallback(async () => {
     let words;
@@ -185,6 +188,8 @@ export default function TimedQuizGame() {
     if (isComplete || selected || !questions.length) return;
     setTimeLeft(TIME_LIMIT);
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 제한시간 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setTimeLeft(t => {
         if (t <= 1) {
           clearInterval(timerRef.current);
@@ -351,6 +356,7 @@ export default function TimedQuizGame() {
       feedback={feedbackNode}
       gameType="timed-quiz"
       testId="timedquiz-stage"
+      tutorial={tutorial}
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>⏱ 남은 시간 {timeLeft}초 · 빠를수록 점수가 높아요</span>}
     >
       <div className="gtime-track" aria-hidden="true">
@@ -362,16 +368,16 @@ export default function TimedQuizGame() {
             <div style={{ textAlign: "center" }}>
               <div style={{ fontSize: 46, lineHeight: 1 }}>{q.word.emoji}</div>
               {promptParts ? (
-                <div data-testid="timedquiz-prompt" data-head-lang={promptParts.headIsEnglish ? "en" : "ko"} data-full-prompt={promptParts.full}>
+                <div data-testid="timedquiz-prompt" data-tutorial="timedquiz-prompt" data-head-lang={promptParts.headIsEnglish ? "en" : "ko"} data-full-prompt={promptParts.full}>
                   <p className="gq-big quiz-keyword" data-testid="timedquiz-prompt-word">{promptParts.head}</p>
                   <p className="gq-instruction" data-testid="timedquiz-prompt-instruction">{promptParts.instruction}</p>
                 </div>
               ) : (
-                <p className="gq-big" data-testid="timedquiz-prompt">{q.word.ko}</p>
+                <p className="gq-big" data-testid="timedquiz-prompt" data-tutorial="timedquiz-prompt">{q.word.ko}</p>
               )}
             </div>
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="timedquiz-choices">
             {q.options.map((opt, idx) => {
               let state = "idle";
               if (selected === "__timeout__") {

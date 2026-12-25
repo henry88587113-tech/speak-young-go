@@ -6,6 +6,7 @@ import { filterLocalContent, gameLevelFromParam } from "../../lib/levelFilter";
 import { isPdfOnlyMode } from "../../lib/pdfOnlyMode";
 import NoContentMessage from "../../components/games/NoContentMessage";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, Check } from "lucide-react";
@@ -61,6 +62,10 @@ export default function SentenceOrderGame() {
 
   const timerRef = useRef(null);
   const nextTimerRef = useRef(null);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("sentence_order", {
+    ready: !noContent && !gameState.isComplete && gameState.questions.length > 0,
+  });
 
   // 문제 초기화
   const initQuestion = (questions, idx) => {
@@ -169,6 +174,8 @@ export default function SentenceOrderGame() {
     if (timerRef.current) clearInterval(timerRef.current);
 
     timerRef.current = setInterval(() => {
+      // 🎮 튜토리얼이 열린 동안 시험 모드 타이머 일시정지(남은 시간 그대로)
+      if (tutorial.isOpenRef.current) return;
       setGameState(prev => {
         if (prev.processing || prev.feedback) return prev;
         if (prev.timer <= 1) {
@@ -400,6 +407,7 @@ export default function SentenceOrderGame() {
       feedback={feedbackNode}
       gameType="sentence-order"
       testId="sentenceorder-stage"
+      tutorial={tutorial}
     >
       <div key={`q-${gameState.current}`}>
         <GameQuestionCard
@@ -417,7 +425,7 @@ export default function SentenceOrderGame() {
           border: "2px solid " + (isCorrectFb ? "var(--g-success)" : isWrongFb ? "var(--g-danger)" : "var(--g-border)"),
           background: isCorrectFb ? "var(--g-success-soft)" : isWrongFb ? "var(--g-danger-soft)" : "var(--g-panel-2)",
           padding: 14, marginBottom: 16, transition: "all .15s ease",
-        }} data-testid="sentenceorder-placed">
+        }} data-testid="sentenceorder-placed" data-tutorial="so-placed">
           {gameState.placed.map(item => (
             <button
               type="button"
@@ -434,7 +442,7 @@ export default function SentenceOrderGame() {
         </div>
 
         {/* 단어 블록 */}
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, marginBottom: 20 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10, marginBottom: 20 }} data-tutorial="so-bank">
           {gameState.available.map(item => (
             <button
               type="button"
@@ -465,6 +473,7 @@ export default function SentenceOrderGame() {
               gameState.processing
             }
             data-testid="sentenceorder-check"
+            data-tutorial="so-check"
           >
             <Check className="w-4 h-4" /> {t("gc2.check")}
           </GameStageButton>

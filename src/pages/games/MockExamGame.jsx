@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import GameComplete from "../../components/games/GameComplete";
 import GameStageShell, { GameOptionButton, GameQuestionCard, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import { saveGameResult, generateGameSessionId, startGameSession } from "@/lib/saveGameResult";
 import { useI18n } from "@/lib/i18n";
 import { spreadChoiceOptions, mulberry32, hashString } from "@/lib/choiceSpread";
@@ -60,6 +61,8 @@ export default function MockExamGame() {
   const [submitted, setSubmitted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(600);
   const [currentQ, setCurrentQ] = useState(0);
+  // 🎮 인터랙티브 튜토리얼 — 시험지가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("mock_exam", { ready: !submitted && questions.length > 0 });
 
   useEffect(() => {
     sessionIdRef.current = generateGameSessionId(user?.id || "anon", "mock_exam");
@@ -77,13 +80,14 @@ export default function MockExamGame() {
 
   useEffect(() => {
     if (submitted || questions.length === 0) return;
+    if (tutorial.open) return; // 🎮 튜토리얼이 열린 동안 시험 타이머 일시정지(닫힌 뒤 남은 시간부터)
     if (timeLeft <= 0) {
       setSubmitted(true);
       return;
     }
     const timerId = setTimeout(() => setTimeLeft(p => p - 1), 1000);
     return () => clearTimeout(timerId);
-  }, [timeLeft, submitted, questions.length]);
+  }, [timeLeft, submitted, questions.length, tutorial.open]);
 
   const handleAnswer = (qIndex, opt) => {
     if (submitted) return;
@@ -174,6 +178,7 @@ export default function MockExamGame() {
       timer={timeLeft} timerText={`${mm}:${ss}`} timerDangerAt={60} isExamMode={true}
       gameType="mock-exam"
       testId="mockexam-stage"
+      tutorial={tutorial}
       footer={
         <>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -219,10 +224,10 @@ export default function MockExamGame() {
             chips={[{ label: t("gc2.qNumber", { n: currentQ + 1 }), plain: true }]}
           >
             <p className="gq-sub" style={{ marginTop: 0, marginBottom: 8 }}>{q.question}</p>
-            <p className="gq-prompt" data-testid="mockexam-prompt">{q.sentence}</p>
+            <p className="gq-prompt" data-testid="mockexam-prompt" data-tutorial="mockexam-prompt">{q.sentence}</p>
             {/* 시험 중에는 번역 문장을 숨긴다 — 정답 단어(회의적이었다·현상·가설 등)가 그대로 노출됐다(2026-12-17). */}
           </GameQuestionCard>
-          <div className="gopt-grid">
+          <div className="gopt-grid" data-tutorial="mockexam-choices">
             {q.options.map((opt, oi) => {
               const isSel = answers[currentQ] === opt;
               return (

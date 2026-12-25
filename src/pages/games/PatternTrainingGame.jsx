@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { fireWinConfetti } from "@/lib/confetti";
 import { useI18n } from "@/lib/i18n";
 import GameStageShell from "@/components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals } from "@/lib/wrongAnswerNotebook";
 import { applyVoiceToUtterance } from "@/lib/ttsVoice";
@@ -69,6 +70,10 @@ export default function PatternTrainingGame() {
   const [correctCount, setCorrectCount] = useState(0);
   const [incorrectCount, setIncorrectCount] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  // 🎮 인터랙티브 튜토리얼 — 첫 단계가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("pattern_training", {
+    ready: !isComplete && sentences.length > 0 && stage >= 1 && stage <= 5,
+  });
   const [saveStatus, setSaveStatus] = useState("idle"); // "idle" | "saving" | "success" | "failed"
 
   // Stage-specific state
@@ -596,6 +601,7 @@ export default function PatternTrainingGame() {
       correctCount={correctCount} incorrectCount={incorrectCount}
       gameType="pattern-training"
       testId="patterntraining-stage"
+      tutorial={tutorial}
     >
       {/* Header */}
       <div className="mb-6">
@@ -612,7 +618,7 @@ export default function PatternTrainingGame() {
         </div>
 
         {/* Stage Progress */}
-        <div className="grid grid-cols-6 gap-2 mb-4">
+        <div className="grid grid-cols-6 gap-2 mb-4" data-tutorial="pt-stages">
           {STAGES.map((s, i) => (
             <div
               key={s.id}
@@ -652,6 +658,7 @@ export default function PatternTrainingGame() {
       </div>
 
       {/* Stage Content */}
+      <div data-tutorial="pt-content">
       <AnimatePresence mode="wait">
         {stage === 1 && (
           <motion.div
@@ -1060,6 +1067,7 @@ export default function PatternTrainingGame() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </GameStageShell>
   );
 }

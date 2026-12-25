@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Lightbulb, CheckCircle, XCircle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import GameStageShell, { GameQuestionCard, GameFeedbackBanner, GameStageButton } from "../../components/games/GameStageShell";
+import { useGameTutorial } from "@/hooks/useGameTutorial";
 import GameComplete from "../../components/games/GameComplete";
 import { saveGameResult } from "../../lib/saveGameResult";
 import { shuffleArray } from "../../lib/gameData";
@@ -110,6 +111,10 @@ export default function PatternExpansionGame() {
   const scoreRef = useRef(0);
   const correctRef = useRef(0);
   const wrongWordsRef = useRef([]);
+  // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
+  const tutorial = useGameTutorial("pattern_expansion", {
+    ready: !noContent && !loading && !isComplete && sets.length > 0,
+  });
   const savedRef = useRef(false);
   const gameStartTime = useRef(Date.now());
   const inputRef = useRef(null);
@@ -291,6 +296,7 @@ export default function PatternExpansionGame() {
       feedback={feedbackNode}
       gameType="pattern-expansion"
       testId="patternexpansion-stage"
+      tutorial={tutorial}
       footer={<span style={{ fontSize: 13, fontWeight: 700, color: "var(--g-sub)" }}>한국어 뜻과 이전 단계 문장을 참고해 영어 문장을 완성하세요</span>}
     >
       <AnimatePresence mode="wait">
@@ -314,7 +320,7 @@ export default function PatternExpansionGame() {
             chip={t("gc2.stepOf", { a: stepIdx + 1, b: stepsInSet })}
             chips={[{ label: `Q${completedSteps + 1} / ${totalSteps}`, plain: true }]}
           >
-            <p className="gq-prompt" data-testid="patternexpansion-prompt" style={{ textAlign: "center" }}>{currentStep.ko}</p>
+            <p className="gq-prompt" data-testid="patternexpansion-prompt" data-tutorial="patternexpansion-prompt" style={{ textAlign: "center" }}>{currentStep.ko}</p>
             {currentSet.korean_pronunciation && stepIdx === 0 && (
               <p className="gq-sub" style={{ textAlign: "center" }}>🔊 {currentSet.korean_pronunciation}</p>
             )}
@@ -337,6 +343,7 @@ export default function PatternExpansionGame() {
               className={`ginput ${feedback === "correct" ? "is-correct" : feedback === "wrong" ? "is-wrong" : ""}`}
               disabled={!!feedback}
               data-testid="patternexpansion-input"
+              data-tutorial="patternexpansion-input"
             />
             <GameStageButton type="submit" variant="primary" size="lg" block disabled={!!feedback || !input.trim()} style={{ marginTop: 12 }}>
               {t("gc2.check")}
