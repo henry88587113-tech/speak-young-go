@@ -72,7 +72,10 @@ export default function VocabMatchGame() {
   const [wrongWords, setWrongWords] = useState([]);
   const [opponentLeft, setOpponentLeft] = useState(false);
   // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
-  const tutorial = useGameTutorial("vocab_match", { ready: !finished && Boolean(current) });
+  const tutorial = useGameTutorial("vocab_match", {
+    ready: !finished && Boolean(current),
+    liveMatch: Boolean(roomId) || isTeamMode || isSoloMode, // 🎮 실시간 대결방은 자동 팝업 OFF · [?] 수동만
+  });
 
   const gameStartTimeRef = useRef(Date.now());
   // 학습(study) 모드 — 새로고침(F5) 이어하기

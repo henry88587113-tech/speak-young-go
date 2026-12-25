@@ -112,7 +112,10 @@ export default function TimedQuizGame() {
   const [noContent, setNoContent] = useState(false);
   const timerRef = useRef(null);
   // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
-  const tutorial = useGameTutorial("timed_quiz", { ready: !noContent && !isComplete && questions.length > 0 });
+  const tutorial = useGameTutorial("timed_quiz", {
+    ready: !noContent && !isComplete && questions.length > 0,
+    liveMatch: Boolean(roomId) || isTeamMode || isSoloMode, // 🎮 실시간 대결방은 자동 팝업 OFF · [?] 수동만
+  });
 
   const generate = useCallback(async () => {
     let words;

@@ -70,7 +70,10 @@ export default function CardFlipGame() {
   const questionStartTime = useRef(null);
   const sessionIdRef = useRef("");
   // 🎮 인터랙티브 튜토리얼 — 카드판이 펼쳐졌을 때 처음 1번 자동 표시 · [?] 다시보기
-  const tutorial = useGameTutorial("card_flip", { ready: !isComplete && cards.length > 0 });
+  const tutorial = useGameTutorial("card_flip", {
+    ready: !isComplete && cards.length > 0,
+    liveMatch: Boolean(roomId) || isTeamMode || isSoloMode, // 🎮 실시간 대결방은 자동 팝업 OFF · [?] 수동만
+  });
   const answersRef = useRef([]);
 
   const generateCards = useCallback(async () => {

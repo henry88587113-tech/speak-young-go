@@ -93,7 +93,10 @@ export default function SpellingGame() {
   const nextTimerRef                           = useRef(null);
   const gameStartTime                          = useRef(Date.now());
   // 🎮 인터랙티브 튜토리얼 — 첫 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
-  const tutorial = useGameTutorial("spelling", { ready: !isComplete && questions.length > 0 });
+  const tutorial = useGameTutorial("spelling", {
+    ready: !isComplete && questions.length > 0,
+    liveMatch: Boolean(roomId) || isTeamMode || isSoloMode, // 🎮 실시간 대결방은 자동 팝업 OFF · [?] 수동만
+  });
 
   // 팀전/개인전: 내 점수 Firebase 업데이트
   useEffect(() => {

@@ -307,6 +307,12 @@ test("⑦ 실시간 대전 방(liveMatch)·auto=false 에서는 자동 미표시
   assert.match(hook, /shouldAutoShowTutorial\(\{ gameKey, liveMatch, auto \}\)/);
   assert.match(hook, /ready = true/);
   assert.match(hook, /isOpenRef/);
+  // 실시간 대결방(team/solo/room)이 있는 10게임은 liveMatch 가드로 자동 팝업을 끈다
+  const ROOM_GAMES = ["image_click", "card_flip", "typing", "spelling", "fill_blank", "sentence_order", "pattern", "timed_quiz", "vocab_match", "context_vocab"];
+  for (const gameKey of ROOM_GAMES) {
+    const code = GAME_FILES[gameKey].map(src).join("\n");
+    assert.match(code, /liveMatch: Boolean\(roomId\) \|\| isTeamMode \|\| isSoloMode/, `${gameKey}: 실시간 대결방 liveMatch 가드 없음`);
+  }
 });
 
 /* ── ⑧ [?] 다시 보기 ────────────────────────────────────────────── */

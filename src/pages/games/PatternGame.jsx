@@ -58,7 +58,10 @@ export default function PatternGame() {
   const questionStartTime = useRef(null);
   const responseTimesRef = useRef([]);
   // 🎮 인터랙티브 튜토리얼 — 첫 패턴 문제가 뜰 때 처음 1번 자동 표시 · [?] 다시보기
-  const tutorial = useGameTutorial("pattern", { ready: !noContent && !isComplete && Boolean(pattern) });
+  const tutorial = useGameTutorial("pattern", {
+    ready: !noContent && !isComplete && Boolean(pattern),
+    liveMatch: Boolean(roomId) || isTeamMode || isSoloMode, // 🎮 실시간 대결방은 자동 팝업 OFF · [?] 수동만
+  });
   const sessionIdRef = useRef("");
   const answersRef = useRef([]);
   const availablePatternsRef = useRef(PATTERNS);
