@@ -12,6 +12,7 @@
  *  · MEMORY : localStorage 에 저장된 지난 대화 기억(최대 5줄)을 가볍게 주입
  */
 import { buildMemoryPromptBlock } from './tutorMemory.js';
+import { kstPromptBlock } from './kstTime.js';
 
 export function buildGeminiSystemInstruction({ scenarioId, scenario, memory = null }) {
   return [
@@ -78,5 +79,6 @@ export function buildGeminiSystemInstruction({ scenarioId, scenario, memory = nu
     `SCENARIO (${scenarioId}): ${scenario?.title || ''} — ${scenario?.goal || ''}`,
     scenario?.opener ? `Opening line you already said: "${scenario.opener}"` : '',
     buildMemoryPromptBlock(memory),
+    kstPromptBlock(),
   ].filter(Boolean).join('\n');
 }

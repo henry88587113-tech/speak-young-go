@@ -6,7 +6,7 @@
 //  ③ 정답 손맛 — 점수 팝업(+10 · 연속 콤보) 계산 · GameStageShell 연결 · 탁 붙는 애니메이션 CSS
 //  ④ TOP5 #4 — 뜻(번역)은 답을 고른 뒤 공개 (문맥 어휘 · 동의어 사냥)
 //  ⑤ 새 문구 gp.* 6개 언어 + 인도네시아어(id) 덮어쓰기 · 한국어 누출 0
-//  ⑥ SW_VERSION = younggo-v51
+//  ⑥ SW_VERSION = younggo-v52
 //  ⑦ 회귀 금지 보존 — 인터랙티브 튜토리얼 15게임 · 실시간 대결방 라우트 무변경
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -222,9 +222,9 @@ test("⑤ gp.* 문구 — 6개 언어 누락 0 · 비한국어 한글 누출 0 �
 });
 
 /* ── ⑥ SW_VERSION ───────────────────────────────────────────── */
-test("⑥ SW 캐시 버전 = younggo-v51 (고스톱 UX P0)", () => {
+test("⑥ SW 캐시 버전 = younggo-v52 (고스톱 UX P0)", () => {
   const sw = rootFile("public/sw.js");
-  assert.match(sw, /const CACHE = 'younggo-v51';/);
+  assert.match(sw, /const CACHE = 'younggo-v52';/);
   assert.match(sw, /고스톱 UX P0/);
 });
 
@@ -234,7 +234,7 @@ test("⑦ 보존 — 인터랙티브 튜토리얼 15게임 · 튜토리얼 동�
   assert.match(shell, /GameTutorialOverlay/);
   assert.match(shell, /l10n|tutorial/);
   const tut = rootFile("qa-gate/tutorial-tests.mjs");
-  assert.match(tut, /younggo-v51/);
+  assert.match(tut, /younggo-v52/);
   // 문맥 어휘·동의어 사냥 튜토리얼 연결은 그대로
   assert.match(src("pages/games/ContextVocabGame.jsx"), /useGameTutorial\(/);
   assert.match(src("pages/games/SynonymHuntGame.jsx"), /useGameTutorial\(/);
