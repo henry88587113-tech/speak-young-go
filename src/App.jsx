@@ -49,6 +49,7 @@ import LearnerReport from './pages/LearnerReport';
 import StudentReport from './pages/StudentReport';
 import SettingsPage from './pages/SettingsPage';
 import Ranking from './pages/Ranking';
+import RewardsPage from './pages/RewardsPage';
 import GameContentManager from './pages/GameContentManager';
 import AIContentGenerator from './pages/admin/AIContentGenerator';
 import PatternExpansionGame from './pages/games/PatternExpansionGame';
@@ -186,6 +187,7 @@ const AuthenticatedApp = () => {
         <Route path="/my-report" element={<LearnerReport />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/ranking" element={<Ranking />} />
+        <Route path="/rewards" element={<RewardsPage />} />
         <Route path="/admin/game-content" element={<RoleGuard allowedRoles={["admin"]}><GameContentManager /></RoleGuard>} />
         <Route path="/admin/ai-content" element={<RoleGuard allowedRoles={["admin"]}><AIContentGenerator /></RoleGuard>} />
         <Route path="/admin/listening-textbooks" element={<RoleGuard allowedRoles={["admin"]}><ListeningTextbookAdmin /></RoleGuard>} />

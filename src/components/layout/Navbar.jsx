@@ -46,6 +46,11 @@ const MENU_GROUPS = [
       { labelKey: "nav.ranking", path: "/ranking" },
     ],
   },
+  // 🏆 학습 보상 — 불꽃 연속 출석 · 학습 별 꾸미기 상점 · 주간 리그 · 30일 완주(2026-12-28)
+  {
+    labelKey: "rw.navLabel",
+    path: "/rewards",
+  },
   {
     labelKey: "nav.mypage",
     items: [

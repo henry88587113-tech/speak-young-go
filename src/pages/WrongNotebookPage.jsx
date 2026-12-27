@@ -16,6 +16,7 @@ import {
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useI18n } from '@/lib/i18n';
+import { recordReviewComplete } from '@/lib/rewards';
 
 function shuffle(arr) {
   const a = [...arr];
@@ -229,6 +230,8 @@ export default function WrongNotebookPage() {
     };
     setLastGrade(info);
     if (result.graduated) removeWrongAnswer(key); // 졸업 — 목록에서도 사라진다
+    // 🏆 학습 보상 — 오답노트 복습 1문항 완료(+8 XP · +2★ · 하루 상한 있음 · 실패해도 복습을 막지 않는다)
+    try { recordReviewComplete(at); } catch (e) { /* noop */ }
     return info;
   }
 

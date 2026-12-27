@@ -15,6 +15,7 @@ import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals, normalizeWrongItem } from "@/lib/wrongAnswerNotebook";
 import { GameStageButton } from "@/components/games/GameStageShell";
 import { trackLiveActivity } from "@/lib/liveActivityTracker";
+import { recordGameComplete } from "@/lib/rewards";
 
 export default function GameComplete({ score, correct, total, wrongWords, gameType, onRestart, onRestartWrongOnly }) {
   // 👥 관제탑 「실제 사람 실시간 활동」 — 한 판을 끝까지 마치고 결과 화면이 뜨면 완주 1건 (화면당 세션 1번 · QA·로봇 제외)
@@ -35,6 +36,15 @@ export default function GameComplete({ score, correct, total, wrongWords, gameTy
 
   // 정확도는 최대 100% (초과 계산 방지)
   const accuracy = total > 0 ? Math.max(0, Math.min(100, Math.round((correct / total) * 100))) : 0;
+
+  // 🏆 학습 보상 — 게임을 끝까지 마치면 불꽃·별·XP 적립(이 기기 · 비회원도 · 같은 완료 신호는 rewards.js 가 한 번만 셈)
+  useEffect(() => {
+    try {
+      const refType = gameType || `game_${Number(total) || 0}_${Number(correct) || 0}`;
+      recordGameComplete({ gameType: refType, accuracy });
+    } catch (e) { /* 보상 적립 실패는 결과 화면을 막지 않는다 */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [activeTab, setActiveTab] = useState(wrongWords?.length > 0 ? "wrong" : "summary");
   const cardRef = useRef(null);

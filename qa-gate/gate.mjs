@@ -662,4 +662,21 @@ console.log('== 5-f) 테스터 제보 4건 수리 (인앱 마이크 가드·영�
   console.log('   인앱 감지·카카오 외부 열기 링크·마이크 재시작 가드·TTS 보이스 · 조사 10건 · 교재 1,320문항 검사');
 }
 
+console.log('== 🏆 학습 보상(스트릭·별·꾸미기·리그·30일 완주) 회귀 테스트');
+{
+  // 2026-12-28 신규 — rewards.js 순수 로직 + i18n 7개 언어 + 배선 정적 검사(qa-gate/rewards-tests.mjs)
+  const run = spawnSync(process.execPath, ['qa-gate/rewards-tests.mjs'], {
+    cwd: new URL('..', import.meta.url).pathname,
+    encoding: 'utf8',
+  });
+  const out = `${run.stdout || ''}${run.stderr || ''}`.trim();
+  if (run.status === 0) {
+    const last = out.split('\n').filter((l) => /회귀 테스트:/.test(l)).pop() || '통과';
+    console.log(`   ${last.replace(/^🏆 /, '')}`);
+  } else {
+    const lines = out.split('\n').filter((l) => /✗/.test(l)).slice(0, 8);
+    r.fail('학습 보상', `회귀 테스트 실패 — ${lines.join(' / ') || 'rewards-tests.mjs 확인'}`);
+  }
+}
+
 reportAndExit(r, { title: '영고(speak-young-go) 배포 전 차단기' });

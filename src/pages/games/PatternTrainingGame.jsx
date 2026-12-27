@@ -15,6 +15,7 @@ import GameStageShell from "@/components/games/GameStageShell";
 import { useGameTutorial } from "@/hooks/useGameTutorial";
 import WrongAnswerNotebook from "@/components/games/WrongAnswerNotebook";
 import { recordWrongAnswers, recordQuizTotals } from "@/lib/wrongAnswerNotebook";
+import { recordGameComplete } from "@/lib/rewards";
 import { applyVoiceToUtterance } from "@/lib/ttsVoice";
 
 const STAGES = [
@@ -107,6 +108,11 @@ export default function PatternTrainingGame() {
     const attempted = Array.isArray(sentences) ? sentences.length : 0;
     if (attempted > 0) {
       try { recordQuizTotals({ total: attempted, correct: Math.max(0, attempted - wrongSentences.length) }); } catch (e) { /* noop */ }
+      // 🏆 학습 보상 — 문장 늘리기(패턴 훈련) 완료도 불꽃·별·XP 적립(이 기기 · 비회원도)
+      try {
+        const acc = Math.round(((attempted - wrongSentences.length) / attempted) * 100);
+        recordGameComplete({ gameType: "pattern_training", accuracy: Math.max(0, Math.min(100, acc)) });
+      } catch (e) { /* noop */ }
     }
     if (wrongSentences.length === 0) return;
     try {
