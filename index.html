@@ -20,11 +20,93 @@
     <meta name="apple-mobile-web-app-title" content="영고" />
     <meta name="mobile-web-app-capable" content="yes" />
 
+    <!-- 🌍 글로벌 SEO (2026-12-28) — 구글·네이버·빙·야후! 재팬 검색 노출: canonical · 다국어 hreflang · 소셜 카드 · 구조화 데이터 -->
+    <link rel="canonical" id="seo-canonical" href="https://younggo.kr/" />
+    <link rel="alternate" hreflang="ko" href="https://younggo.kr/" />
+    <link rel="alternate" hreflang="en" href="https://younggo.kr/?lang=en" />
+    <link rel="alternate" hreflang="ja" href="https://younggo.kr/?lang=ja" />
+    <link rel="alternate" hreflang="vi" href="https://younggo.kr/?lang=vi" />
+    <link rel="alternate" hreflang="id" href="https://younggo.kr/?lang=id" />
+    <link rel="alternate" hreflang="x-default" href="https://younggo.kr/" />
+    <meta
+      name="keywords"
+      content="영고, English Go, 영어 학습, 영어 게임, 영어 회화, 영어 단어, 영어 문법, 레벨 테스트, 영어 퀴즈, learn English, English learning games, English vocabulary, English conversation, English quiz, 英語学習, 英語ゲーム, 英単語, 英会話, 英語クイズ, học tiếng Anh, game học tiếng Anh, từ vựng tiếng Anh, kiểm tra trình độ, belajar bahasa Inggris, game bahasa Inggris, kosakata bahasa Inggris, tes level"
+    />
+    <meta name="robots" content="index, follow" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="영고 English Go" />
     <meta property="og:title" content="영고 English Go · 게임으로 배우는 영어" />
     <meta property="og:description" content="15종 영어 학습 게임과 레벨 테스트, 학습 리포트를 한 곳에서." />
-    <meta property="og:image" content="./icon-512.png" />
+    <meta property="og:url" content="https://younggo.kr/" />
+    <meta property="og:image" content="https://younggo.kr/icon-512.png" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:locale:alternate" content="id_ID" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="영고 English Go · 게임으로 배우는 영어" />
+    <meta name="twitter:description" content="15종 영어 학습 게임과 레벨 테스트, 학습 리포트를 한 곳에서." />
+    <meta name="twitter:image" content="https://younggo.kr/icon-512.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://younggo.kr/#website",
+            "url": "https://younggo.kr/",
+            "name": "영고 English Go",
+            "alternateName": ["영고", "Younggo English Go"],
+            "description": "게임으로 배우는 영어 학습 플랫폼. 15종 영어 학습 게임, 레벨 테스트, 학습 리포트, 웹교재실.",
+            "inLanguage": ["ko", "en", "ja", "vi", "id"],
+            "publisher": { "@id": "https://younggo.kr/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://younggo.kr/#app",
+            "name": "영고 English Go",
+            "url": "https://younggo.kr/",
+            "applicationCategory": "EducationalApplication",
+            "applicationSubCategory": "English language learning game",
+            "operatingSystem": "Web",
+            "browserRequirements": "JavaScript",
+            "inLanguage": ["ko", "en", "ja", "vi", "id"],
+            "description": "15종 영어 학습 게임, 레벨 테스트, 학습 리포트, 웹교재실을 한 곳에서 쓰는 영어 학습 플랫폼.",
+            "featureList": [
+              "15종 영어 학습 게임",
+              "레벨 테스트",
+              "학습 리포트",
+              "웹교재실",
+              "7개 언어 화면 (한국어·English·日本語·中文·Español·Tiếng Việt·Bahasa Indonesia)",
+              "앱 설치(PWA) 지원"
+            ],
+            "publisher": { "@id": "https://younggo.kr/#organization" }
+          },
+          {
+            "@type": "EducationalOrganization",
+            "@id": "https://younggo.kr/#organization",
+            "name": "코리언클릭 국제교육원",
+            "alternateName": "KoreanClick International Education Institute"
+          }
+        ]
+      }
+    </script>
+    <script>
+      /* 🌍 글로벌 SEO(2026-12-28): ?lang=en·ja·vi·id 주소로 들어오면 그 언어로 열리도록 언어를 저장하고(앱은 younggo_lang 을 먼저 읽음),
+         그 언어판 주소를 canonical 로 가리킨다. ?lang= 이 없으면 아무 것도 하지 않는다(기존 동작 그대로). */
+      (function () {
+        try {
+          var l = String(new URLSearchParams(location.search).get("lang") || "").trim().toLowerCase().split("-")[0];
+          if (!l) return;
+          if (["ko", "en", "ja", "vi", "id", "zh", "es"].indexOf(l) < 0) return;
+          localStorage.setItem("younggo_lang", l);
+          document.documentElement.setAttribute("lang", l === "zh" ? "zh-CN" : l);
+          var c = document.getElementById("seo-canonical");
+          if (c) c.setAttribute("href", l === "ko" ? "https://younggo.kr/" : "https://younggo.kr/?lang=" + l);
+        } catch (e) {}
+      })();
+    </script>
 
     <title>영고 English Go - 영어 학습 플랫폼</title>
 
