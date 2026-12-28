@@ -1,6 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-28 수정 (younggo-v62) — 🧩 링고 매치 · 🌧️ 링고 클릭: 워드 레인 정식 탑재 (#/game/lingo-match · #/game/word-rain):
+     · public/games/lingo-match.html · public/games/word-rain.html (같은 출처 iframe · 전체 화면) · 원어민 Edge-TTS MP3 138개(public/audio/lingo/*.mp3 · ₩0)
+     · Web Audio 자체 합성 BGM(₩0 · 자동 덕킹: 평소 0.12 · MP3/TTS 발음 0.03 · 🎤 마이크 0) · 🎵 BGM 토글(localStorage) · 진행 중 설정 변경 확인 모달
+     · 게임 완료 → postMessage → 학습 보상(recordGameComplete) · 통합 학습 이력(student_history · site younggo) · LearningResult 저장 자동 합산 · 비로그인 무료
+     · 게임 허브 NEW 카드 2개 · 7개 언어(lg.*) · 기존 기능 변경 없음 · 유료 API 0원
    ⚠️ 2026-12-28 수정 (younggo-v61) — 🎤 AI 회화 올바른 문장 자동 읽기·쉬운 교정 카드 (주은 양 피드백) + 🔒 방탈출 모바일 집중 모드 (v60):
      · 교정 카드 맨 위에 ❌ 내가 말한 것 / ✅ 이렇게 말해요: 올바른 문장 1줄(크게) / 💡 쉬운 이유 1줄(초1도 3초에 이해 · 문법 용어 0개 · 어려운 용어는 쉬운 문장으로 자동 대체)
      · 교정이 있으면 "이렇게 말하면 더 자연스러워요." + 올바른 문장을 원어민 성우(en-US-JennyNeural)로 1번 읊고 → 이어서 Ava 본문 답변 (겹치지 않게 순차 재생)
@@ -57,7 +62,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v61';
+const CACHE = 'younggo-v62';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
