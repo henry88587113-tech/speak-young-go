@@ -57,6 +57,7 @@ import VocabMatchGame from './pages/games/VocabMatchGame';
 import SynonymHuntGame from './pages/games/SynonymHuntGame';
 import ContextVocabGame from './pages/games/ContextVocabGame';
 import MockExamGame from './pages/games/MockExamGame';
+import WordDefenseGame from './pages/games/WordDefenseGame';
 import TeamBattle from './pages/TeamBattle';
 import BattleLobby from './pages/battle/BattleLobby';
 import BattleStage from './pages/battle/BattleStage';
@@ -197,6 +198,8 @@ const AuthenticatedApp = () => {
         <Route path="/game/synonym-hunt" element={<SynonymHuntGame />} />
         <Route path="/game/context-vocab" element={<ContextVocabGame />} />
         <Route path="/game/mock-exam" element={<MockExamGame />} />
+        {/* 👾 몬스터 단어 막기 (Word Defense) — 2026-12-28 정식 탑재 (시제 45 + 뜻 66 · 3단계 안내 · 7개 언어) */}
+        <Route path="/game/word-defense" element={<WordDefenseGame />} />
         <Route path="/team-battle" element={<TeamBattle />} />
         <Route path="/battle" element={<BattleLobby />} />
         <Route path="/ai-tutor" element={<AiTutorPage />} />

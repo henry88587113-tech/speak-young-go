@@ -212,6 +212,15 @@ export default function GameHub() {
 
         {/* 새 기능 — AI 아바타 대화 · 영어 미로 방탈출 */}
         <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", marginBottom: "24px" }}>
+          {/* 👾 몬스터 단어 막기 — 2026-12-28 정식 탑재 · 허브 맨 위 NEW 카드 */}
+          <Link to="/game/word-defense" data-testid="hub-word-defense" style={{ textDecoration: "none", background: "linear-gradient(135deg, #e0f2fe, #ede9fe)", border: "1.5px solid #a5b4fc", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(99,102,241,0.16)" }}>
+            <span style={{ fontSize: "26px" }}>👾</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#4f46e5", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("wd.title")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>{t("wd.hubDesc")}</span>
+            </span>
+          </Link>
           <Link to="/ai-tutor" style={{ textDecoration: "none", background: "linear-gradient(135deg, #0f2f4d, #164e5b)", borderRadius: "18px", padding: "16px 18px", color: "white", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(15,47,77,0.18)" }}>
             <span style={{ fontSize: "26px" }}>🗣️</span>
             <span style={{ minWidth: 0 }}>
