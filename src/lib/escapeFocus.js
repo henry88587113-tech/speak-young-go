@@ -60,6 +60,10 @@ html.esc-focus .bmn-bug-back {
   display: flex;
   flex-direction: column;
   background: #071021;
+  /* 부모의 space-y 같은 자동 여백이 fixed 무대를 12px 밀지 않게 */
+  margin: 0 !important;
+  border-radius: 0 !important;
+  max-width: none !important;
 }
 .esc-stage button,
 .esc-stage a,
@@ -141,22 +145,30 @@ export function useEscapeFocusMode(active) {
     };
     html.classList.add('esc-focus');
     apply();
+    let disposed = false;
+    let rafId = 0;
     // iOS Safari: 포커스 때문에 레이아웃이 밀려난 스크롤을 원위치(0)로 되돌린다
     const keepTop = () => { try { window.scrollTo(0, 0); } catch (e) { /* noop */ } };
     keepTop();
-    const onViewport = () => { apply(); keepTop(); };
+    const onViewport = () => { if (disposed) return; apply(); keepTop(); };
     if (vv) {
       vv.addEventListener('resize', onViewport);
       vv.addEventListener('scroll', onViewport);
     }
     window.addEventListener('resize', onViewport);
     window.addEventListener('orientationchange', onViewport);
-    const onFocusIn = () => { requestAnimationFrame(onViewport); };
+    const onFocusIn = () => {
+      if (disposed) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(onViewport);
+    };
     document.addEventListener('focusin', onFocusIn);
     // 무대 밖(배경 페이지)으로 스크롤이 새지 않게 — 잠금 중에는 window 스크롤을 막는다
-    const onScroll = () => { if (window.scrollY || window.pageYOffset) keepTop(); };
+    const onScroll = () => { if (!disposed && (window.scrollY || window.pageYOffset)) keepTop(); };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
       html.classList.remove('esc-focus');
       html.style.removeProperty('--esc-vv-h');
       html.style.removeProperty('--esc-vv-top');
