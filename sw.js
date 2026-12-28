@@ -1,6 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-28 수정 (younggo-v61) — 🎤 AI 회화 올바른 문장 자동 읽기·쉬운 교정 카드 (주은 양 피드백) + 🔒 방탈출 모바일 집중 모드 (v60):
+     · 교정 카드 맨 위에 ❌ 내가 말한 것 / ✅ 이렇게 말해요: 올바른 문장 1줄(크게) / 💡 쉬운 이유 1줄(초1도 3초에 이해 · 문법 용어 0개 · 어려운 용어는 쉬운 문장으로 자동 대체)
+     · 교정이 있으면 "이렇게 말하면 더 자연스러워요." + 올바른 문장을 원어민 성우(en-US-JennyNeural)로 1번 읊고 → 이어서 Ava 본문 답변 (겹치지 않게 순차 재생)
+     · [🔊 다시 듣기] · [🐢 천천히(0.75x)] 버튼(1탭 즉시 재생) · AI 교정이 내장 규칙(대문자·마침표)보다 우선 표시 · 예: "i eat pan" → "I eat an apple." / "eat 뒤엔 먹을 수 있는 음식이 와요!"
+     · /api/tutor·Gemini 프롬프트에 few-shot 추가 · 내장 폴백 이유도 쉬운 말로 · 유료 API 0원 · 기존 기능 변경 없음
    ⚠️ 2026-12-28 수정 (younggo-v59) — 📊 통합 학습 보상 합계 (unified_rewards) — 읽기클릭·말문클릭·영고 한 아이디 합산 (+ 데모 계정 @younggo.kr 은 쓰기 없이 읽기만 · 영고 칸은 speak-young-go-live records/UnifiedRewards:{emailKey}):
      · #/rewards 3초 요약(불꽃·별·이번 주 XP)에 다른 앱(unified_rewards/{emailKey})의 기록을 합산 표시 (로그인 시)
      · 새 카드 「📊 통합 학습 합계」 — 읽기클릭·말문클릭 별·XP·연속·이번 주 XP 행 (unifiedRewards.js · 클라우드 합계, ₩0)
@@ -52,7 +57,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v60';
+const CACHE = 'younggo-v61';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
