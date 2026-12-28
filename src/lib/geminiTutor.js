@@ -17,6 +17,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ensureYounggoApp } from '@/lib/younggoFirebase.js';
 import { buildGeminiSystemInstruction } from './tutorPrompt.js';
+import { cleanEasyWhy } from './easyCorrection.js';
 
 export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_ENDPOINT = (model = GEMINI_MODEL) =>
@@ -251,9 +252,11 @@ function normalizeReply(data) {
     ? correction.issues
       .filter((i) => i && (i.from || i.to))
       .slice(0, 6)
-      .map((i) => ({ kind: 'gemini', from: String(i.from || ''), to: String(i.to || ''), why: String(i.why_ko || i.why || '') }))
+      .map((i) => ({ kind: 'gemini', from: String(i.from || ''), to: String(i.to || ''), why: cleanEasyWhy(i.why_ko || i.why || '') }))
     : [];
-  const tips = correction.tip_ko && String(correction.tip_ko).trim() ? [String(correction.tip_ko).trim()] : [];
+  const tips = correction.tip_ko && String(correction.tip_ko).trim()
+    ? [cleanEasyWhy(correction.tip_ko)].filter(Boolean)
+    : [];
   return {
     english: String(data?.reply_en || '').trim(),
     korean: naturalizeKorean(data?.reply_ko),
@@ -264,7 +267,7 @@ function normalizeReply(data) {
       corrected: String(correction.corrected || '').trim(),
       issues,
       tips,
-      hasIssues: !!correction.has_issues && issues.length > 0,
+      hasIssues: !!correction.has_issues && (issues.length > 0 || Boolean(String(correction.corrected || '').trim())),
       isKorean: false,
       source: 'gemini',
     },

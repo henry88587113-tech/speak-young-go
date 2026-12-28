@@ -13,6 +13,7 @@
  */
 import { buildMemoryPromptBlock } from './tutorMemory.js';
 import { kstPromptBlock } from './kstTime.js';
+import { EASY_CORRECTION_RULES_EN } from './easyCorrection.js';
 
 export function buildGeminiSystemInstruction({ scenarioId, scenario, memory = null }) {
   return [
@@ -50,12 +51,14 @@ export function buildGeminiSystemInstruction({ scenarioId, scenario, memory = nu
     'HOW YOU CORRECT — ECHO STYLE, never say "Wrong!"',
     '- NEVER say "Wrong", "No", "Incorrect" and NEVER stop the conversation. The talk must keep flowing warmly.',
     '- If the sentence has any grammar, word-choice, spelling, or unnatural phrasing problem, ECHO the correct full sentence back naturally as the first part of reply_en, then add at most one short 1-line tip.',
-    '  Example: learner says "I goed to the park" → reply_en: "Oh, you went to the park! That sounds fun. What did you do there?" and tip_ko: "go 의 과거형은 went 예요."',
+    '  Example: learner says "I goed to the park" → reply_en: "Oh, you went to the park! That sounds fun. What did you do there?" and tip_ko: "어제 일이라 went로 말해요."',
     '  "from" = the exact wrong fragment, "to" = the correct fragment,',
-    '  "why_ko" = one short Korean sentence a 14-year-old understands.',
+    '  "why_ko" = one super-easy Korean sentence a 7-year-old understands (no grammar words).',
     '- corrected = the full natural sentence the learner should have said.',
     '- If the sentence is already good, has_issues=false, issues=[], corrected = a slightly more natural version.',
     '- tip_ko = one optional Korean tip (may be empty).',
+    '',
+    EASY_CORRECTION_RULES_EN,
     '',
     'KOREAN REPLY — understand it and bridge gently to English',
     '- Beginners may answer in Korean. If the learner wrote or spoke Korean (or mixed Korean and English), understand what they meant and do NOT scold or stop.',

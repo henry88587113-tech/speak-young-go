@@ -1,5 +1,6 @@
 import { buildMemoryPromptBlock } from './tutorMemory.js';
 import { reportUserBlock } from './errorReporter.js';
+import { EASY_CORRECTION_RULES_EN, cleanEasyWhy } from './easyCorrection.js';
 
 /** 🚨 AI 티키타카 실패 신고(관제탑 「사용자 실시간 막힘」 카드 · 개인정보 0) */
 function failTutor(reason) {
@@ -47,9 +48,11 @@ const SYSTEM_PROMPT = `You are Ava, a warm, upbeat native-English teacher at a K
 
 [CORRECT — ECHO STYLE, never say "Wrong!"]
 - NEVER say "Wrong", "No", "Incorrect" and NEVER stop the conversation. The talk must keep flowing warmly.
-- If the learner's English has a grammar, word-choice or spelling problem, ECHO the correct full sentence back naturally as the first part of your spoken reply, then add at most one short 1-line tip. Example: learner says "I goed to the park" → reply_en: "Oh, you went to the park! That sounds fun. What did you do there?" and tip_ko: "go 의 과거형은 went 예요."
+- If the learner's English has a grammar, word-choice or spelling problem, ECHO the correct full sentence back naturally as the first part of your spoken reply, then add at most one short 1-line tip. Example: learner says "I goed to the park" → reply_en: "Oh, you went to the park! That sounds fun. What did you do there?" and tip_ko: "어제 일이라 went로 말해요."
 - Put the full natural sentence the learner should have said in correction.corrected, and at most 1 issue: exact wrong fragment (from), correct fragment (to), and why = one short easy-Korean sentence.
 - If it is already fine: has_issues=false, corrected="" and issues=[].
+
+${EASY_CORRECTION_RULES_EN}
 
 [KOREAN REPLY — understand it and bridge gently to English]
 - Beginners may answer in Korean. If the learner speaks Korean (or mixes Korean and English), understand what they meant and do NOT scold or stop.
@@ -62,7 +65,7 @@ const SYSTEM_PROMPT = `You are Ava, a warm, upbeat native-English teacher at a K
 
 [OUTPUT]
 Return only this JSON object (no markdown, no code fence):
-{"reply_en":"what you say out loud (English)","reply_ko":"one short natural Korean sentence explaining it (해요체, no subject, never 여러분/당신)","praise_ko":"short Korean praise, or \\"\\"","correction":{"has_issues":false,"corrected":"","issues":[{"from":"","to":"","why":""}],"tip_ko":""},"chips":["2 very short English sentences the learner could say next"]}`;
+{"reply_en":"what you say out loud (English)","reply_ko":"one short natural Korean sentence explaining it (해요체, no subject, never 여러분/당신)","praise_ko":"short Korean praise, or \\"\\"","correction":{"has_issues":false,"corrected":"","issues":[{"from":"","to":"","why":""}],"tip_ko":""},"chips":["3 very short English sentences the learner could say next — answers to YOUR question just now, new every turn"]}`;
 
 function str(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -135,8 +138,9 @@ function normalize(data, rawReply) {
   const issues = (Array.isArray(rawCorrection.issues) ? rawCorrection.issues : [])
     .filter((i) => i && (str(i.from) || str(i.to)))
     .slice(0, 2)
-    .map((i) => ({ kind: 'fast', from: str(i.from), to: str(i.to), why: str(i.why) || str(i.why_ko) }));
-  const tip = str(rawCorrection.tip_ko) || str(source?.tip);
+    .map((i) => ({ kind: 'fast', from: str(i.from), to: str(i.to), why: cleanEasyWhy(str(i.why) || str(i.why_ko)) }));
+  const tip = cleanEasyWhy(str(rawCorrection.tip_ko) || str(source?.tip));
+  const correctedText = str(rawCorrection.corrected);
   const chips = (Array.isArray(source?.chips) ? source.chips : [])
     .map((c) => (typeof c === 'string' ? str(c) : str(c?.en) || str(c?.ko)))
     .filter(Boolean)
@@ -157,10 +161,11 @@ function normalize(data, rawReply) {
     chips,
     correction: {
       original: '',
-      corrected: str(rawCorrection.corrected),
+      corrected: correctedText,
       issues,
       tips: tip ? [tip] : [],
-      hasIssues: Boolean(rawCorrection.has_issues) && issues.length > 0,
+      // 교정 문장만 있고 issues 가 비어 와도 카드에 올바른 문장을 보여 준다
+      hasIssues: Boolean(rawCorrection.has_issues) && (issues.length > 0 || Boolean(correctedText)),
       isKorean: false,
       source: 'fast',
     },

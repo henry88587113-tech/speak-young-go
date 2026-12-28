@@ -372,12 +372,12 @@ export function correctEnglish(input) {
         'grammar',
         match,
         `${subject} ${right}`,
-        `불규칙 동사: ${base} → ${right}. -ed 를 붙이지 않습니다.`
+        `이 말은 ${base} 말고 ${right} 로 말해요.`
       );
       return `${subject} ${keepCase(wrong, right)}`;
     },
     'grammar',
-    '불규칙 동사'
+    '바뀐 말'
   );
 
   /* (2) be 동사 */
@@ -408,17 +408,17 @@ export function correctEnglish(input) {
         'grammar',
         match,
         `${subject} ${third}`,
-        `${subject} 는 3인칭 단수 주어라서 동사에 -s 를 붙입니다 (${rooted} → ${third}).`
+        `${subject} 이야기일 때는 ${rooted} 말고 ${third} 로 말해요.`
       );
       return `${subject} ${keepCase(base, third)}`;
     },
     'grammar',
-    '3인칭 단수'
+    '한 사람 이야기'
   );
 
   /* (4) do / does / did */
   applyRule(state, /\b(he|she|it)\s+don'?t\b/gi, (m, subj) => {
-    pushIssue(issues, 'grammar', m, `${subj} doesn't`, '3인칭 단수 주어에는 doesn\'t 를 씁니다.');
+    pushIssue(issues, 'grammar', m, `${subj} doesn't`, `${subj} 뒤에는 doesn't 를 써요.`);
     return `${subj} doesn't`;
   }, 'grammar', '부정문');
   applyRule(state, /\b(I|we|you|they)\s+doesn'?t\b/gi, (m, subj) => {
@@ -427,34 +427,34 @@ export function correctEnglish(input) {
   }, 'grammar', '부정문');
   applyRule(state, /\bdon'?t\s+(has|goes|likes|wants|needs|makes|plays|does|studies|watches)\b/gi, (m, third) => {
     const base = BASE_OF_THIRD[String(third).toLowerCase()] || 'do';
-    pushIssue(issues, 'grammar', m, `don't ${base}`, `do/does 뒤에는 동사원형을 씁니다 (${third} → ${base}).`);
+    pushIssue(issues, 'grammar', m, `don't ${base}`, `don't 뒤에는 ${third} 말고 ${base} 라고 해요.`);
     return `don't ${base}`;
-  }, 'grammar', 'do + 동사원형');
+  }, 'grammar', 'do 뒤');
   applyRule(state, /\bdidn'?t\s+(went|ate|saw|had|did|was|were|came|took|made|got|said|bought|met|found)\b/gi, (m, past) => {
     const base = Object.keys(PAST_OF).find((b) => PAST_OF[b] === String(past).toLowerCase()) || 'do';
-    pushIssue(issues, 'grammar', m, `didn't ${base}`, `didn't 뒤에는 동사원형을 씁니다 (${past} → ${base}).`);
+    pushIssue(issues, 'grammar', m, `didn't ${base}`, `didn't 뒤에는 ${past} 말고 ${base} 라고 해요.`);
     return `didn't ${base}`;
-  }, 'grammar', 'did + 동사원형');
+  }, 'grammar', 'did 뒤');
 
   /* (5) 조동사 + to */
   applyRule(state, /\b(can|must|should|will|would|may|might)\s+to\s+(\w+)\b/gi, (m, modal, verb) => {
-    pushIssue(issues, 'grammar', m, `${modal} ${verb}`, `${modal} 뒤에는 to 없이 동사원형을 씁니다.`);
+    pushIssue(issues, 'grammar', m, `${modal} ${verb}`, `${modal} 뒤에는 to 없이 그냥 ${verb} 라고 해요.`);
     return `${modal} ${verb}`;
-  }, 'grammar', '조동사');
+  }, 'grammar', 'can·will 뒤');
 
   /* (6) 비교급 중복 */
   applyRule(state, /\bmore\s+(better|easier|bigger|faster|smaller|harder|worse)\b/gi, (m, adj) => {
-    pushIssue(issues, 'grammar', m, adj, '이미 비교급인 형용사에는 more 를 붙이지 않습니다.');
+    pushIssue(issues, 'grammar', m, adj, `${adj} 는 이미 '더 ~'라는 뜻이라 more 를 안 붙여요.`);
     return adj;
-  }, 'grammar', '비교급');
+  }, 'grammar', 'more');
 
   /* (7) 나이 표현 */
   applyRule(state, /\bI\s+have\s+(\d{1,2})\s+years?\s+old\b/gi, (m, age) => {
-    pushIssue(issues, 'grammar', m, `I am ${age} years old`, '나이는 have 가 아니라 be 동사로 말합니다 (I am 13 years old).');
+    pushIssue(issues, 'grammar', m, `I am ${age} years old`, '나이는 have 말고 I am 13 years old 처럼 말해요.');
     return `I am ${age} years old`;
   }, 'grammar', '나이');
   applyRule(state, /\b(I'?m|I am)\s+(\d{1,2})\s+year\s+old\b/gi, (m, be, age) => {
-    pushIssue(issues, 'grammar', m, `${be} ${age} years old`, '복수(2 이상)에서는 years 로 씁니다.');
+    pushIssue(issues, 'grammar', m, `${be} ${age} years old`, '2 이상이면 years 라고 해요.');
     return `${be} ${age} years old`;
   }, 'grammar', '나이');
   applyRule(state, /\bMy age is\s+(\d{1,2})\b/gi, (m, age) => {
@@ -464,67 +464,67 @@ export function correctEnglish(input) {
 
   /* (8) 자주 틀리는 표현 */
   applyRule(state, /\bI\s+am\s+agree\b/gi, (m) => {
-    pushIssue(issues, 'grammar', m, 'I agree', 'agree 는 동사라서 be 동사 없이 I agree 로 씁니다.');
+    pushIssue(issues, 'grammar', m, 'I agree', 'I am agree 말고 I agree 라고 해요.');
     return keepCase(m, 'I agree');
   }, 'grammar', '동사');
   applyRule(state, /\b(I'?m|I am)\s+boring\b/gi, (m, be) => {
-    pushIssue(issues, 'expression', m, `${be} bored`, 'boring = 지루하게 만드는, bored = (내가) 지루한. 내 기분은 bored.');
+    pushIssue(issues, 'expression', m, `${be} bored`, '내 기분을 말할 때는 boring 말고 bored 라고 해요.');
     return `${be} bored`;
-  }, 'expression', '감정 형용사');
+  }, 'expression', '기분');
   applyRule(state, /\bpeople\s+(is|was|has)\b/gi, (m, verb) => {
     const fix = { is: 'are', was: 'were', has: 'have' }[String(verb).toLowerCase()] || 'are';
-    pushIssue(issues, 'grammar', m, `people ${fix}`, 'people 은 복수 취급합니다 (people are / people have).');
+    pushIssue(issues, 'grammar', m, `people ${fix}`, `people 뒤에는 ${fix} 라고 해요.`);
     return `people ${fix}`;
-  }, 'grammar', '복수 주어');
+  }, 'grammar', '여러 명');
   applyRule(state, /\binformations\b/gi, (m) => {
-    pushIssue(issues, 'grammar', m, 'information', 'information 은 셀 수 없는 명사라 -s 를 붙이지 않습니다.');
+    pushIssue(issues, 'grammar', m, 'information', 'information 에는 -s 를 안 붙여요.');
     return 'information';
   }, 'grammar', '불가산 명사');
   applyRule(state, /\b(advices|homeworks|moneys|furnitures|equipments)\b/gi, (m) => {
     const base = m.toLowerCase().replace(/s$/, '');
-    pushIssue(issues, 'grammar', m, base, `${base} 는 셀 수 없는 명사라 -s 를 붙이지 않습니다.`);
+    pushIssue(issues, 'grammar', m, base, `${base} 에는 -s 를 안 붙여요.`);
     return base;
   }, 'grammar', '불가산 명사');
 
   /* (9) like / want 뒤 형태 */
   applyRule(state, new RegExp(`\\bI\\s+like\\s+(${Object.keys(GERUND).join('|')})\\b`, 'gi'), (m, verb) => {
     const gerund = GERUND[String(verb).toLowerCase()];
-    pushIssue(issues, 'grammar', m, `I like ${gerund}`, `like 뒤에는 동명사(-ing)나 to부정사가 옵니다 (like ${gerund} / like to ${verb}).`);
+    pushIssue(issues, 'grammar', m, `I like ${gerund}`, `like 뒤에는 ${gerund} 처럼 -ing 로 말해요.`);
     return `I like ${gerund}`;
-  }, 'grammar', 'like + 동명사');
+  }, 'grammar', 'like 뒤');
   applyRule(state, /\bI\s+want\s+(go|eat|play|see|buy|meet|study|swim|sleep)\b/gi, (m, verb) => {
-    pushIssue(issues, 'grammar', m, `I want to ${verb}`, 'want 뒤에는 to + 동사원형을 씁니다.');
+    pushIssue(issues, 'grammar', m, `I want to ${verb}`, `want 뒤에는 to 를 붙여 I want to ${verb} 라고 해요.`);
     return `I want to ${verb}`;
   }, 'grammar', 'want to');
 
   /* (10) 장소·관사 */
   applyRule(state, /\bgo to (home|there|here)\b/gi, (m, place) => {
-    pushIssue(issues, 'grammar', m, `go ${place}`, 'home / there / here 앞에는 to 를 쓰지 않습니다.');
+    pushIssue(issues, 'grammar', m, `go ${place}`, 'home / there / here 앞에는 to 를 안 써요.');
     return `go ${place}`;
-  }, 'grammar', '장소 부사');
+  }, 'grammar', '장소');
   applyRule(state, /\bplay game\b/gi, (m) => {
-    pushIssue(issues, 'grammar', m, 'play games', 'game 은 보통 복수형 games 로 씁니다.');
+    pushIssue(issues, 'grammar', m, 'play games', 'game 은 보통 games 라고 해요.');
     return 'play games';
-  }, 'grammar', '복수형');
+  }, 'grammar', '여러 개');
   applyRule(state, /\bwatch movie\b/gi, (m) => {
-    pushIssue(issues, 'grammar', m, 'watch a movie', 'movie 는 셀 수 있는 명사라 a 를 붙입니다.');
+    pushIssue(issues, 'grammar', m, 'watch a movie', 'movie 앞에는 a 를 붙여 a movie 라고 해요.');
     return 'watch a movie';
-  }, 'grammar', '관사');
+  }, 'grammar', 'a/an');
   applyRule(state, /\btake picture\b/gi, (m) => {
-    pushIssue(issues, 'grammar', m, 'take a picture', 'picture 앞에 a 를 붙입니다.');
+    pushIssue(issues, 'grammar', m, 'take a picture', 'picture 앞에는 a 를 붙여 a picture 라고 해요.');
     return 'take a picture';
-  }, 'grammar', '관사');
+  }, 'grammar', 'a/an');
   applyRule(state, /\bI want (apple|coffee|tea|book|pen|new phone)\b/gi, (m, noun) => {
     const article = /^[aeiou]/i.test(noun) ? 'an' : 'a';
-    pushIssue(issues, 'grammar', m, `I want ${article} ${noun}`, `셀 수 있는 명사 앞에는 ${article} 를 붙입니다.`);
+    pushIssue(issues, 'grammar', m, `I want ${article} ${noun}`, `${noun} 앞에는 ${article} 를 붙여요.`);
     return `I want ${article} ${noun}`;
-  }, 'grammar', '관사');
+  }, 'grammar', 'a/an');
 
   /* (11) very / really */
   applyRule(state, /\bvery\s+(like|love|want|need)\b/gi, (m, verb) => {
-    pushIssue(issues, 'expression', m, `really ${verb}`, '동사를 꾸밀 때는 very 보다 really 가 자연스럽습니다.');
+    pushIssue(issues, 'expression', m, `really ${verb}`, `very ${verb} 보다 really ${verb} 가 더 자연스러워요.`);
     return `really ${verb}`;
-  }, 'expression', '부사');
+  }, 'expression', 'very');
   applyRule(state, /\bThanks you\b/gi, (m) => {
     pushIssue(issues, 'spelling', m, 'Thank you', '고맙다고 할 때는 Thank you 입니다.');
     return 'Thank you';
@@ -533,7 +533,7 @@ export function correctEnglish(input) {
   /* (12) 국적 */
   applyRule(state, /\bfrom\s+(Korean|Japanese|Chinese|American|English|French)\b/gi, (m, adj) => {
     const country = COUNTRIES[String(adj).toLowerCase()] || adj;
-    pushIssue(issues, 'expression', m, `from ${country}`, `from 뒤에는 나라 이름을 씁니다 (${adj} → ${country}).`);
+    pushIssue(issues, 'expression', m, `from ${country}`, `from 뒤에는 나라 이름 ${country} 를 써요.`);
     return `from ${country}`;
   }, 'expression', '국적');
 
@@ -550,12 +550,12 @@ export function correctEnglish(input) {
           'grammar',
           match,
           `${subject} ${past}`,
-          `yesterday / last ~ 처럼 과거 시점이 있으면 동사를 과거형으로 씁니다 (${verb} → ${past}).`
+          `지난 일이니까 ${verb} 말고 ${past} 로 말해요.`
         );
         return `${subject} ${keepCase(verb, past)}`;
       },
       'grammar',
-      '시제'
+      '지난 일'
     );
   }
 
@@ -588,7 +588,7 @@ export function correctEnglish(input) {
     state.text = fixed;
   }
   applyRule(state, /\bi\b/g, (m) => {
-    pushIssue(issues, 'spelling', m, 'I', '1인칭 대명사 I 는 항상 대문자입니다.');
+    pushIssue(issues, 'spelling', m, 'I', 'I 는 항상 대문자로 써요.');
     return 'I';
   }, 'spelling', '대문자');
   if (/[A-Za-z0-9]$/.test(state.text)) {

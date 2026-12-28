@@ -33,6 +33,7 @@ import {
   testGeminiKey, maskApiKey, GEMINI_MODEL, GEMINI_STUDIO_URL, GEMINI_FREE_QUOTA,
 } from '@/lib/geminiTutor';
 import { askFastTutor } from '@/lib/fastTutor';
+import { easyReasonOf, cleanEasyTip } from '@/lib/easyCorrection';
 import {
   loadTutorMemory, saveTutorMemory, clearTutorMemory, emptyTutorMemory, recordTutorTurn,
 } from '@/lib/tutorMemory';
@@ -318,7 +319,7 @@ export default function AiTutorPage() {
     }
   }, []);
 
-  const speak = useCallback((text, messageId, onDone) => {
+  const speak = useCallback((text, messageId, onDone, opts = {}) => {
     if (speechRef.current) speechRef.current.cancel();
     pauseMicForSpeech();
     aiSpeechRef.current = rememberAiSpeech(aiSpeechRef.current, text);
@@ -327,6 +328,10 @@ export default function AiTutorPage() {
     setSpeakLine({ en: '', ko: '' });
     speechRef.current = speakTutor({
       text,
+      lang: opts.lang || 'en-US',
+      voice: opts.voice,
+      apiRate: opts.apiRate,
+      rate: opts.rate ?? 0.94,
       onEnergy: (energy) => { energyRef.current = energy; },
       onStart: () => setAiSpeaking(true),
       onEngine: (engine) => setVoiceEngine(engine),
@@ -363,6 +368,32 @@ export default function AiTutorPage() {
       },
     });
   }, [pauseMicForSpeech, setAiSpeaking]);
+
+  /* 🔉 올바른 문장만 읽는다 — 교정 카드 [🔊 다시 듣기] · [🐢 천천히(0.75x)] · 자동 읊기 공용 (영어 = JennyNeural) */
+  const speakCorrectSentence = useCallback((sentence, messageId, onDone, opts = {}) => {
+    const text = String(sentence || '').trim();
+    if (!text) { onDone?.(); return; }
+    const slow = !!opts.slow;
+    speak(text, messageId || 'correction', onDone, {
+      apiRate: slow ? '-25%' : undefined, // 🐢 0.75x
+      rate: slow ? 0.78 : 0.94,
+    });
+  }, [speak]);
+
+  /* 자동 읊기 : "이렇게 말하면 더 자연스러워요."(한국어) → 올바른 문장(영어) → onDone — 겹치지 않게 순차 재생 */
+  const autoSpeakCorrection = useCallback((sentence, onDone) => {
+    const text = String(sentence || '').trim();
+    if (!text) { onDone?.(); return; }
+    speakTipKo('이렇게 말하면 더 자연스러워요.', () => {
+      speakCorrectSentence(text, 'correction', onDone);
+    });
+  }, [speakCorrectSentence, speakTipKo]);
+
+  /* 교정 카드의 [🔊 다시 듣기] · [🐢 천천히] — 누른 순간이 사용자 제스처라 자동재생이 막혀도 바로 재생된다 */
+  const replayCorrection = useCallback((sentence, slow, messageId) => {
+    primeSpeech();
+    speakCorrectSentence(sentence, messageId, undefined, { slow });
+  }, [speakCorrectSentence]);
 
   /* 통화 대본 1줄 기록 — 리플레이(다시 보기/듣기)의 원본 */
   const recordTurn = useCallback((entry) => {
@@ -926,7 +957,7 @@ export default function AiTutorPage() {
           korean: fast.korean,
           chips: fast.chips,
           praise: fast.praise,
-          coachTip: fast.correction?.tips?.[0] || null,
+          coachTip: cleanEasyTip(fast.correction?.tips?.[0]),
         };
         if (fast.correction?.hasIssues) geminiCorrection = fast.correction;
         usedEngine = 'gemini';
@@ -958,7 +989,7 @@ export default function AiTutorPage() {
           korean: g.korean,
           chips: g.chips,
           praise: g.praise,
-          coachTip: g.correction?.tips?.[0] || null,
+          coachTip: cleanEasyTip(g.correction?.tips?.[0]),
         };
         // Gemini 가 찾은 교정도 '교정'으로 센다 — 내장 규칙이 놓친 틀린 부분까지 반영.
         if (g.correction?.hasIssues) geminiCorrection = g.correction;
@@ -969,12 +1000,23 @@ export default function AiTutorPage() {
     }
     // 이번 턴에 교정이 있었는가 — 내장 규칙 또는 Gemini 중 하나라도 찾았으면 교정으로 센다.
     const hadCorrection = correction.hasIssues || !!geminiCorrection;
-    if (geminiCorrection) {
-      // 내장 규칙이 놓친 교정은 Gemini 결과로 학생 말풍선에 붙여 준다(교정 카드가 보이게)
-      setMessages((prev) => prev.map((m) => (
-        m.id === studentMsgId && !m.correction ? { ...m, correction: geminiCorrection } : m
-      )));
+    /* ✨ 교정 카드는 '올바른 문장 1줄'이 주인공 — AI 가 찾은 교정이 있으면 내장 규칙(대문자·마침표 같은 자잘한 것)보다
+       AI 교정을 우선해 학생 말풍선에 붙인다. (예: "i eat pan" → "I eat an apple." + 쉬운 이유 1줄) */
+    let finalCorrection = null;
+    if (geminiCorrection && geminiCorrection.hasIssues) {
+      const aiCorrected = String(geminiCorrection.corrected || '').trim();
+      finalCorrection = {
+        ...geminiCorrection,
+        original: text,
+        corrected: aiCorrected || (correction.hasIssues ? correction.corrected : text),
+        issues: geminiCorrection.issues?.length ? geminiCorrection.issues : (correction.issues || []),
+        tips: geminiCorrection.tips || [],
+        hasIssues: true,
+      };
+    } else if (correction.hasIssues && correction.corrected) {
+      finalCorrection = { ...correction, original: text };
     }
+    setMessages((prev) => prev.map((m) => (m.id === studentMsgId ? { ...m, correction: finalCorrection } : m)));
 
     if (!reply) {
       reply = buildTutorTurn({
@@ -1039,31 +1081,45 @@ export default function AiTutorPage() {
       }
     };
 
+    /* ✨ 교정 카드가 떴으면 올바른 문장을 먼저 1번 읊어 준다 — "이렇게 말하면 더 자연스러워요." + 올바른 문장 → 본문 답변.
+       두 목소리가 겹치지 않게 앞 발화가 끝난 뒤에만 다음 발화를 시작한다(순차 큐). */
+    const correctionSentence = finalCorrection?.corrected
+      && String(finalCorrection.corrected).trim().toLowerCase() !== text.trim().toLowerCase()
+      ? String(finalCorrection.corrected).trim()
+      : '';
+    const afterReply = () => {
+      if (!callRef.current.active) return;
+      if (callTipRef.current && hadCorrection) {
+        const tip = easyReasonOf(finalCorrection || geminiCorrection || correction, '');
+        if (tip) {
+          recordTurn({ role: 'tip', en: tip });
+          speakTipKo(tip, finishTurn);
+          return;
+        }
+      }
+      finishTurn();
+    };
+
     if (fromCall) {
       setCallHeard('');
       setCallPhase('speaking');
-      speak(reply.english, tutorMsgId, () => {
-        if (!callRef.current.active) return;
-        if (callTipRef.current && hadCorrection) {
-          const src = correction.hasIssues ? correction : geminiCorrection;
-          const first = src?.issues?.[0];
-          const tip = first ? `${first.from} 대신 ${first.to}. ${first.why}` : correctionTipFallback(src);
-          recordTurn({ role: 'tip', en: tip });
-          speakTipKo(tip, finishTurn);
-        } else {
-          finishTurn();
-        }
-      });
+      if (correctionSentence) {
+        autoSpeakCorrection(correctionSentence, () => {
+          if (!callRef.current.active) return;
+          speak(reply.english, tutorMsgId, afterReply);
+        });
+      } else {
+        speak(reply.english, tutorMsgId, afterReply);
+      }
     } else if (soundRef.current) {
-      speak(reply.english, tutorMsgId);
+      if (correctionSentence) {
+        autoSpeakCorrection(correctionSentence, () => speak(reply.english, tutorMsgId));
+      } else {
+        speak(reply.english, tutorMsgId);
+      }
     }
-  }, [busy, ensureGeminiEngine, identity.name, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
+  }, [autoSpeakCorrection, busy, ensureGeminiEngine, identity.name, input, paidAccess, recordTurn, speak, speakTipKo, stopAllAudio, setCallPhase, t, trialUsed]);
   sendRef.current = send;
-
-  function correctionTipFallback(correction) {
-    const tip = correction?.tips?.[0];
-    return tip || '';
-  }
 
   const toggleListening = useCallback(() => {
     if (listening) {
@@ -1604,6 +1660,7 @@ export default function AiTutorPage() {
                 playing={playingId === m.id}
                 onSpeak={speak}
                 onChip={(chip) => send(chip)}
+                onReplayCorrection={replayCorrection}
                 isKo={isKo}
                 t={t}
               />
@@ -1973,15 +2030,23 @@ export default function AiTutorPage() {
 
 /* ─────────────────────────── 메시지 / 교정 카드 ─────────────────────────── */
 
-function ChatMessage({ message, playing, onSpeak, onChip, isKo, t }) {
+function ChatMessage({ message, playing, onSpeak, onChip, onReplayCorrection, isKo, t }) {
   if (message.role === 'student') {
     return (
       <div className="flex justify-end" data-testid="tutor-msg-student">
-        <div className="max-w-[92%] space-y-1.5">
-          <div className="rounded-2xl rounded-tr-md bg-primary px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-sm">
+        <div className="w-full max-w-[94%] space-y-1.5">
+          <div className="ml-auto w-fit max-w-full rounded-2xl rounded-tr-md bg-primary px-3.5 py-2.5 text-[13px] leading-relaxed text-white shadow-sm">
             {message.text}
           </div>
-          {message.correction && <CorrectionCard correction={message.correction} t={t} />}
+          {message.correction && (
+            <CorrectionCard
+              correction={message.correction}
+              original={message.text}
+              playing={playing}
+              t={t}
+              onReplay={(sentence, slow) => onReplayCorrection?.(sentence, slow, message.id)}
+            />
+          )}
         </div>
       </div>
     );
@@ -2036,27 +2101,51 @@ function ChatMessage({ message, playing, onSpeak, onChip, isKo, t }) {
   );
 }
 
-function CorrectionCard({ correction, t }) {
-  const { issues = [], tips = [], corrected } = correction;
+function CorrectionCard({ correction, original, playing, t, onReplay }) {
+  const corrected = String(correction?.corrected || '').trim();
+  if (!corrected) return null;
+  const said = String(original || correction?.original || '').trim();
+  /* 💡 쉬운 이유 — 어려운 문법 용어(동사원형·과거분사·조동사…)는 건너뛰고 아주 쉬운 한 줄만 보여 준다 */
+  const reason = easyReasonOf(correction, t('tutor.correction.fallback'));
   return (
-    <div className="rounded-2xl border border-secondary/30 bg-secondary/[0.06] px-3 py-2" data-testid="tutor-correction">
-      <p className="text-[10px] font-bold text-secondary">✓ {t('tutor.correction.title')}</p>
-      <p className="mt-0.5 text-[12.5px] font-semibold leading-relaxed text-primary">{corrected}</p>
-      {issues.length > 0 && (
-        <ul className="mt-1 space-y-0.5">
-          {issues.slice(0, 4).map((it, i) => (
-            <li key={`${it.from}-${i}`} className="text-[10.5px] leading-snug text-primary/65">
-              <span className="font-semibold text-rose-500 line-through">{it.from}</span>
-              {' → '}
-              <span className="font-semibold text-secondary">{it.to}</span>
-              <span className="text-muted-foreground"> · {it.why}</span>
-            </li>
-          ))}
-        </ul>
+    <div className="rounded-2xl border-2 border-secondary bg-white px-3 py-2.5 text-left shadow-sm" data-testid="tutor-correction">
+      {said && (
+        <p className="text-[11.5px] font-semibold text-rose-500" data-testid="tutor-correction-wrong">
+          ❌ {t('tutor.correction.wrong')}: <span className="line-through decoration-rose-400">{said}</span>
+        </p>
       )}
-      {tips.length > 0 && (
-        <p className="mt-1 text-[10.5px] leading-snug text-amber-700">💡 {tips[0]}</p>
+      <p className="mt-1 text-[11px] font-extrabold text-secondary" data-testid="tutor-correction-label">
+        ✅ {t('tutor.correction.correct')}:
+      </p>
+      <p className="break-keep text-[18px] font-extrabold leading-snug text-primary" data-testid="tutor-correction-sentence" lang="en">
+        {corrected}
+      </p>
+      {reason && (
+        <p className="mt-1.5 rounded-lg bg-amber-50 px-2 py-1 text-[12px] font-semibold leading-snug text-amber-800" data-testid="tutor-correction-reason">
+          💡 {t('tutor.correction.reason')}: {reason}
+        </p>
       )}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onReplay?.(corrected, false)}
+          data-testid="tutor-correction-replay"
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[12px] font-extrabold transition',
+            playing ? 'bg-secondary text-white' : 'bg-secondary/10 text-secondary hover:bg-secondary/20'
+          )}
+        >
+          <Volume2 className="h-3.5 w-3.5" /> {t('tutor.correction.replay')}
+        </button>
+        <button
+          type="button"
+          onClick={() => onReplay?.(corrected, true)}
+          data-testid="tutor-correction-slow"
+          className="inline-flex items-center gap-1 rounded-xl border border-secondary/40 bg-white px-2.5 py-1.5 text-[12px] font-extrabold text-secondary transition hover:bg-secondary/10"
+        >
+          🐢 {t('tutor.correction.slow')}
+        </button>
+      </div>
     </div>
   );
 }
