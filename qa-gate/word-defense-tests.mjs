@@ -305,9 +305,10 @@ ok("⑤ 엔진 lib — 유료 API·네트워크 없음 · speechSynthesis·local
     assert.ok(!/\/api\//.test(code), `${name}: API 경로 있음`);
   }
 });
-ok("⑤ 서비스워커 캐시 버전 = younggo-v59 (새 캐시 반영)", () => {
+ok("⑤ 서비스워커 캐시 버전 = younggo-v60+ (새 캐시 반영)", () => {
   const sw = rootFile("public/sw.js");
-  assert.ok(sw.includes("const CACHE = 'younggo-v59';"), "SW 버전 불일치");
+  const m = sw.match(/const CACHE = 'younggo-v(\d+)';/);
+  assert.ok(m && Number(m[1]) >= 60, "SW 버전 불일치");
   assert.ok(sw.includes("몬스터 단어 막기"), "SW 변경 이력에 단어 막기 없음");
 });
 

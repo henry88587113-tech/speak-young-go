@@ -30,6 +30,7 @@ import { recordWrongAnswers } from '@/lib/wrongAnswerNotebook';
 import { fireEscapeConfetti } from '@/lib/confetti';
 import { useI18n } from '@/lib/i18n';
 import { useTypingFocusGate } from '@/lib/typingFocus';
+import { useEscapeFocusMode } from '@/lib/escapeFocus';
 import { cn } from '@/lib/utils';
 import { trackLiveActivity } from '@/lib/liveActivityTracker';
 
@@ -90,6 +91,9 @@ export default function EscapePage() {
   }, []);
 
   const [screen, setScreen] = useState('setup');
+  // 게임 집중 모드(2026-12-28) — 플레이 중에는 사이트 헤더·플로팅 버튼을 덮고 화면을 딱 고정한다.
+  // 나가기·결과 화면으로 가면 html.esc-focus 가 풀리며 원래 스크롤까지 복구된다.
+  useEscapeFocusMode(screen === 'play');
   const screenRef = useRef('setup');
   const [mode, setMode] = useState(initialCode ? 'duel' : 'solo');
   const [level, setLevel] = useState('중등');
@@ -204,15 +208,27 @@ export default function EscapePage() {
 
   useEffect(() => {
     if (screen !== 'play') return undefined;
+    // 풀스크린 무대(esc-stage) 안에서 미로가 차지할 수 있는 실제 높이를 잰다 —
+    // 가상 키보드가 올라오면 visualViewport 가 줄고 무대도 함께 줄어 다시 잰다.
     const measure = () => {
-      const w = canvasWrapRef.current?.clientWidth || 320;
-      const h = window.innerHeight || 800;
-      setCanvasSize(Math.floor(Math.max(228, Math.min(420, Math.min(w - 8, h - 360)))));
+      const el = canvasWrapRef.current;
+      const w = el?.clientWidth || 320;
+      const h = el?.clientHeight || Math.max(240, (window.visualViewport?.height || window.innerHeight || 800) - 260);
+      setCanvasSize(Math.floor(Math.max(168, Math.min(460, Math.min(w - 4, h - 4)))));
     };
     measure();
     const tm = setTimeout(measure, 250);
     window.addEventListener('resize', measure);
-    return () => { window.removeEventListener('resize', measure); clearTimeout(tm); };
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasWrapRef.current) {
+      ro = new ResizeObserver(measure);
+      ro.observe(canvasWrapRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', measure);
+      clearTimeout(tm);
+      if (ro) ro.disconnect();
+    };
   }, [screen]);
 
   /* 시간이 지나면 사라져야 하는 안내(문 잠금) — 같은 문구일 때만 스스로 지운다. */
@@ -1194,12 +1210,12 @@ export default function EscapePage() {
     const exitDeg = Math.atan2(guideLevel.exit.y - pos.y, guideLevel.exit.x - pos.x) * (180 / Math.PI);
     const allDoorsOpen = totalDoors > 0 && doorsDone >= totalDoors;
     return (
-      <Shell>
-        <div data-testid="escape-play" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_290px]">
-          <div className="rounded-2xl border border-border bg-[#0b1a30] p-3 text-white">
+      <div className="esc-stage bg-[#071021]" data-testid="escape-stage">
+        <div data-testid="escape-play" className="flex h-full min-h-0 w-full flex-col gap-0 lg:flex-row lg:gap-4 lg:p-4">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col px-2 pb-2 pt-[max(8px,env(safe-area-inset-top))] text-white sm:px-4 lg:px-3">
             {/* HUD — 캔버스 밖 */}
-            <div data-testid="escape-hud" className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div data-testid="escape-hud" className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <span className="rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold">{t(`esc.level.${levelKey(deckLevel?.course)}`)}</span>
                 <span data-testid="escape-hud-doors" className="flex items-center gap-1 rounded-lg bg-amber-400/15 px-2 py-1 text-[11.5px] font-black text-amber-200">
                   <KeyRound className="h-3.5 w-3.5" /> {doorsDone}/{totalDoors}
@@ -1211,11 +1227,11 @@ export default function EscapePage() {
                   {t('esc.points', { s: score })}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {room?.code ? (
                   <span className="font-mono text-[11px] font-bold tracking-widest text-amber-300/80">{room.code}</span>
                 ) : (
-                  <span className="text-[10.5px] font-semibold text-white/35">{t('esc.soloNote')}</span>
+                  <span className="hidden text-[10.5px] font-semibold text-white/35 min-[380px]:inline">{t('esc.soloNote')}</span>
                 )}
                 <button
                   type="button"
@@ -1225,13 +1241,22 @@ export default function EscapePage() {
                 >
                   <Trophy className="mr-0.5 inline h-3 w-3" />{t('esc.rank.title')}
                 </button>
+                {/* 나가기 — 풀스크린 집중 모드에서도 항상 보이는 자리 */}
+                <button
+                  type="button"
+                  onClick={exitToSetup}
+                  data-testid="escape-exit"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10.5px] font-bold text-white/70 hover:bg-rose-500/30 hover:text-white"
+                >
+                  <LogOut className="h-3 w-3" /> {t('esc.leave')}
+                </button>
               </div>
             </div>
 
             <div
               data-testid="escape-exit-guide"
               className={cn(
-                'mb-2 flex items-center justify-center gap-2 rounded-xl px-3 py-1.5 text-[11.5px] font-bold',
+                'mt-1.5 flex shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-1.5 text-[11.5px] font-bold',
                 allDoorsOpen
                   ? 'bg-emerald-400/20 text-emerald-100 ring-1 ring-inset ring-emerald-300/50'
                   : 'bg-white/[0.06] text-white/60',
@@ -1246,7 +1271,7 @@ export default function EscapePage() {
               <span>{allDoorsOpen ? t('esc.exitGuideOpen', { n: exitDist }) : t('esc.exitGuide', { n: exitDist })}</span>
             </div>
 
-            <div ref={canvasWrapRef} tabIndex={-1} className="relative flex justify-center outline-none">
+            <div ref={canvasWrapRef} data-testid="escape-canvas-wrap" tabIndex={-1} className="relative flex min-h-0 flex-1 touch-none select-none items-center justify-center py-1.5 outline-none">
               <EscapeMazeCanvas
                 level={roomLevel || previewLevel}
                 pos={pos}
@@ -1268,8 +1293,8 @@ export default function EscapePage() {
             </div>
 
             {/* 조이스틱 + 방향 버튼 */}
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center justify-between gap-3 sm:justify-start">
+            <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-start sm:gap-6">
+              <div className="flex items-center justify-between gap-2 sm:gap-3">
               <div
                 ref={padRef}
                 data-testid="escape-joystick"
@@ -1278,7 +1303,7 @@ export default function EscapePage() {
                 onPointerUp={onJoyEnd}
                 onPointerCancel={onJoyEnd}
                 onPointerLeave={(e) => { if (joyRef.current.active) onJoyEnd(e); }}
-                className="relative h-28 w-28 shrink-0 touch-none select-none rounded-full border border-white/15 bg-white/[0.06]"
+                className="relative h-24 w-24 shrink-0 touch-none select-none rounded-full border border-white/15 bg-white/[0.06] sm:h-28 sm:w-28"
                 aria-label={t('esc.joystick')}
               >
                 <span className="absolute left-1/2 top-2 -translate-x-1/2 text-[10px] text-white/30">▲</span>
@@ -1300,21 +1325,19 @@ export default function EscapePage() {
                 <DpadButton dir="e" onMove={queueMove} label={t('esc.right')}><ArrowRight className="h-5 w-5" /></DpadButton>
               </div>
               </div>
-              <div className="text-center sm:flex-1 sm:text-right">
+              <div className="hidden min-w-0 flex-1 text-center sm:block sm:text-right">
                 <p className="text-[11px] leading-relaxed text-white/45">{t('esc.moveHint')}</p>
-                <button type="button" onClick={exitToSetup} className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-white/40 hover:text-rose-300">
-                  <LogOut className="h-3 w-3" /> {t('esc.leave')}
-                </button>
               </div>
             </div>
             {notice ? (
-              <p data-testid="escape-notice" className="mt-2 flex items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1.5 text-[11.5px] font-bold text-amber-200">
-                <AlertCircle className="h-3.5 w-3.5" /> {notice}
+              <p data-testid="escape-notice" className="mt-1.5 flex shrink-0 items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1.5 text-[11.5px] font-bold text-amber-200">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {notice}
               </p>
             ) : null}
           </div>
 
-          <div className={cn('rounded-2xl border border-white/10 bg-[#0b1a30] p-3 text-white', showRank ? 'block' : 'hidden', 'lg:block')}>
+          {/* 실시간 순위 — 데스크톱은 오른쪽 기둥, 폰은 「순위」 버튼으로 무대 위에 펼친다 */}
+          <div data-testid="escape-rank-panel" className={cn('esc-stage-scroll absolute inset-x-2 bottom-2 top-14 z-30 rounded-2xl border border-white/10 bg-[#0b1a30]/95 p-3 text-white shadow-2xl lg:static lg:inset-auto lg:z-auto lg:w-[290px] lg:shrink-0 lg:rounded-2xl lg:bg-[#0b1a30] lg:shadow-none', showRank ? 'block' : 'hidden', 'lg:block')}>
             <p className="flex items-center justify-between text-[12px] font-bold text-indigo-200">
               <span className="flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> {t('esc.rank.title')}</span>
               {room?.code ? <span className="text-[10.5px] font-semibold text-white/40">{players.length}</span> : null}
@@ -1364,7 +1387,7 @@ export default function EscapePage() {
             t={t}
           />
         ) : null}
-      </Shell>
+      </div>
     );
   }
 
@@ -1851,13 +1874,13 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, onConfirmWrong, study = t
       : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-3 backdrop-blur-[2px] sm:items-center" role="dialog" aria-modal="true" data-testid="escape-quiz">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2.5">
-          <p className="flex items-center gap-1.5 text-[12px] font-black text-primary">
-            <Lock className="h-3.5 w-3.5 text-accent" /> {t('esc.quiz.lockedDoor')}
+    <div className="esc-quiz-wrap" role="dialog" aria-modal="true" data-testid="escape-quiz">
+      <div className="esc-quiz-card rounded-2xl bg-white shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border bg-muted/40 px-4 py-2.5">
+          <p className="flex min-w-0 items-center gap-1.5 text-[12px] font-black text-primary">
+            <Lock className="h-3.5 w-3.5 shrink-0 text-accent" /> <span className="truncate">{t('esc.quiz.lockedDoor')}</span>
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             {isBoss ? (
               <span data-testid="escape-quiz-boss-badge" className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-black text-amber-700">
                 👑 {t('esc.quiz.boss')} {progressLabel}
@@ -1874,8 +1897,8 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, onConfirmWrong, study = t
           </div>
         </div>
 
-        {/* 모바일에서는 [확인] 버튼 아래에 우하단 발전(💬) 버튼 자리를 비워 둔다 — 버튼이 겹치지 않게 */}
-        <div className={cn('px-4 py-3', quiz.result === 'wrong' && study && 'pb-16 sm:pb-3')}>
+        {/* 모바일에서는 [확인] 버튼 아래에 우하단 버튼 자리를 비워 둔다 — 버튼이 겹치지 않게 */}
+        <div className={cn('esc-quiz-body px-4 py-3', quiz.result === 'wrong' && study && 'pb-16 sm:pb-3')}>
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-muted">
             <div
               className={cn('h-full rounded-full transition-[width] duration-200', left <= 5 ? 'bg-rose-500' : 'bg-secondary')}
@@ -1938,7 +1961,7 @@ function QuizModal({ quiz, level, onAnswer, onTimeout, onConfirmWrong, study = t
                 data-testid="escape-quiz-typing-input"
                 placeholder={t('esc.quiz.typingPlaceholder')}
                 className={cn(
-                  'min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-[14px] font-semibold outline-none transition',
+                  'esc-quiz-input min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-[16px] font-semibold outline-none transition',
                   quiz.result
                     ? (quiz.result === 'correct' ? 'border-secondary bg-secondary/10 text-primary' : 'border-rose-300 bg-rose-50 text-rose-700')
                     : 'border-border bg-white text-primary focus:border-secondary',
