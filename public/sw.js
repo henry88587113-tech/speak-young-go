@@ -1,6 +1,9 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-28 수정 (younggo-v64 · Wave 3-B) — 🌐 통합 이력 라벨 보완: 한영 입트임(drive_tikitaka · 🎙️ KO·EN Speak) · 말하기 세션(speaking)
+     · src/lib/unifiedHistory.js SITE_META · GAME_LABELS 에 drive-tikitaka v13 라벨 추가 (기존 기능 변경 없음)
+
    ⚠️ 2026-12-28 수정 (younggo-v63 · Wave 2) — 🛡️ 플로팅 가림 수리 · 영어 잔존 · BGM 3배:
      · 게임(#/game/*·링고 매치·워드 레인)·방탈출·AI 회화·교재 학습 화면에서 💬 AI 안내 도우미·🐛 버그 신고 버튼 자동 숨김(src/lib/fabVisibility.js · FabVisibilityGate)
      · 영어 모드에서 💬 AI 도우미·🐛 버그 신고 창이 <html lang> 변경을 따라 영어로 전환 · ₩0 Web Audio 배경음악 3배 증폭(bright .36 · mystery .28 · duck .06 · 컴프레서 · 링고 iframe 양보)
@@ -66,7 +69,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v63';
+const CACHE = 'younggo-v64';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
