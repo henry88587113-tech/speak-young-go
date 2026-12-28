@@ -1,6 +1,10 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-28 수정 (younggo-v63 · Wave 2) — 🛡️ 플로팅 가림 수리 · 영어 잔존 · BGM 3배:
+     · 게임(#/game/*·링고 매치·워드 레인)·방탈출·AI 회화·교재 학습 화면에서 💬 AI 안내 도우미·🐛 버그 신고 버튼 자동 숨김(src/lib/fabVisibility.js · FabVisibilityGate)
+     · 영어 모드에서 💬 AI 도우미·🐛 버그 신고 창이 <html lang> 변경을 따라 영어로 전환 · ₩0 Web Audio 배경음악 3배 증폭(bright .36 · mystery .28 · duck .06 · 컴프레서 · 링고 iframe 양보)
+
    ⚠️ 2026-12-28 수정 (younggo-v62) — 🧩 링고 매치 · 🌧️ 링고 클릭: 워드 레인 정식 탑재 (#/game/lingo-match · #/game/word-rain):
      · public/games/lingo-match.html · public/games/word-rain.html (같은 출처 iframe · 전체 화면) · 원어민 Edge-TTS MP3 138개(public/audio/lingo/*.mp3 · ₩0)
      · Web Audio 자체 합성 BGM(₩0 · 자동 덕킹: 평소 0.12 · MP3/TTS 발음 0.03 · 🎤 마이크 0) · 🎵 BGM 토글(localStorage) · 진행 중 설정 변경 확인 모달
@@ -62,7 +66,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v62';
+const CACHE = 'younggo-v63';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
