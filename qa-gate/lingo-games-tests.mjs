@@ -205,6 +205,20 @@ ok("⑦ i18n-messages/index.js 에 lingo 표 등록", () => {
   assert.ok(/TABLES\s*=\s*\[[^\]]*lingo/.test(idx), "TABLES 에 lingo 없음");
 });
 
+ok("⑦ 통합 이력 직접 쓰기 실패(커스텀 도메인 403) → github.io lingo-writer.html 대신 쓰기 폴백", () => {
+  const uh = src("lib/unifiedHistory.js");
+  const wr = src("lib/unifiedHistoryWriter.js");
+  assert.ok(uh.includes('from "./unifiedHistoryWriter"'), "writer import 없음");
+  assert.ok(uh.includes("writeUnifiedViaWriter(key,"), "recordUnifiedSession 폴백 없음");
+  assert.ok(wr.includes("LINGO_HISTORY_WRITE") && wr.includes("LINGO_HISTORY_WRITE_RESULT"), "postMessage 프로토콜 없음");
+  assert.ok(wr.includes("henry88587113-tech.github.io"), "writer origin 없음");
+  assert.ok(wr.includes("lingo-writer.html"), "writer 페이지 경로 없음");
+});
+ok("④ 확인 모달 동안 타이머·낙하 정지 (LM pausedConfirm · WR paused)", () => {
+  assert.ok(LM.includes("if(S.pausedConfirm) return Math.max(0, S.timeLimit*1000 - Math.max(0, S.pauseRemain));"), "LM elapsedMs 정지 없음");
+  assert.ok(WR.includes("S.wasPausedBeforeConfirm = S.paused;") && WR.includes("S.paused = true; S.lastTs = 0;"), "WR 모달 중 일시정지 없음");
+});
+
 console.log("== ⑧ i18n 7개 언어 (ko·en·ja·zh·es·vi + id 영어 대체)");
 ok("⑧ lg.* — 6개 언어 빈 값 0 · 비한국어 한글 누출 0 · {n} 일치", () => {
   const keys = Object.keys(lingo);
