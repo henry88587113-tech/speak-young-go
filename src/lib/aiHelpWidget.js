@@ -957,6 +957,26 @@ export function installAiHelp(siteConfig, options = {}) {
 
   applyLang(lang);
   document.body.appendChild(root);
+  // 사이트 언어를 바꾸면(<html lang> 변경) 위젯 문구·빠른 질문·인사말도 그 언어로 바로 따라간다.
+  //  · 설치 시점의 언어로만 그려져 영어 모드에서도 💬 AI 도우미가 한국어로 남던 문제 수리.
+  try {
+    let lastHtmlLang = String(document.documentElement.getAttribute('lang') || '');
+    const followSiteLang = () => {
+      const raw = String(document.documentElement.getAttribute('lang') || '').toLowerCase();
+      if (!raw || raw === lastHtmlLang) return;
+      lastHtmlLang = raw;
+      const want = raw.startsWith('ko') ? 'ko' : 'en';
+      if (want === lang) return;
+      applyLang(want);
+      if (body.childElementCount <= 1) {
+        body.innerHTML = '';
+        addMessage('bot', t().greet(site.name[lang] || site.name.ko), { tag: t().tagFaq, tagKind: '' });
+      }
+      renderChips(defaultChips());
+    };
+    const mo = new MutationObserver(followSiteLang);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  } catch (_) {}
   positionByBottomBars();
   const relayout = () => {
     positionByBottomBars();

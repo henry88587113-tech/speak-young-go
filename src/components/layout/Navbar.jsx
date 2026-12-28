@@ -8,6 +8,7 @@ import { base44 } from "@/api/base44Client";
 import { useI18n } from "@/lib/i18n";
 import "@/lib/installux";
 import NotificationBell from "./NotificationBell";
+import { BgmToggle } from "@/components/common/BackgroundMusic";
 
 // 상단 메뉴 그룹 (4개). path가 있으면 직접 링크, items가 있으면 드롭다운/아코디언.
 // labelKey 는 화면 언어(i18n) 키 — 언어를 바꾸면 메뉴 이름도 함께 바뀐다.
@@ -280,6 +281,8 @@ export default function Navbar({ user }) {
               <Smartphone className="w-4 h-4 shrink-0" />
               <span className="hidden min-[1760px]:inline">{t("app.install")}</span>
             </button>
+            {/* 🎵 배경음악 토글 (₩0 Web Audio · 3배 증폭판) */}
+            <BgmToggle />
             {/* 언어 선택 — 한국어·영어·일본어·중국어·스페인어·베트남어 */}
             <div className="relative" ref={langRef}>
               <button

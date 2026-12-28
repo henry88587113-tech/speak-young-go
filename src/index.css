@@ -229,3 +229,15 @@
   .po-ticker-track { animation: none; }
   .ava-blink { animation: none; }
 }
+
+
+/* 🐛💬 게임·방탈출·퀴즈·학습 화면에서 우하단 플로팅 버튼(💬 AI 안내 도우미 · 🐛 버그 신고) 자동 숨김 —
+   링고 매치 [발음]·[설정], 워드 레인 [발음]·[설정] 같은 하단 버튼을 가리지 않게 (FabVisibilityGate) */
+html[data-fabs-hidden="true"] #ahw-root,
+html[data-fabs-hidden="true"] .ahw-fab,
+html[data-fabs-hidden="true"] .ahw-panel,
+html[data-fabs-hidden="true"] #bmn-bug-btn,
+html[data-fabs-hidden="true"] .bmn-bug-btn,
+html[data-fabs-hidden="true"] .bmn-bug-back {
+  display: none !important;
+}

@@ -13,6 +13,8 @@ import RoleGuard from './components/RoleGuard';
 import ScrollToTop from './components/ScrollToTop';
 import StandaloneDock from './components/system/StandaloneDock';
 import ScheduledCallWatcher from './components/tutor/ScheduledCallWatcher';
+import { BgmController } from './components/common/BackgroundMusic';
+import FabVisibilityGate from './components/common/FabVisibilityGate';
 
 import AppLayout from './components/layout/AppLayout';
 import Landing from './pages/Landing';
@@ -240,6 +242,8 @@ function App() {
         <QueryClientProvider client={queryClientInstance}>
           <Router>
             <ScrollToTop />
+            <BgmController />
+            <FabVisibilityGate />
             <AuthenticatedApp />
             {/* 예약 전화 — 앱 어느 화면을 보고 있어도 예약 시각에 전화 수신 화면을 띄운다 */}
             <ScheduledCallWatcher />
