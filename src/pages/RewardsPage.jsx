@@ -80,16 +80,17 @@ export default function RewardsPage() {
   useEffect(() => subscribeRewards((next) => setRewards(next)), []);
 
   // 로그인 상태면 내 보상 칸을 올리고, 다른 앱이 모은 합계를 읽어 온다 (읽기클릭 이력이 합계에 포함됨)
-  // · 데모·시드 계정(@younggo.kr)은 클라우드 기록을 남기지 않는다
+  // · 데모·시드 계정(@younggo.kr)은 클라우드 기록을 쓰지 않는다 (읽기만)
   useEffect(() => {
     let alive = true;
     const email = String(user?.email || "").trim().toLowerCase();
-    if (!email || /@younggo\.kr$/i.test(email)) {
+    if (!email) {
       setCloudRewards(null);
       return undefined;
     }
+    const isDemo = /@younggo\.kr$/i.test(email);
     (async () => {
-      try { await syncSiteRewards("younggo", email, rewards); } catch (e) { /* 무시 */ }
+      if (!isDemo) { try { await syncSiteRewards("younggo", email, rewards); } catch (e) { /* 무시 */ } }
       const res = await readUnifiedRewards(email);
       if (alive) setCloudRewards(res && res.ok ? res : null);
     })();

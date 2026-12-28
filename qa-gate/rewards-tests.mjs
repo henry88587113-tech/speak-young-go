@@ -521,8 +521,8 @@ ok("RewardsPage: 3단계 안내 · 도장 버튼 · 상점 · 리그 · 30일 �
   assert.ok(page.includes("LearningResult.list"));
   assert.ok(page.includes("Math.max(localWeeklyXp, serverXp)"));
 });
-ok("서비스워커 캐시 버전 = younggo-v55 (통합 학습 보상 합계 탑재로 한 단계 올림)", () => {
-  assert.ok(rootFile("public/sw.js").includes("const CACHE = 'younggo-v55';"));
+ok("서비스워커 캐시 버전 = younggo-v56 (통합 학습 보상 합계 탑재로 한 단계 올림)", () => {
+  assert.ok(rootFile("public/sw.js").includes("const CACHE = 'younggo-v56';"));
 });
 
 console.log(`\n🏆 영고 학습 보상 회귀 테스트: ${passed.length}건 통과${process.exitCode ? " (실패 있음)" : " · 실패 0"}`);
