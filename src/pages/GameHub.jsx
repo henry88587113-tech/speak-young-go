@@ -212,6 +212,23 @@ export default function GameHub() {
 
         {/* 새 기능 — AI 아바타 대화 · 영어 미로 방탈출 */}
         <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", marginBottom: "24px" }}>
+          {/* 🧩🌧️ 링고 매치 · 링고 클릭: 워드 레인 — 2026-12-28 정식 탑재 · 허브 맨 위 NEW 카드 (주은 님 기획 v2) */}
+          <Link to="/game/lingo-match" data-testid="hub-lingo-match" style={{ textDecoration: "none", background: "linear-gradient(135deg, #fff7e6, #ffe4c4)", border: "1.5px solid #f6c177", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(246,193,119,0.22)" }}>
+            <span style={{ fontSize: "26px" }}>🧩</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#b45309", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("lg.matchTitle")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>{t("lg.hubMatchDesc")}</span>
+            </span>
+          </Link>
+          <Link to="/game/word-rain" data-testid="hub-word-rain" style={{ textDecoration: "none", background: "linear-gradient(135deg, #e0f4ff, #dbeafe)", border: "1.5px solid #7dd3fc", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(56,189,248,0.2)" }}>
+            <span style={{ fontSize: "26px" }}>🌧️</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#0369a1", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{t("lg.rainTitle")}</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>{t("lg.hubRainDesc")}</span>
+            </span>
+          </Link>
           {/* 👾 몬스터 단어 막기 — 2026-12-28 정식 탑재 · 허브 맨 위 NEW 카드 */}
           <Link to="/game/word-defense" data-testid="hub-word-defense" style={{ textDecoration: "none", background: "linear-gradient(135deg, #e0f2fe, #ede9fe)", border: "1.5px solid #a5b4fc", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(99,102,241,0.16)" }}>
             <span style={{ fontSize: "26px" }}>👾</span>

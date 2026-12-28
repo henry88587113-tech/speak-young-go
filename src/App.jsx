@@ -58,6 +58,7 @@ import SynonymHuntGame from './pages/games/SynonymHuntGame';
 import ContextVocabGame from './pages/games/ContextVocabGame';
 import MockExamGame from './pages/games/MockExamGame';
 import WordDefenseGame from './pages/games/WordDefenseGame';
+import LingoGamePage from './pages/games/LingoGamePage';
 import TeamBattle from './pages/TeamBattle';
 import BattleLobby from './pages/battle/BattleLobby';
 import BattleStage from './pages/battle/BattleStage';
@@ -223,6 +224,9 @@ const AuthenticatedApp = () => {
       {/* 실시간 대결 — 중계화면·학생 화면은 네비게이션 없이 전체 화면(줌 화면 공유·폰 입장) */}
       <Route path="/battle/s/:code" element={<BattleStage />} />
       <Route path="/battle/j/:code" element={<BattleJoin />} />
+      {/* 🧩🌧️ 링고 매치 · 링고 클릭: 워드 레인 — 2026-12-28 정식 탑재 (전체 화면 · 자체 상단바 · 모바일 키보드 컴팩트) */}
+      <Route path="/game/lingo-match" element={<LingoGamePage game="lingo-match" />} />
+      <Route path="/game/word-rain" element={<LingoGamePage game="word-rain" />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

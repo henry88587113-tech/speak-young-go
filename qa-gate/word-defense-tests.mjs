@@ -224,7 +224,8 @@ ok("④ wd.* 키 — 6개 언어 비어 있지 않음 · 비한국어 한글 누
 ok("④ i18n 표가 index.js 에 등록됨 (7개 언어 팩 반영 · id 는 영어 대체 · 기존 gp, rewards 순서 유지)", () => {
   const indexSrc = src("lib/i18n-messages/index.js");
   assert.ok(/import wordDefense from "\.\/wordDefense"/.test(indexSrc));
-  assert.ok(indexSrc.includes("sentenceGuide, wordDefense, gp, rewards]"));
+  // 2026-12-28 링고 매치·워드 레인(lingo) 표가 wordDefense 뒤·gp 앞에 추가됨 — 기존 gp, rewards 순서는 그대로 유지
+  assert.ok(/sentenceGuide, wordDefense, (lingo, )?gp, rewards\]/.test(indexSrc));
   assert.ok(/gp, rewards\]/.test(indexSrc), "기존 gp, rewards] 등록 유지");
 });
 ok("④ 페이지가 쓰는 wd.* 키가 모두 문구 표에 있다", () => {
