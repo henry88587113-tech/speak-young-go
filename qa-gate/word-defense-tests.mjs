@@ -6,7 +6,7 @@
 //  ③ 게임 규칙(순수 엔진): 문제 섞기 · 뜻 보기 섞기(정답 위치 0·1·2 모두 나옴) · 점수·속도·스폰·하트·읽어주기 언어
 //  ④ i18n 7개 언어: wd.* 키 6개 언어 비어 있지 않음 · 비한국어 한글 누출 0 · {n} 변수 일치 · index.js 등록(id 는 영어 대체)
 //  ⑤ 배선: #/game/word-defense 라우트 · 게임 허브 NEW 카드 · 3단계 안내 · 힌트 · 소리 토글 · 홈/앱설치
-//  ⑥ 유료 API 0원: 화면·엔진에 fetch/http/AI/결제 호출 없음 · speechSynthesis 만 · SW younggo-v54
+//  ⑥ 유료 API 0원: 화면·엔진에 fetch/http/AI/결제 호출 없음 · speechSynthesis 만 · SW younggo-v55
 //  ⑦ 정답 정확히 1개 정적 검사: 모든 문항의 정답·오답이 겹치지 않고 한 문항에 정답은 하나뿐
 
 import assert from "node:assert/strict";
@@ -305,9 +305,9 @@ ok("⑤ 엔진 lib — 유료 API·네트워크 없음 · speechSynthesis·local
     assert.ok(!/\/api\//.test(code), `${name}: API 경로 있음`);
   }
 });
-ok("⑤ 서비스워커 캐시 버전 = younggo-v54 (새 캐시 반영)", () => {
+ok("⑤ 서비스워커 캐시 버전 = younggo-v55 (새 캐시 반영)", () => {
   const sw = rootFile("public/sw.js");
-  assert.ok(sw.includes("const CACHE = 'younggo-v54';"), "SW 버전 불일치");
+  assert.ok(sw.includes("const CACHE = 'younggo-v55';"), "SW 버전 불일치");
   assert.ok(sw.includes("몬스터 단어 막기"), "SW 변경 이력에 단어 막기 없음");
 });
 

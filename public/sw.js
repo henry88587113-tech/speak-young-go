@@ -1,6 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-28 수정 (younggo-v55) — 📊 통합 학습 보상 합계 (unified_rewards) — 읽기클릭·말문클릭·영고 한 아이디 합산:
+     · #/rewards 3초 요약(불꽃·별·이번 주 XP)에 다른 앱(unified_rewards/{emailKey})의 기록을 합산 표시 (로그인 시)
+     · 새 카드 「📊 통합 학습 합계」 — 읽기클릭·말문클릭 별·XP·연속·이번 주 XP 행 (unifiedRewards.js · 클라우드 합계, ₩0)
+     · readclick 통합 이력 세션·라벨 추가 · 데모 계정(@younggo.kr)은 클라우드 기록 안 남김 · 실패해도 이 기기 기록으로 그대로 동작
+     · 기존 몬스터 단어 막기·학습 보상·게임·다국어·PWA 변경 없음 · 유료 API 0원
    ⚠️ 2026-12-28 수정 (younggo-v54) — 👾 몬스터 단어 막기 (Word Defense) 정식 탑재 (#/game/word-defense):
      · 캔버스 몬스터 타워 디펜스 — 몬스터가 머리에 쓴 문제를 읽고 3색 대포(Past·Present·Future 또는 영어 뜻 3지선다)로 정답을 쏜다
      · 문제은행 111문항: 시제 45(Past·Present·Future 각 15) + 한국어 낱말·표현 → 영어 뜻 66 — 모두 정답 정확히 1개 · 보기 3개 섞기
@@ -47,7 +52,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v54';
+const CACHE = 'younggo-v55';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 

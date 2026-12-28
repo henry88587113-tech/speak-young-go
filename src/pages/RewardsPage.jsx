@@ -4,6 +4,12 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/AuthContext";
 import { base44 } from "@/api/base44Client";
 import {
+  readUnifiedRewards,
+  syncSiteRewards,
+  mergeUnifiedRewards,
+  unifiedSiteLabel,
+} from "@/lib/unifiedRewards";
+import {
   REWARDS_RULES,
   MILESTONES,
   LEAGUE_TIERS,
@@ -67,9 +73,28 @@ export default function RewardsPage() {
   const [showTutorial, setShowTutorial] = useState(() => !isRewardsTutorialDone());
   const [toast, setToast] = useState("");
   const [serverInfo, setServerInfo] = useState({ status: "guest", sessions: 0, xp: 0 });
+  // 📊 통합 보상 합계 (영고 · 말문클릭 · 읽기클릭 …) — unified_rewards/{emailKey} (₩0 · 실패해도 기기 기록으로 동작)
+  const [cloudRewards, setCloudRewards] = useState(null);
 
   // 다른 화면(게임 완료·복습)에서도 같은 저장소를 갱신 → 이벤트로 즉시 반영
   useEffect(() => subscribeRewards((next) => setRewards(next)), []);
+
+  // 로그인 상태면 내 보상 칸을 올리고, 다른 앱이 모은 합계를 읽어 온다 (읽기클릭 이력이 합계에 포함됨)
+  // · 데모·시드 계정(@younggo.kr)은 클라우드 기록을 남기지 않는다
+  useEffect(() => {
+    let alive = true;
+    const email = String(user?.email || "").trim().toLowerCase();
+    if (!email || /@younggo\.kr$/i.test(email)) {
+      setCloudRewards(null);
+      return undefined;
+    }
+    (async () => {
+      try { await syncSiteRewards("younggo", email, rewards); } catch (e) { /* 무시 */ }
+      const res = await readUnifiedRewards(email);
+      if (alive) setCloudRewards(res && res.ok ? res : null);
+    })();
+    return () => { alive = false; };
+  }, [user?.email, rewards]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -123,7 +148,14 @@ export default function RewardsPage() {
   const localWeeklyXp = useMemo(() => getWeeklyXp(rewards), [rewards]);
   const serverXp = serverInfo.status === "ok" ? serverInfo.xp : 0;
   const serverMerged = serverXp > localWeeklyXp;
-  const weeklyXp = Math.max(localWeeklyXp, serverXp);
+  // 📊 다른 앱(읽기클릭·말문클릭 …)이 unified_rewards 에 쓴 기록을 합산 (없으면 이 기기 기록 그대로)
+  const unified = useMemo(
+    () => mergeUnifiedRewards("younggo", rewards, cloudRewards?.sites || {}),
+    [rewards, cloudRewards]
+  );
+  const weeklyXp = Math.max(localWeeklyXp, serverXp) + (unified.hasOther ? unified.otherWeeklyXp : 0);
+  const streakShown = unified.hasOther ? Math.max(rewards.streak, unified.streakAll) : rewards.streak;
+  const starsShown = unified.hasOther ? unified.totalStars : rewards.stars;
   const tierProg = getTierProgress(weeklyXp);
   const weeklyGoal = getWeeklyGoal(weeklyXp);
   const challenge = getChallengeProgress(rewards);
@@ -196,18 +228,18 @@ export default function RewardsPage() {
           <span data-testid="rewards-legal-chip">{t("rw.legalChip")}</span>
         </div>
 
-        {/* ── 3초 요약 (불꽃 · 별 · 이번 주 XP) ── */}
+        {/* ── 3초 요약 (불꽃 · 별 · 이번 주 XP) — 로그인하면 다른 앱(읽기클릭·말문클릭) 합계 포함 ── */}
         <div className="mt-4 grid grid-cols-3 gap-2" data-testid="rewards-stats">
           <div className="rounded-2xl border border-orange-200 bg-orange-50 px-2 py-3 text-center">
             <p className="text-[11px] font-bold text-orange-700">{t("rw.statStreak")}</p>
             <p data-testid="rewards-stat-streak" className="mt-0.5 text-base font-black text-orange-800 sm:text-lg">
-              {t("rw.statStreakValue", { n: rewards.streak })}
+              {t("rw.statStreakValue", { n: streakShown })}
             </p>
           </div>
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-2 py-3 text-center">
             <p className="text-[11px] font-bold text-amber-700">{t("rw.statStars")}</p>
             <p data-testid="rewards-stat-stars" className="mt-0.5 text-base font-black text-amber-800 sm:text-lg">
-              {t("rw.statStarsValue", { n: rewards.stars })}
+              {t("rw.statStarsValue", { n: starsShown })}
             </p>
           </div>
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50 px-2 py-3 text-center">
@@ -217,6 +249,38 @@ export default function RewardsPage() {
             </p>
           </div>
         </div>
+
+        {/* ── 📊 통합 학습 합계 (읽기클릭 · 말문클릭 · 영고 … 한 아이디로 합산) ── */}
+        <section
+          data-testid="rewards-unified-card"
+          className="mt-4 rounded-3xl border border-indigo-200 bg-indigo-50/60 p-5 shadow-sm"
+        >
+          <h2 className="text-base font-black text-indigo-900">{t("rw.unifiedTitle")}</h2>
+          {unified.hasOther ? (
+            <>
+              <p data-testid="rewards-unified-total" className="mt-1 text-sm font-black text-indigo-800">
+                {t("rw.unifiedLine", { streak: streakShown, stars: starsShown, xp: rewards.xp + unified.otherXp })}
+              </p>
+              <ul className="mt-2 space-y-1.5" data-testid="rewards-unified-rows">
+                {unified.rows.map((r) => (
+                  <li
+                    key={r.site}
+                    data-testid={`rewards-unified-row-${r.site}`}
+                    className="flex flex-wrap items-center justify-between gap-1 rounded-xl bg-white/80 px-3 py-2 text-xs font-bold text-indigo-900 ring-1 ring-indigo-100"
+                  >
+                    <span className="font-black">{unifiedSiteLabel(r.site)}</span>
+                    <span>{t("rw.unifiedRow", { stars: r.stars, xp: r.xp, streak: r.streak, week: r.weeklyXp })}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] font-semibold leading-relaxed text-indigo-700/80">{t("rw.unifiedNote")}</p>
+            </>
+          ) : (
+            <p data-testid="rewards-unified-hint" className="mt-1 break-keep text-xs font-semibold leading-relaxed text-indigo-800">
+              {t("rw.unifiedHint")}
+            </p>
+          )}
+        </section>
 
         {/* ── 처음 진입 3단계 안내 ── */}
         {showTutorial ? (
