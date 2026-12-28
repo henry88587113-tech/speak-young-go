@@ -1,7 +1,7 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
-   ⚠️ 2026-12-28 수정 (younggo-v57) — 📊 통합 학습 보상 합계 (unified_rewards) — 읽기클릭·말문클릭·영고 한 아이디 합산 (+ 데모 계정 @younggo.kr 은 쓰기 없이 읽기만 · 내 칸은 speak-young-go-live 프로젝트):
+   ⚠️ 2026-12-28 수정 (younggo-v58) — 📊 통합 학습 보상 합계 (unified_rewards) — 읽기클릭·말문클릭·영고 한 아이디 합산 (+ 데모 계정 @younggo.kr 은 쓰기 없이 읽기만 · 내 칸은 speak-young-go-live 프로젝트):
      · #/rewards 3초 요약(불꽃·별·이번 주 XP)에 다른 앱(unified_rewards/{emailKey})의 기록을 합산 표시 (로그인 시)
      · 새 카드 「📊 통합 학습 합계」 — 읽기클릭·말문클릭 별·XP·연속·이번 주 XP 행 (unifiedRewards.js · 클라우드 합계, ₩0)
      · readclick 통합 이력 세션·라벨 추가 · 데모 계정(@younggo.kr)은 클라우드 기록 안 남김 · 실패해도 이 기기 기록으로 그대로 동작
@@ -52,7 +52,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v57';
+const CACHE = 'younggo-v58';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
