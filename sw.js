@@ -1,6 +1,9 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-29 수정 (younggo-v65) — 🐝 한·영 스펠링 비 (Spelling Bee) 정식 탑재 (#/game/spelling-bee):
+     English 60 + 한국어 60 = 120단어 · 정적 MP3 240개(₩0) · 3하트·콤보·20초 타이머 · 3단계 안내 카드 ·
+     채점=타일/키보드 100% · 정답 뒤 🎤 Say it aloud! 선택 보너스 · 통합 학습 이력(student_history · game spelling-bee)
    ⚠️ 2026-12-28 수정 (younggo-v64 · Wave 3-B) — 🌐 통합 이력 라벨 보완: 한영 입트임(drive_tikitaka · 🎙️ KO·EN Speak) · 말하기 세션(speaking)
      · src/lib/unifiedHistory.js SITE_META · GAME_LABELS 에 drive-tikitaka v13 라벨 추가 (기존 기능 변경 없음)
 
@@ -69,7 +72,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v64';
+const CACHE = 'younggo-v65';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
