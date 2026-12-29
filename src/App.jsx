@@ -60,6 +60,7 @@ import SynonymHuntGame from './pages/games/SynonymHuntGame';
 import ContextVocabGame from './pages/games/ContextVocabGame';
 import MockExamGame from './pages/games/MockExamGame';
 import WordDefenseGame from './pages/games/WordDefenseGame';
+import SpellingBeeGame from './pages/games/SpellingBeeGame';
 import LingoGamePage from './pages/games/LingoGamePage';
 import TeamBattle from './pages/TeamBattle';
 import BattleLobby from './pages/battle/BattleLobby';
@@ -203,6 +204,8 @@ const AuthenticatedApp = () => {
         <Route path="/game/mock-exam" element={<MockExamGame />} />
         {/* 👾 몬스터 단어 막기 (Word Defense) — 2026-12-28 정식 탑재 (시제 45 + 뜻 66 · 3단계 안내 · 7개 언어) */}
         <Route path="/game/word-defense" element={<WordDefenseGame />} />
+        {/* 🐝 한·영 스펠링 비 (Spelling Bee) — 2026-12-29 정식 탑재 (English 60 + 한국어 60 · 3하트 · 정적 MP3 240) */}
+        <Route path="/game/spelling-bee" element={<SpellingBeeGame />} />
         <Route path="/team-battle" element={<TeamBattle />} />
         <Route path="/battle" element={<BattleLobby />} />
         <Route path="/ai-tutor" element={<AiTutorPage />} />

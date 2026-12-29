@@ -229,6 +229,15 @@ export default function GameHub() {
               <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>{t("lg.hubRainDesc")}</span>
             </span>
           </Link>
+          {/* 🐝 한·영 스펠링 비 — 2026-12-29 정식 탑재 · 허브 맨 위 NEW 카드 */}
+          <Link to="/game/spelling-bee" data-testid="hub-spelling-bee" style={{ textDecoration: "none", background: "linear-gradient(135deg, #fff7d6, #ffe9a8)", border: "1.5px solid #f5c542", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(245,197,66,0.25)" }}>
+            <span style={{ fontSize: "26px" }}>🐝</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: "#b45309", letterSpacing: "0.04em" }}>NEW</span>
+              <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>한·영 스펠링 비</span>
+              <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>듣고 한 글자씩! 120단어 · 3하트 · 콤보</span>
+            </span>
+          </Link>
           {/* 👾 몬스터 단어 막기 — 2026-12-28 정식 탑재 · 허브 맨 위 NEW 카드 */}
           <Link to="/game/word-defense" data-testid="hub-word-defense" style={{ textDecoration: "none", background: "linear-gradient(135deg, #e0f2fe, #ede9fe)", border: "1.5px solid #a5b4fc", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(99,102,241,0.16)" }}>
             <span style={{ fontSize: "26px" }}>👾</span>
