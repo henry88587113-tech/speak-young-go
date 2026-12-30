@@ -99,7 +99,7 @@ export const ESCAPE_QUESTION_BANK = [
   q('m-g03', 'grammar', '중등', 'She has ___ in Seoul for three years.  빈칸에 알맞은 것은?', ['live', 'lived', 'living', 'lives'], 'lived', 'has + 과거분사(현재완료) 형태라서 lived 가 맞습니다.'),
   q('m-g04', 'grammar', '중등', 'If it ___ tomorrow, we will stay home.  빈칸에 알맞은 것은?', ['rain', 'rains', 'rained', 'raining'], 'rains', '미래를 말하는 if 절에서는 현재형을 씁니다.'),
   q('m-g05', 'grammar', '중등', 'This book is ___ than that one.  빈칸에 알맞은 것은?', ['interesting', 'more interesting', 'most interesting', 'much interesting'], 'more interesting', '긴 형용사의 비교급은 more + 형용사입니다.'),
-  q('m-g06', 'grammar', '중등', 'I enjoy ___ music.  빈칸에 알맞은 것은?', ['listen', 'listening', 'to listen', 'listened'], 'listening', 'enjoy 뒤에는 동명사(-ing)가 옵니다.'),
+  q('m-g06', 'grammar', '중등', 'I enjoy ___ to music.  빈칸에 알맞은 것은?', ['listen', 'listening', 'to listen', 'listened'], 'listening', 'enjoy 뒤에는 동명사(-ing)가 옵니다. (enjoy listening to music)'),
   q('m-g07', 'grammar', '중등', 'He is good ___ math.  빈칸에 알맞은 것은?', ['at', 'of', 'on', 'for'], 'at', 'be good at = ~을 잘하다'),
   q('m-g08', 'grammar', '중등', 'She ___ in Seoul since 2020.  빈칸에 알맞은 것은?', ['lives', 'lived', 'has lived', 'living'], 'has lived', 'since 2020 처럼 과거부터 지금까지 이어지는 일은 현재완료 has lived 로 씁니다.'),
   q('m-g09', 'grammar', '중등', 'Neither Tom nor his friends ___ ready.  빈칸에 알맞은 것은?', ['is', 'are', 'was', 'be'], 'are', 'neither A nor B 에서 동사는 가까운 B(his friends)에 맞춥니다.'),

@@ -11,13 +11,13 @@ import { spreadChoiceOptions, mulberry32, hashString } from "@/lib/choiceSpread"
 
 const MOCK_QUESTIONS = {
   high: [
-    { type: "어휘", question: "다음 단어의 뜻으로 알맞은 것은?", sentence: "The phenomenon attracted many scientists.", answer: "현상", options: ["현상", "기록", "의견", "계획"], ko: "그 현상은 많은 과학자의 관심을 끌었다." },
-    { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist remained skeptical about the new theory.", answer: "회의적인", options: ["회의적인", "열정적인", "확신하는", "기쁜"], ko: "과학자는 새 이론에 대해 회의적이었다." },
+    { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The phenomenon attracted many scientists.", target: "phenomenon", answer: "현상", options: ["현상", "기록", "의견", "계획"], ko: "그 현상은 많은 과학자의 관심을 끌었다." },
+    { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist remained skeptical about the new theory.", target: "skeptical", answer: "회의적인", options: ["회의적인", "열정적인", "확신하는", "기쁜"], ko: "과학자는 새 이론에 대해 회의적이었다." },
     { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "His argument was based on ___ evidence.", answer: "empirical", options: ["empirical", "empirically", "imagine", "imagination"], ko: "그의 주장은 경험적 증거에 기반했다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "If I ___ rich, I would travel the world.", answer: "were", options: ["were", "am", "is", "be"], ko: "내가 부유하다면, 세계를 여행할 텐데." },
-    { type: "어휘", question: "다음 단어와 가장 비슷한 뜻은?", sentence: "The painting has an abstract style.", answer: "theoretical", options: ["theoretical", "realistic", "simple", "colorful"], ko: "그 그림은 추상적인 스타일이다." },
+    { type: "어휘", question: "밑줄 친 단어와 가장 비슷한 뜻은?", sentence: "The painting has an abstract style.", target: "abstract", answer: "theoretical", options: ["theoretical", "realistic", "simple", "colorful"], ko: "그 그림은 추상적인 스타일이다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "She has been studying English ___ 3 years.", answer: "for", options: ["for", "since", "during", "while"], ko: "그녀는 3 년 동안 영어를 공부해왔다." },
-    { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist proposed a new hypothesis.", answer: "가설", options: ["가설", "결론", "사실", "증거"], ko: "과학자는 새로운 가설을 제안했다." },
+    { type: "어휘", question: "밑줄 친 단어의 뜻으로 알맞은 것은?", sentence: "The scientist proposed a new hypothesis.", target: "hypothesis", answer: "가설", options: ["가설", "결론", "사실", "증거"], ko: "과학자는 새로운 가설을 제안했다." },
     { type: "독해", question: "빈칸에 알맞은 단어는?", sentence: "Contrary to popular belief, the study found ___.", answer: "otherwise", options: ["otherwise", "similarly", "equally", "likewise"], ko: "일반적인 믿음과 달리, 연구는 다른 결과를 발견했다." },
     { type: "문법", question: "빈칸에 알맞은 것은?", sentence: "Not only ___ he smart, but he is also kind.", answer: "is", options: ["is", "does", "has", "be"], ko: "그는 똑똑할 뿐만 아니라, 친절하기도 하다." },
     { type: "어휘", question: "다음 빈칸에 알맞은 단어는?", sentence: "She used ___ to convince the audience.", answer: "rhetoric", options: ["rhetoric", "convincing", "angrily", "forcefully"], ko: "그녀는 수사학을 사용해 청중을 설득했다." },
@@ -44,6 +44,36 @@ const TYPE_COLORS = {
 
 function getQuestions(curriculumId) {
   return MOCK_QUESTIONS[curriculumId] || MOCK_QUESTIONS.high;
+}
+
+// 🖍️ 2026-12-31 뮤즈 FAIL: "밑줄 친 단어" 라는 발문인데 문장에 밑줄이 없어 대상 단어를 추측해야 했다.
+//   target(없으면 보기·정답에서 문장 속 영어 단어)을 찾아 그 단어만 밑줄·굵게 그린다.
+function examTargetOf(q) {
+  if (!q) return "";
+  if (q.target && String(q.sentence || "").includes(q.target)) return q.target;
+  const ans = String(q.answer || "");
+  if (/^[A-Za-z][A-Za-z -]*$/.test(ans) && String(q.sentence || "").includes(ans)) return ans;
+  return "";
+}
+
+function renderExamSentence(sentence, target, answer = "") {
+  const text = String(sentence || "");
+  const word = examTargetOf({ sentence: text, target, answer });
+  if (!word) return text;
+  const at = text.indexOf(word);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <u
+        data-testid="mockexam-underline"
+        style={{ textDecorationThickness: "2px", textUnderlineOffset: "4px", fontWeight: 900 }}
+      >
+        {word}
+      </u>
+      {text.slice(at + word.length)}
+    </>
+  );
 }
 
 export default function MockExamGame() {
@@ -224,7 +254,7 @@ export default function MockExamGame() {
             chips={[{ label: t("gc2.qNumber", { n: currentQ + 1 }), plain: true }]}
           >
             <p className="gq-sub" style={{ marginTop: 0, marginBottom: 8 }}>{q.question}</p>
-            <p className="gq-prompt" data-testid="mockexam-prompt" data-tutorial="mockexam-prompt">{q.sentence}</p>
+            <p className="gq-prompt" data-testid="mockexam-prompt" data-tutorial="mockexam-prompt">{renderExamSentence(q.sentence, q.target, q.answer)}</p>
             {/* 시험 중에는 번역 문장을 숨긴다 — 정답 단어(회의적이었다·현상·가설 등)가 그대로 노출됐다(2026-12-17). */}
           </GameQuestionCard>
           <div className="gopt-grid" data-tutorial="mockexam-choices">
