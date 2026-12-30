@@ -1,6 +1,7 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-31 수정 (younggo-v67) — 뮤즈 자동검수 FAIL 31건 중 영고 4건: 미로 중등 m-g06 'I enjoy ___ to music.' (to 누락 수정) · 모의고사 어휘 문장의 대상 단어에 밑줄 표시(phenomenon·skeptical·abstract·hypothesis, data-testid="mockexam-underline") · 발문 '밑줄 친 단어' 통일
    ⚠️ 2026-12-30 수정 (younggo-v66) — 🌍 live_activity 익명 3칸: 시간대 tz(국가 추정 · 예 Africa/Lagos→나이지리아) · 언어 lang(en-NG·ko-KR) · 유입경로 src(?from=/?utm_source= · 탭 첫 진입 1회 기억) — IP 저장 0% · 기존 필드는 그대로
    ⚠️ 2026-12-29 수정 (younggo-v65) — 🐝 한·영 스펠링 비 (Spelling Bee) 정식 탑재 (#/game/spelling-bee):
      English 60 + 한국어 60 = 120단어 · 정적 MP3 240개(₩0) · 3하트·콤보·20초 타이머 · 3단계 안내 카드 ·
@@ -73,7 +74,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v66';
+const CACHE = 'younggo-v67';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
