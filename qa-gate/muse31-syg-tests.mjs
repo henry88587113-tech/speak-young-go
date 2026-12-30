@@ -39,8 +39,8 @@ assert.match(mock, /question: "밑줄 친 단어와 가장 비슷한 뜻은\?", 
 // 3) 밑줄 렌더
 assert.match(mock, /data-testid="mockexam-underline"/);
 assert.match(mock, /<u[\s\S]*?\{word\}[\s\S]*?<\/u>/);
-assert.match(mock, /renderExamSentence\(q\.sentence, q\.target, q\.answer\)/);
-assert.match(mock, /function examTargetOf\(q\)/);
+assert.match(mock, /renderExamSentence\(q\.sentence, q\.target\)/);
+assert.ok(!/function examTargetOf/.test(mock), "빈칸 문항 정답 단어는 밑줄로 그리지 않는다(target 만)");
 
 // 4) SW 버전
 assert.match(root("public/sw.js"), /const CACHE = 'younggo-v67';/);

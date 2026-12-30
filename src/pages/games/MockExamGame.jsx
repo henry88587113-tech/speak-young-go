@@ -47,18 +47,10 @@ function getQuestions(curriculumId) {
 }
 
 // 🖍️ 2026-12-31 뮤즈 FAIL: "밑줄 친 단어" 라는 발문인데 문장에 밑줄이 없어 대상 단어를 추측해야 했다.
-//   target(없으면 보기·정답에서 문장 속 영어 단어)을 찾아 그 단어만 밑줄·굵게 그린다.
-function examTargetOf(q) {
-  if (!q) return "";
-  if (q.target && String(q.sentence || "").includes(q.target)) return q.target;
-  const ans = String(q.answer || "");
-  if (/^[A-Za-z][A-Za-z -]*$/.test(ans) && String(q.sentence || "").includes(ans)) return ans;
-  return "";
-}
-
-function renderExamSentence(sentence, target, answer = "") {
+//   어휘 문항마다 지정한 target 단어만 밑줄·굵게 그린다(빈칸 문항은 밑줄 없음 — 정답 단어가 문장 다른 곳에 있어도 그리지 않는다).
+function renderExamSentence(sentence, target) {
   const text = String(sentence || "");
-  const word = examTargetOf({ sentence: text, target, answer });
+  const word = String(target || "");
   if (!word) return text;
   const at = text.indexOf(word);
   if (at < 0) return text;
@@ -254,7 +246,7 @@ export default function MockExamGame() {
             chips={[{ label: t("gc2.qNumber", { n: currentQ + 1 }), plain: true }]}
           >
             <p className="gq-sub" style={{ marginTop: 0, marginBottom: 8 }}>{q.question}</p>
-            <p className="gq-prompt" data-testid="mockexam-prompt" data-tutorial="mockexam-prompt">{renderExamSentence(q.sentence, q.target, q.answer)}</p>
+            <p className="gq-prompt" data-testid="mockexam-prompt" data-tutorial="mockexam-prompt">{renderExamSentence(q.sentence, q.target)}</p>
             {/* 시험 중에는 번역 문장을 숨긴다 — 정답 단어(회의적이었다·현상·가설 등)가 그대로 노출됐다(2026-12-17). */}
           </GameQuestionCard>
           <div className="gopt-grid" data-tutorial="mockexam-choices">
