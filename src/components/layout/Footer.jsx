@@ -96,10 +96,10 @@ export default function Footer() {
           <p>
             {t("footer.contactEmail")}{" "}
             <a
-              href="mailto:henry88587113@gmail.com"
+              href="mailto:contact@battlelingo.com"
               className="break-all font-semibold text-white underline-offset-2 transition-colors hover:text-secondary hover:underline"
             >
-              henry88587113@gmail.com
+              contact@battlelingo.com
             </a>
           </p>
         </div>
