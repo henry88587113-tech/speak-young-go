@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
  * 🗣️ 4단계 자동 입트임 드릴 (#/game/pattern-drill)
  * 🔤 영어 파닉스 룰렛 (#/game/phonics-roulette)
  * 🔄 영어 동사 활용 룰렛 (#/game/verb-roulette)
+ * 🎬 영화·미드 말투 변신 (#/game/drama-tone · public/games/drama-tone.html · 10상황 × 4말투 = 40문장 · en-US)
  *
  * 2026-12-31 정식 탑재 (성헌님 확정 지시):
  *  · public/games/*.html 단일 완결 HTML(외부 요청 0 · ₩0 · 원어민 MP3 내장)을 같은 출처 iframe 으로 전체 화면 재생
@@ -43,6 +44,13 @@ const GAME_CFG = {
     emoji: "🔄",
     title: "영어 동사 활용 룰렛",
     sub: "English Verb Conjugation Roulette · 60 cells",
+  },
+  "drama-tone": {
+    file: "games/drama-tone.html",
+    query: "",
+    emoji: "🎬",
+    title: "영화·미드 말투 변신",
+    sub: "Movie & Drama Tone Switch · 40 lines",
   },
 };
 

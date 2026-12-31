@@ -240,6 +240,7 @@ export default function GameHub() {
           </Link>
           {/* 🎰 일상 짝꿍 동사 룰렛 · 🗣️ 4단계 자동 입트임 드릴 · 🔤 영어 파닉스 룰렛 · 🔄 영어 동사 활용 룰렛 — 2026-12-31 정식 탑재 */}
           {[
+            { key: "drama-tone", emoji: "🎬", title: "영화·미드 말투 변신", desc: "10상황 × 4말투 = 40문장 · 👔Office 😎Buddy 🎩Classic 💘Rom-Com · 🎤 따라 말하기", bg: "linear-gradient(135deg, #fff1f2, #fce7f3)", border: "1.5px solid #f9a8d4", shadow: "0 6px 18px rgba(236,72,153,0.18)", tone: "#be185d" },
             { key: "collocation-roulette", emoji: "🎰", title: "일상 짝꿍 동사 룰렛 100쌍", desc: "명사 + 동사 짝꿍 100쌍을 룰렛으로! ⭕ / ❌ 판정 · ⭐ 100칸 별판", bg: "linear-gradient(135deg, #eef2ff, #e0e7ff)", border: "1.5px solid #a5b4fc", shadow: "0 6px 18px rgba(99,102,241,0.20)", tone: "#3730a3" },
             { key: "pattern-drill", emoji: "🗣️", title: "4단계 자동 입트임 드릴", desc: "480문장 · 시제 확장 · 🎤 말하기 체크 → 발음 다시 공부", bg: "linear-gradient(135deg, #fff1f2, #ffe4e6)", border: "1.5px solid #fda4af", shadow: "0 6px 18px rgba(244,63,94,0.18)", tone: "#9f1239" },
             { key: "phonics-roulette", emoji: "🔤", title: "영어 파닉스 룰렛", desc: "10첫소리 × 6모음소리 = 60단어 · 원어민 MP3 · ⭐ 60칸 도장판", bg: "linear-gradient(135deg, #ecfeff, #cffafe)", border: "1.5px solid #67e8f9", shadow: "0 6px 18px rgba(6,182,212,0.18)", tone: "#155e75" },

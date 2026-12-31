@@ -238,6 +238,8 @@ const AuthenticatedApp = () => {
       <Route path="/game/pattern-drill" element={<RouletteGamePage game="pattern-drill" />} />
       <Route path="/game/phonics-roulette" element={<RouletteGamePage game="phonics-roulette" />} />
       <Route path="/game/verb-roulette" element={<RouletteGamePage game="verb-roulette" />} />
+      {/* 🎬 영화·미드 말투 변신 — 2026-12-31 정식 탑재 (10상황 × 4말투 = 40문장 · 말투 퀴즈 · 🎤 따라 말하기 en-US) */}
+      <Route path="/game/drama-tone" element={<RouletteGamePage game="drama-tone" />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
