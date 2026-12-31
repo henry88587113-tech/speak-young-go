@@ -659,7 +659,22 @@ console.log('== 5-f) 테스터 제보 4건 수리 (인앱 마이크 가드·영�
   const textbook = JSON.parse(fs.readFileSync(path.join(root, 'public/content/textbook-basic-verbs-191.json'), 'utf8'));
   const leftover = textbook.items.filter((it) => /[을를]\([를을]\)|[이은와과]\([가는과]\)/.test(applyKoreanParticles(it.question)));
   if (leftover.length) r.fail('을(를) 조사', `교재에 두 조사 표기가 ${leftover.length}문항 남음`);
-  console.log('   인앱 감지·카카오 외부 열기 링크·마이크 재시작 가드·TTS 보이스 · 조사 10건 · 교재 1,320문항 검사');
+  // 2027-01-01 D2 수리: 같은 한국어 프롬프트에 영어 정답이 두 개(복수 정답)이던 12프롬프트(32아이템) → 괄호 단서로 구분.
+  // 교재 1,320문항 전체에서 정규화한 문제 문장 → 정답이 1개뿐인지 전수 확인한다(타이핑·스펠링·카드뒤집기·시간제한 퀴즈).
+  {
+    const qkey = (s) => norm(s).toLowerCase().replace(/[\s.,!?~"'`·…]+/g, '');
+    const seenAnswer = new Map();
+    for (const it of textbook.items) {
+      const qk = qkey(applyKoreanParticles(it.question));
+      const ak = qkey(it.answer);
+      if (seenAnswer.has(qk) && seenAnswer.get(qk).ak !== ak) {
+        r.fail('교재 복수 정답', `"${it.question}" → ${it.answer} ≠ ${seenAnswer.get(qk).answer} (${seenAnswer.get(qk).id})`);
+      } else {
+        seenAnswer.set(qk, { ak, answer: it.answer, id: it.question_id });
+      }
+    }
+  }
+  console.log('   인앱 감지·카카오 외부 열기 링크·마이크 재시작 가드·TTS 보이스 · 조사 10건 · 교재 1,320문항 검사(복수 정답 0)');
 }
 
 console.log('== 🏆 학습 보상(스트릭·별·꾸미기·리그·30일 완주) 회귀 테스트');
