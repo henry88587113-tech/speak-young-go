@@ -1,6 +1,9 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-31 수정 (younggo-v70) — 📞 하단 푸터 문의 연락처·브랜드 표기 (Footer.jsx · 7개 언어 라벨 · 레이아웃 변경 없음):
+     · 문의 전화 010-3337-8858 (tel:+821033378858) · 문의 메일 henry88587113@gmail.com (mailto)
+     · 배움누리 · 코리언클릭 국제교육원 (영문 화면 BaeumNuri · KoreanClick International Education Center) — 저작권 줄 위에 1줄 추가
    ⚠️ 2026-12-31 수정 (younggo-v69) — 🔊 일상 짝꿍 동사 룰렛 100쌍 회전음·정답 자동 발음 업그레이드 (public/games/collocation-roulette.html · ₩0 · 외부 요청 0):
      · 룰렛 회전 효과음(Web Audio 합성): 칸이 바뀔 때마다 틱!(점점 느려지는 감속) → 멈출 때 뙁!·딩! · 정답 딩동!(2음) · 오답 띠용~(부드러운 하강음)
      · 헤더 🔊/🔇 효과음 토글(기본 ON · localStorage collocation100.yg.v1 에 sfx 저장) · 끄면 자동 효과음·자동 읽기 모두 끔(수동 듣기 버튼은 그대로)
@@ -85,7 +88,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v69';
+const CACHE = 'younggo-v70';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
