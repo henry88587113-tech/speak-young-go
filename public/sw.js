@@ -1,6 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-31 수정 (younggo-v69) — 🔊 일상 짝꿍 동사 룰렛 100쌍 회전음·정답 자동 발음 업그레이드 (public/games/collocation-roulette.html · ₩0 · 외부 요청 0):
+     · 룰렛 회전 효과음(Web Audio 합성): 칸이 바뀔 때마다 틱!(점점 느려지는 감속) → 멈출 때 뙁!·딩! · 정답 딩동!(2음) · 오답 띠용~(부드러운 하강음)
+     · 헤더 🔊/🔇 효과음 토글(기본 ON · localStorage collocation100.yg.v1 에 sfx 저장) · 끄면 자동 효과음·자동 읽기 모두 끔(수동 듣기 버튼은 그대로)
+     · 정답·오답 직후 0.35초 뒤 바른 짝꿍 문장 자동 읽기(speechSynthesis · 기본 en-US / 한·영 동시는 한국어 → 0.45초 쉼 → en-US · cancel 직후 70ms 가드)
+     · 기존 기능·기본 en·저장키 collocation100.yg.v1 유지
    ⚠️ 2026-12-31 수정 (younggo-v68) — 🎰🗣️🔤🔄 신규 룰렛·입트임 게임 4종 정식 탑재 (게임 허브 NEW 카드 · ₩0 · 외부 요청 0):
      · 🎰 일상 짝꿍 동사 룰렛 100쌍 (#/game/collocation-roulette · public/games/collocation-roulette.html · 기본 en · localStorage collocation100.yg.v1)
      · 🗣️ 4단계 자동 입트임 드릴 (#/game/pattern-drill · public/games/pattern-drill.html · 480문장 · 기본 en · 🎤 무료 말하기 체크(Web Speech) + 70% 미만 자동 [발음 다시 공부] · 80% 이상 졸업 · patternDrill.pronWeak.v1)
@@ -80,7 +85,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v68';
+const CACHE = 'younggo-v69';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
