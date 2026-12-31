@@ -208,6 +208,31 @@
   .selfcheck .btn{flex:1 1 130px}
   .selfcheck .btn.ok{background:linear-gradient(140deg,#15803d,#22c55e);border-color:#bbf7d0}
 
+  /* ── ① 대사 카드 안 🎤 따라 말하고 발음 체크 ─────────── */
+  .imic{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;margin-top:9px;padding:8px 12px;border-radius:16px;cursor:pointer;
+    border:2px solid #fff3c4;background:linear-gradient(140deg,#ffd166,#ff9f43);color:#2a1400;font-size:16.5px;font-weight:900;letter-spacing:-.01em;line-height:1.25;
+    box-shadow:0 12px 26px -12px rgba(255,190,70,.95);transition:transform .12s}
+  .imic:active{transform:scale(.98)}
+  .imic.listening{background:linear-gradient(140deg,#ff5fa2,#c026d3);color:#fff;border-color:#fbcfe8;animation:pulse 1s infinite}
+  .iresult{margin-top:10px;border-radius:18px;padding:11px 10px 10px;text-align:center;color:#fff;
+    background:rgba(10,8,30,.66);border:1.5px solid rgba(255,255,255,.18);box-shadow:0 10px 24px -14px rgba(0,0,0,.7)}
+  .iresult.good{background:rgba(21,128,61,.46);border-color:rgba(134,239,172,.8)}
+  .iresult.mid{background:rgba(12,10,36,.7);border-color:rgba(253,230,138,.55)}
+  .iresult.low{background:rgba(12,10,36,.7);border-color:rgba(255,255,255,.2)}
+  .iresult .pct b{font-size:42px}
+  .iresult.good .pct b{background:linear-gradient(140deg,#bbf7d0,#22c55e);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .iresult.good .pct span{color:#86efac}
+  .iresult.good .pctmsg{color:#86efac}
+  .iresult.mid .pctmsg{color:#fde68a}
+  .iresult.low .pctmsg{color:#fecaca}
+  .diff{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.34);font-size:15.5px;font-weight:900;line-height:1.85;word-break:keep-all;overflow-wrap:anywhere}
+  .wtok{color:#fff}
+  .wbad{color:#fff;background:#dc2626;border-radius:6px;padding:1px 5px;box-shadow:0 0 0 1.5px rgba(255,255,255,.45)}
+  .iresult .heard{margin:7px 0 0;color:#d9d0f7}
+  .iresbtns{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap;justify-content:center}
+  .iresbtns .lbtn{flex:1 1 130px;justify-content:center;min-height:44px;font-size:13.5px}
+  .iresult .selfcheck{margin-top:9px}
+
   /* ── footer ───────────────────────────── */
   footer{margin-top:22px;text-align:center;padding:0 4px}
   footer .fnote{font-size:11px;line-height:1.5;color:#b9abe8;margin:0 0 6px;word-break:keep-all}
@@ -309,6 +334,20 @@
             <button type="button" class="lbtn" id="btnSay">🔊 듣기</button>
             <button type="button" class="lbtn" id="btnSlow">🐢 천천히 0.7배속</button>
           </div>
+          <button type="button" class="imic" id="tMicBtn" data-testid="inline-mic-btn" aria-pressed="false"><span id="tMicLabel">🎤 따라 말하고 발음 체크</span></button>
+          <div class="iresult" id="tResult" data-testid="inline-result" hidden aria-live="polite">
+            <div class="pct" id="tPctWrap" hidden><b id="tPct">0</b><span>%</span></div>
+            <p class="pctmsg" id="tMsg"></p>
+            <div class="diff" id="tDiff" data-testid="inline-diff" hidden></div>
+            <p class="heard" id="tHeard" hidden></p>
+            <div class="iresbtns" id="tResBtns">
+              <button type="button" class="lbtn" id="tSlowReplay">🐢 0.7x 다시 듣기</button>
+              <button type="button" class="lbtn" id="tRetry">🔁 다시 말하기</button>
+            </div>
+            <div class="selfcheck" id="tSelfCheck" hidden>
+              <button type="button" class="btn ok" id="tSelfOk">😀 스스로 체크</button>
+            </div>
+          </div>
           <div class="tc-panel">
             <p class="tc-en"><span class="lbl">뜻</span><span id="tcMean">점심 드셨어요?</span></p>
             <p class="tc-desc" id="tcDesc"></p>
@@ -409,7 +448,7 @@
     <ol class="g-steps">
       <li><span class="gnum">1</span><div><b>상황 고르기</b><small>10가지 영화·미드 상황 중 하나를 콕! 누르세요.</small></div><span class="gemo" aria-hidden="true">🍚</span></li>
       <li><span class="gnum">2</span><div><b>4가지 말투 눌러 비교·듣기</b><small>👔Office 😎Buddy 🎩Classic 💘Rom-Com — 누르면 영어 대사가 촥! 바뀌고 한글 발음으로 들려요.</small></div><span class="gemo" aria-hidden="true">💘</span></li>
-      <li><span class="gnum">3</span><div><b>퀴즈 · 따라 말하기</b><small>말투 퀴즈로 맞히고, 🎤 마이크로 영어 대사를 따라 말해요!</small></div><span class="gemo" aria-hidden="true">🎤</span></li>
+      <li><span class="gnum">3</span><div><b>퀴즈 · 따라 말하기</b><small>말투 퀴즈로 맞히고, ① 대사 카드의 🎤 버튼으로 그 자리에서 발음 체크!</small></div><span class="gemo" aria-hidden="true">🎤</span></li>
     </ol>
     <button type="button" class="bigstart" id="guideStart">시작하기 ▶</button>
     <p class="g-note">🛡️ 모든 대사는 새로 쓴 <b>오리지널 창작 대사</b> · 실제 영화·드라마 대사·장면·음악 미사용</p>
@@ -755,6 +794,7 @@
     $('#tcMean').textContent = l.ko;
     $('#tcDesc').textContent = state.descLang === 'ko' ? l.desc_ko : l.desc_en;
     $('#descToggle').textContent = state.descLang === 'ko' ? '🇺🇸 English 설명' : '🇰🇷 한국어 설명';
+    if(inline.key !== SITS[state.sit].id + '|' + state.tone) resetInline();
     if(animate) popEl(tCard);
   }
   function setTone(id){
@@ -1070,6 +1110,175 @@
     }, 7500);
   }
 
+  /* ══════════════ ① 대사 카드 안 🎤 따라 말하고 발음 체크 ══════════════ */
+  var inline = { listening:false, timer:null, rec:null, token:0, key:'' };
+  function escHtml(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function setInlineIdle(){
+    var b = $('#tMicBtn'); if(!b) return;
+    b.classList.remove('listening'); b.setAttribute('aria-pressed','false');
+    $('#tMicLabel').textContent = '🎤 따라 말하고 발음 체크';
+  }
+  function clearInline(){
+    var box = $('#tResult'); if(!box) return;
+    box.hidden = true; box.className = 'iresult';
+    $('#tPctWrap').hidden = true;
+    $('#tDiff').hidden = true; $('#tDiff').innerHTML = '';
+    $('#tHeard').hidden = true; $('#tHeard').textContent = '';
+    $('#tMsg').textContent = '';
+    $('#tSelfCheck').hidden = true;
+    $('#tResBtns').hidden = false;
+    inline.key = '';
+  }
+  function stopInline(){
+    var s = inline;
+    s.token++;
+    if(s.timer){ clearTimeout(s.timer); s.timer = null; }
+    if(s.rec){ try{ s.rec.onresult = null; s.rec.onerror = null; s.rec.onend = null; s.rec.abort(); }catch(_){} s.rec = null; }
+    s.listening = false;
+    setInlineIdle();
+  }
+  function resetInline(){ stopInline(); clearInline(); }
+  function diffHtml(toks){
+    var html = '';
+    for(var i=0;i<toks.length;i++){
+      html += (i ? ' ' : '') + '<span class="' + (toks[i].ok ? 'wtok' : 'wtok wbad') + '">' + escHtml(toks[i].w) + '</span>';
+    }
+    return html;
+  }
+  /* 단어별 틀린/누락 표시 — 영어: 단어 LCS(축약형 확장) */
+  function enTok(target){
+    var parts = String(target == null ? '' : target).trim().split(/\s+/).filter(Boolean);
+    var out = [];
+    for(var i=0;i<parts.length;i++){
+      var nw = normWords(parts[i]);
+      out.push({ w: parts[i], n: nw });   /* 문장부호만 있는 토큰(— 등)도 표시는 유지하고 채점에서만 제외 */
+    }
+    return out;
+  }
+  function diffLine(target, heard){
+    var tt = enTok(target), T = [], owner = [], i, j;
+    for(i=0;i<tt.length;i++){ for(j=0;j<tt[i].n.length;j++){ T.push(tt[i].n[j]); owner.push(i); } }
+    var H = normWords(heard);
+    var m = T.length, n = H.length;
+    var dp = [];
+    for(i=0;i<=m;i++){ dp.push([]); for(j=0;j<=n;j++) dp[i].push(0); }
+    for(i=1;i<=m;i++){ for(j=1;j<=n;j++){ dp[i][j] = T[i-1] === H[j-1] ? dp[i-1][j-1] + 1 : Math.max(dp[i-1][j], dp[i][j-1]); } }
+    var matched = [];
+    for(i=0;i<m;i++) matched.push(false);
+    i = m; j = n;
+    while(i > 0 && j > 0){
+      if(T[i-1] === H[j-1]){ matched[i-1] = true; i--; j--; }
+      else if(dp[i-1][j] >= dp[i][j-1]) i--;
+      else j--;
+    }
+    var okTok = [];
+    for(i=0;i<tt.length;i++) okTok.push(true);
+    for(i=0;i<m;i++){ if(!matched[i]) okTok[owner[i]] = false; }
+    var out = [];
+    for(i=0;i<tt.length;i++) out.push({ w: tt[i].w, ok: okTok[i] });
+    return out;
+  }
+
+  function showInlineResult(text){
+    var l = currentLine();
+    inline.key = SITS[state.sit].id + '|' + state.tone;
+    var heard = String(text == null ? '' : text).trim();
+    var sim = similarity(l.en, heard);
+    var box = $('#tResult');
+    box.hidden = false;
+    box.className = 'iresult ' + (sim >= 80 ? 'good' : (sim >= 50 ? 'mid' : 'low'));
+    $('#tPctWrap').hidden = false;
+    $('#tPct').textContent = sim;
+    $('#tDiff').hidden = false;
+    $('#tDiff').innerHTML = diffHtml(diffLine(l.en, heard));
+    $('#tHeard').hidden = false;
+    $('#tHeard').textContent = '👂 들린 말: “' + (heard || '(없음)') + '”';
+    $('#tSelfCheck').hidden = true;
+    $('#tResBtns').hidden = false;
+    var msg;
+    if(sim >= 80){ msg = '🎉 완벽에 가까워요!'; sfxCorrect(); }
+    else if(sim >= 50){ msg = '👍 거의 다 왔어요! 빨간 단어만 다시!'; }
+    else { msg = '🔁 0.7배속으로 듣고 한 번 더!'; }
+    $('#tMsg').textContent = msg;
+    popEl(box);
+  }
+
+  function showInlineFallback(kind){
+    inline.key = SITS[state.sit].id + '|' + state.tone;
+    var box = $('#tResult');
+    box.hidden = false; box.className = 'iresult';
+    $('#tPctWrap').hidden = true;
+    $('#tDiff').hidden = true; $('#tDiff').innerHTML = '';
+    $('#tHeard').hidden = true;
+    $('#tSelfCheck').hidden = false;
+    $('#tResBtns').hidden = false;
+    var msg;
+    if(kind === 'denied'){ msg = '🎤 마이크 권한이 꺼져 있어요. 주소창의 마이크를 허용하거나, 스스로 체크해 보세요!'; }
+    else if(kind === 'unsupported'){ msg = '이 브라우저는 마이크 말하기 인식을 지원하지 않아요. 🔊 듣기를 다시 듣고 따라 말한 뒤 스스로 체크해 보세요!'; }
+    else { msg = '소리가 잘 안 들렸어요. 한 번 더 말해 보거나 스스로 체크해 보세요! 🐢'; }
+    $('#tMsg').textContent = msg;
+    popEl(box);
+  }
+
+  function startInline(){
+    if(inline.listening){
+      // 다시 누르면 종료 — 말한 내용이 있으면 결과를 받도록 stop() (결과 없으면 onend → 무음 폴백)
+      var cur = inline.rec;
+      if(cur){ try{ cur.stop(); }catch(_){ try{ cur.abort(); }catch(__){} } }
+      return;
+    }
+    stopInline();
+    clearInline();
+    try{ stopSpeak(); }catch(_){}
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ showInlineFallback('unsupported'); return; }
+    var rec;
+    try{ rec = new SR(); }catch(_){ showInlineFallback('unsupported'); return; }
+    var token = ++inline.token;
+    inline.listening = true;
+    inline.rec = rec;
+    var btn = $('#tMicBtn'); btn.classList.add('listening'); btn.setAttribute('aria-pressed','true');
+    $('#tMicLabel').textContent = '🔴 듣고 있어요… 다시 누르면 종료';
+    var done = false;
+
+    function finish(handler){
+      if(done) return; done = true;
+      if(inline.token !== token) return;
+      if(inline.timer){ clearTimeout(inline.timer); inline.timer = null; }
+      if(inline.rec){ try{ inline.rec.onresult = null; inline.rec.onerror = null; inline.rec.onend = null; }catch(_){} inline.rec = null; }
+      inline.listening = false;
+      setInlineIdle();
+      handler();
+    }
+
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.continuous = false;
+
+    rec.onresult = function(e){
+      var text = '';
+      try{ text = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || ''; }catch(_){}
+      finish(function(){ showInlineResult(text); });
+    };
+    rec.onerror = function(e){
+      var code = (e && e.error) || '';
+      finish(function(){
+        if(code === 'not-allowed' || code === 'service-not-allowed') showInlineFallback('denied');
+        else showInlineFallback('nospeech');
+      });
+    };
+    rec.onend = function(){
+      finish(function(){ showInlineFallback('nospeech'); });
+    };
+    try{ rec.start(); }
+    catch(_){ finish(function(){ showInlineFallback('unsupported'); }); return; }
+
+    inline.timer = setTimeout(function(){
+      finish(function(){ showInlineFallback('nospeech'); });
+    }, 7500);
+  }
+
   /* ══════════════ 안내 카드 ══════════════ */
   var guide = $('#guide');
   function openGuide(){
@@ -1091,6 +1300,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     $$('.panel').forEach(function(p){ p.classList.toggle('on', p.id === 'tab-' + name); });
+    if(name !== 'transform') stopInline();
     if(name === 'quiz'){
       if(!quiz || quiz.done) startNewQuiz();
     }else if(name === 'speak'){
@@ -1174,6 +1384,25 @@
     try{ $('#micBtn').focus({ preventScroll:true }); }catch(_){}
   });
 
+
+  /* ══════════════ ① 카드 안 🎤 이벤트 ══════════════ */
+  $('#tMicBtn').addEventListener('click', function(){ sfxClick(); startInline(); });
+  $('#tSlowReplay').addEventListener('click', function(){ sfxClick(); speakNow(currentLine().en, 0.7); });
+  $('#tRetry').addEventListener('click', function(){ sfxClick(); startInline(); });
+  $('#tSelfOk').addEventListener('click', function(){
+    var box = $('#tResult');
+    box.hidden = false; box.className = 'iresult good';
+    $('#tPctWrap').hidden = false;
+    $('#tPct').textContent = '100';
+    $('#tDiff').hidden = true; $('#tDiff').innerHTML = '';
+    $('#tHeard').hidden = true;
+    $('#tSelfCheck').hidden = true;
+    $('#tResBtns').hidden = false;
+    $('#tMsg').textContent = '😀 스스로 체크 완료! 아주 잘했어요 👏';
+    sfxCorrect();
+    popEl(box);
+  });
+
   /* ══════════════ 초기화 ══════════════ */
   buildSits();
   buildTones();
@@ -1196,6 +1425,10 @@
     data: { TONES: TONES, TONE_ORDER: TONE_ORDER, SITS: SITS, LINES: LINES },
     similarity: similarity,
     simulateHeard: function(text){ showSpeakResult(String(text == null ? '' : text)); },
+    simulateInline: function(text){ showInlineResult(String(text == null ? '' : text)); },
+    inlineListening: function(){ return inline.listening; },
+    startInline: startInline,
+    stopInline: stopInline,
     isSpeechUnlocked: function(){ return speechUnlocked; },
     updateVoiceNote: updateVoiceNote,
     answerQuiz: answerQuiz,
