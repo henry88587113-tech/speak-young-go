@@ -1,6 +1,12 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-31 수정 (younggo-v68) — 🎰🗣️🔤🔄 신규 룰렛·입트임 게임 4종 정식 탑재 (게임 허브 NEW 카드 · ₩0 · 외부 요청 0):
+     · 🎰 일상 짝꿍 동사 룰렛 100쌍 (#/game/collocation-roulette · public/games/collocation-roulette.html · 기본 en · localStorage collocation100.yg.v1)
+     · 🗣️ 4단계 자동 입트임 드릴 (#/game/pattern-drill · public/games/pattern-drill.html · 480문장 · 기본 en · 🎤 무료 말하기 체크(Web Speech) + 70% 미만 자동 [발음 다시 공부] · 80% 이상 졸업 · patternDrill.pronWeak.v1)
+     · 🔤 영어 파닉스 룰렛 (#/game/phonics-roulette · public/games/phonics-roulette.html · ?lang=en · 10첫소리 × 6모음소리 = 60단어 · 원어민 MP3 · ⭐ 도장판)
+     · 🔄 영어 동사 활용 룰렛 (#/game/verb-roulette · public/games/verb-roulette.html · ?lang=en · 10동사 × 6활용 60칸 · 원어민 MP3 · ⭐ 도장)
+     · 같은 출처 iframe 래퍼 RouletteGamePage.jsx · 금지어 0
    ⚠️ 2026-12-31 수정 (younggo-v67) — 뮤즈 자동검수 FAIL 31건 중 영고 4건: 미로 중등 m-g06 'I enjoy ___ to music.' (to 누락 수정) · 모의고사 어휘 문장의 대상 단어에 밑줄 표시(phenomenon·skeptical·abstract·hypothesis, data-testid="mockexam-underline") · 발문 '밑줄 친 단어' 통일
    ⚠️ 2026-12-30 수정 (younggo-v66) — 🌍 live_activity 익명 3칸: 시간대 tz(국가 추정 · 예 Africa/Lagos→나이지리아) · 언어 lang(en-NG·ko-KR) · 유입경로 src(?from=/?utm_source= · 탭 첫 진입 1회 기억) — IP 저장 0% · 기존 필드는 그대로
    ⚠️ 2026-12-29 수정 (younggo-v65) — 🐝 한·영 스펠링 비 (Spelling Bee) 정식 탑재 (#/game/spelling-bee):
@@ -74,7 +80,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v67';
+const CACHE = 'younggo-v68';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 

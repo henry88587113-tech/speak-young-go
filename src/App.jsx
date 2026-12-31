@@ -62,6 +62,7 @@ import MockExamGame from './pages/games/MockExamGame';
 import WordDefenseGame from './pages/games/WordDefenseGame';
 import SpellingBeeGame from './pages/games/SpellingBeeGame';
 import LingoGamePage from './pages/games/LingoGamePage';
+import RouletteGamePage from './pages/games/RouletteGamePage';
 import TeamBattle from './pages/TeamBattle';
 import BattleLobby from './pages/battle/BattleLobby';
 import BattleStage from './pages/battle/BattleStage';
@@ -232,6 +233,11 @@ const AuthenticatedApp = () => {
       {/* 🧩🌧️ 링고 매치 · 링고 클릭: 워드 레인 — 2026-12-28 정식 탑재 (전체 화면 · 자체 상단바 · 모바일 키보드 컴팩트) */}
       <Route path="/game/lingo-match" element={<LingoGamePage game="lingo-match" />} />
       <Route path="/game/word-rain" element={<LingoGamePage game="word-rain" />} />
+      {/* 🎰 일상 짝꿍 동사 룰렛 · 🗣️ 4단계 자동 입트임 드릴 · 🔤 영어 파닉스 룰렛 · 🔄 영어 동사 활용 룰렛 — 2026-12-31 정식 탑재 */}
+      <Route path="/game/collocation-roulette" element={<RouletteGamePage game="collocation-roulette" />} />
+      <Route path="/game/pattern-drill" element={<RouletteGamePage game="pattern-drill" />} />
+      <Route path="/game/phonics-roulette" element={<RouletteGamePage game="phonics-roulette" />} />
+      <Route path="/game/verb-roulette" element={<RouletteGamePage game="verb-roulette" />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

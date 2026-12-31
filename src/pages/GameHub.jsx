@@ -238,6 +238,22 @@ export default function GameHub() {
               <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px" }}>듣고 한 글자씩! 120단어 · 3하트 · 콤보</span>
             </span>
           </Link>
+          {/* 🎰 일상 짝꿍 동사 룰렛 · 🗣️ 4단계 자동 입트임 드릴 · 🔤 영어 파닉스 룰렛 · 🔄 영어 동사 활용 룰렛 — 2026-12-31 정식 탑재 */}
+          {[
+            { key: "collocation-roulette", emoji: "🎰", title: "일상 짝꿍 동사 룰렛 100쌍", desc: "명사 + 동사 짝꿍 100쌍을 룰렛으로! ⭕ / ❌ 판정 · ⭐ 100칸 별판", bg: "linear-gradient(135deg, #eef2ff, #e0e7ff)", border: "1.5px solid #a5b4fc", shadow: "0 6px 18px rgba(99,102,241,0.20)", tone: "#3730a3" },
+            { key: "pattern-drill", emoji: "🗣️", title: "4단계 자동 입트임 드릴", desc: "480문장 · 시제 확장 · 🎤 말하기 체크 → 발음 다시 공부", bg: "linear-gradient(135deg, #fff1f2, #ffe4e6)", border: "1.5px solid #fda4af", shadow: "0 6px 18px rgba(244,63,94,0.18)", tone: "#9f1239" },
+            { key: "phonics-roulette", emoji: "🔤", title: "영어 파닉스 룰렛", desc: "10첫소리 × 6모음소리 = 60단어 · 원어민 MP3 · ⭐ 60칸 도장판", bg: "linear-gradient(135deg, #ecfeff, #cffafe)", border: "1.5px solid #67e8f9", shadow: "0 6px 18px rgba(6,182,212,0.18)", tone: "#155e75" },
+            { key: "verb-roulette", emoji: "🔄", title: "영어 동사 활용 룰렛", desc: "10동사 × 6활용 60칸 · 소리 퀴즈 · 따라하기", bg: "linear-gradient(135deg, #f0fdf4, #dcfce7)", border: "1.5px solid #86efac", shadow: "0 6px 18px rgba(22,163,74,0.18)", tone: "#166534" },
+          ].map((g) => (
+            <Link key={g.key} to={`/game/${g.key}`} data-testid={`hub-${g.key}`} style={{ textDecoration: "none", background: g.bg, border: g.border, borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: g.shadow }}>
+              <span style={{ fontSize: "26px" }}>{g.emoji}</span>
+              <span style={{ minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: "11px", fontWeight: 800, color: g.tone, letterSpacing: "0.04em" }}>NEW</span>
+                <span style={{ display: "block", fontSize: "15px", fontWeight: 900 }}>{g.title}</span>
+                <span style={{ display: "block", fontSize: "11.5px", color: "#475569", marginTop: "2px", wordBreak: "keep-all" }}>{g.desc}</span>
+              </span>
+            </Link>
+          ))}
           {/* 👾 몬스터 단어 막기 — 2026-12-28 정식 탑재 · 허브 맨 위 NEW 카드 */}
           <Link to="/game/word-defense" data-testid="hub-word-defense" style={{ textDecoration: "none", background: "linear-gradient(135deg, #e0f2fe, #ede9fe)", border: "1.5px solid #a5b4fc", borderRadius: "18px", padding: "16px 18px", color: "#1e293b", display: "flex", alignItems: "center", gap: "12px", boxShadow: "0 6px 18px rgba(99,102,241,0.16)" }}>
             <span style={{ fontSize: "26px" }}>👾</span>
