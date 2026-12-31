@@ -1,6 +1,11 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2026-12-31 수정 (younggo-v72) — 🎬 영화·미드 말투 변신 정식 탑재 (#/game/drama-tone · public/games/drama-tone.html · ₩0 · 외부 요청 0):
+     · 10상황 × 4말투 = 40문장 — 👔 Office(비즈니스) · 😎 Buddy(찐친) · 🎩 Classic(고전/품격) · 💘 Rom-Com(로맨스)
+     · 각 문장: 자연스러운 미국식 영어 + 한글 발음 힌트 + 한국어 뜻 + 상황 1줄 설명(KO 기본 · 한·영 토글) — 오리지널 창작 대사(실제 영화·드라마 대사 복제 0)
+     · 무료 speechSynthesis(en-US · 1.0x/0.7x) + Web Audio 효과음 + 말투 퀴즈 10문제 + 🎤 따라 말하기(en-US 단어 일치율) · 3단계 안내 카드 · localStorage dramaTone.yg.v1
+     · 게임 허브 NEW 카드(🎬 영화·미드 말투 변신) · RouletteGamePage.jsx iframe 래퍼 · 금지어 0
    ⚠️ 2026-12-31 수정 (younggo-v71) — 📧 푸터 문의 메일을 회사 메일로 교체: henry88587113@gmail.com → contact@battlelingo.com (mailto 일치 · 개통)
    ⚠️ 2026-12-31 수정 (younggo-v70) — 📞 하단 푸터 문의 연락처·브랜드 표기 (Footer.jsx · 7개 언어 라벨 · 레이아웃 변경 없음):
      · 문의 전화 010-3337-8858 (tel:+821033378858) · 문의 메일 henry88587113@gmail.com (mailto)
@@ -89,7 +94,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v71';
+const CACHE = 'younggo-v72';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
