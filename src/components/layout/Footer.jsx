@@ -81,6 +81,29 @@ export default function Footer() {
           </div>
         </div>
 
+        {/* 📞 문의 전화·메일 + 배움누리 · 코리언클릭 국제교육원 */}
+        <div className="flex flex-col items-center gap-1.5 pb-6 text-sm text-white/75 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6">
+          <p className="font-bold text-white/90">{t("footer.brandLine")}</p>
+          <p>
+            {t("footer.contactPhone")}{" "}
+            <a
+              href="tel:+821033378858"
+              className="font-semibold text-white underline-offset-2 transition-colors hover:text-secondary hover:underline"
+            >
+              010-3337-8858
+            </a>
+          </p>
+          <p>
+            {t("footer.contactEmail")}{" "}
+            <a
+              href="mailto:henry88587113@gmail.com"
+              className="break-all font-semibold text-white underline-offset-2 transition-colors hover:text-secondary hover:underline"
+            >
+              henry88587113@gmail.com
+            </a>
+          </p>
+        </div>
+
         <div className="border-t border-primary/20 pt-6 pb-2 text-center text-xs text-white/50">
           <p className="px-3 sm:px-1 break-words leading-relaxed">{t("footer.copyright")}</p>
         </div>

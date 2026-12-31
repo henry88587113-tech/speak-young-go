@@ -159,6 +159,9 @@ export default {
   "footer.terms": ["이용약관", "Terms", "利用規約", "使用条款", "Términos", "Điều khoản"],
   "footer.privacy": ["개인정보처리방침", "Privacy", "個人情報処理方針", "隐私政策", "Privacidad", "Quyền riêng tư"],
   "footer.malmoon": ["말문클릭 바로가기", "Go to MalmunClick", "マルムンクリックへ", "前往 MalmunClick", "Ir a MalmunClick", "Đến MalmunClick"],
+  "footer.contactPhone": ["문의 전화", "Contact phone", "お問い合わせ電話", "咨询电话", "Teléfono de contacto", "Điện thoại liên hệ"],
+  "footer.contactEmail": ["문의 메일", "Contact email", "お問い合わせメール", "咨询邮箱", "Correo de contacto", "Email liên hệ"],
+  "footer.brandLine": ["배움누리 · 코리언클릭 국제교육원", "BaeumNuri · KoreanClick International Education Center", "BaeumNuri · KoreanClick International Education Center", "BaeumNuri · KoreanClick International Education Center", "BaeumNuri · KoreanClick International Education Center", "BaeumNuri · KoreanClick International Education Center"],
   "footer.copyright": ["© 2026 English Go Platform. All rights reserved.", "© 2026 English Go Platform. All rights reserved.", "© 2026 English Go Platform. All rights reserved.", "© 2026 English Go Platform. All rights reserved.", "© 2026 English Go Platform. All rights reserved.", "© 2026 English Go Platform. All rights reserved."],
 
   // ── 미리보기 목업 ──────────────────────────────────────
