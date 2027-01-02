@@ -1,6 +1,13 @@
 /* 영고 English Go — 오프라인에서도 앱이 열리도록 하는 서비스 워커.
    모든 HTML 은 항상 네트워크 우선으로 최신 배포본을 받고, 오프라인일 때만 캐시를 사용한다.
 
+   ⚠️ 2027-01-02 수정 (younggo-v75) — 🔁 live_activity 익명 방문자 ID vid · 재방문(D1+) returning · is_internal 추가 (배틀링고·읽기클릭과 같은 규칙 · ₩0 · IP·이메일 0%):
+     · vid: localStorage bl_vid 에 1번만 무작위 생성('v'+16진수 20자리) — 하루가 지나도 같은 값이라 고유 방문자·재방문을 셀 수 있다
+     · returning(boolean · visit 문서에만): 이 브라우저가 오늘(KST) 이전 날에 이미 방문했으면 true (방문 날짜 bl_vdays 최근 30일 · visit 성공 HTTP 200 시 기록)
+     · is_internal(boolean · 모든 문서): 운영진·검수·로봇 → 관제탑 실사용 집계에서 뺌 (?internal=1 · Playwright webdriver · Headless UA · bl_internal='1')
+     · 하드 제외(요청 0건 · 예전 그대로): ?qa=1·?e2e=1·?robot=1·?me=1·?exclude=1 · bmn_exclude_visit=1 · localhost
+     · 기존 live_activity 필드 8개(site·event·route·device·sid·day·siteDay·bucket)+from·tz·lang·src 그대로 · 게임·화면 로직 무손상 · SW 캐시 younggo-v75
+
    ⚠️ 2027-01-01 수정 (younggo-v74) — 🔍 전수감사 데이터 결함 D2 수리(교재 「기초 영어 동사 191」 문항 문구만 정리 · 게임 규칙·화면 변경 없음):
      · 같은 한국어 프롬프트에 영어 정답이 두 개(복수 정답)이던 8동사(대답하다 answer/reply · 닦다 brush/wipe · 도착하다 arrive/reach · 설명하다 explain/describe)의 타이핑 16 · 스펠링 8 · 카드뒤집기 8 = 32아이템
      · 프롬프트에 괄호 단서 추가 — 대답하다 (질문에 대답) / 대답하다 (편지·이메일에 답장) · 닦다 (이를 닦다) / 닦다 (물건을 닦다) · 도착하다 (장소에 도착) / 도착하다 (목적지에 도달) · 설명하다 (자세히 설명) / 설명하다 (묘사하다) — timedQuizOptionGenerator.js 에 이미 적혀 있던 의미 구분 그대로
@@ -104,7 +111,7 @@
      4.5MB 번들을 모바일에서 매번 다시 받지 않게 한다. (새 배포는 index.html 이 새 해시를 가리킨다)
    · 화면 이동은 네트워크 우선이되 6초 넘게 느리면 저장된 index.html 을 먼저 띄운다. */
 const CACHE_PREFIX = 'younggo-';
-const CACHE = 'younggo-v74';
+const CACHE = 'younggo-v75';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png'];
 const NAV_TIMEOUT_MS = 6000;
 
